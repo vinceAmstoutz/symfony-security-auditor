@@ -161,7 +161,7 @@ jobs:
           fetch-depth: 0 # full history so `since` can diff against the base branch
 
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.22.1
+        uses: vinceamstoutz/symfony-security-auditor@1.23.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -187,7 +187,7 @@ Outputs: `exit-code`, `report-path`, `badge-path`, `comment-url`, `complete` (_s
 ```yaml
       - name: Symfony Security Audit
         id: audit
-        uses: vinceamstoutz/symfony-security-auditor@1.22.1
+        uses: vinceamstoutz/symfony-security-auditor@1.23.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -203,7 +203,7 @@ Outputs: `exit-code`, `report-path`, `badge-path`, `comment-url`, `complete` (_s
 
 ```yaml
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.22.1
+        uses: vinceamstoutz/symfony-security-auditor@1.23.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -227,7 +227,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.22.1
+        uses: vinceamstoutz/symfony-security-auditor@1.23.0
         env:
           ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
           ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
@@ -393,7 +393,7 @@ permissions:
 # …
 
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.22.1
+        uses: vinceamstoutz/symfony-security-auditor@1.23.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # required by comment-pr
@@ -419,7 +419,7 @@ It needs a JSON report to read the grade from (`format: json` plus a non-empty `
 
 ```yaml
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.22.1
+        uses: vinceamstoutz/symfony-security-auditor@1.23.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:

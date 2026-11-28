@@ -6,6 +6,8 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+## [1.23.0] — 2026-11-28 — Passport
+
 ### New Features ✨
 
 - `max_output_tokens`, `attacker_max_output_tokens` and `reviewer_max_output_tokens`, when set, also cap a model other than Claude on a platform that takes `symfony/ai`'s output cap (OpenAI, Gemini, Vertex AI, Mistral, Bedrock, the generic gateways); left unset, only a Claude model is capped, at `4096`, so a thinking model's reasoning is never cut short by a default ([#742](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/742))
@@ -1032,6 +1034,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 - The secret scrubber no longer relies on a temporary error handler around its regular expressions ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 - The bundle is meant to be registered in the `dev` and `test` environments only ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 
+[1.23.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.23.0
 [1.22.1]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.22.1
 [1.22.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.22.0
 [1.21.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.21.0
