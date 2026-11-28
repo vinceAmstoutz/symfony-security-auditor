@@ -41,6 +41,6 @@ final readonly class TypedModelOffer implements ModelOfferInterface
             return InitPrompt::withDefault($symfonyStyle, $this->question, $this->default);
         }
 
-        return $interactive ? InitPrompt::required($symfonyStyle, $this->question) : null;
+        return $interactive ? InitPrompt::unlessInputEnded($symfonyStyle, $this->question) : null;
     }
 }

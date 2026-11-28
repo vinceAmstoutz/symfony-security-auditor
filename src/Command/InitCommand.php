@@ -114,7 +114,7 @@ final readonly class InitCommand
             return Command::INVALID;
         }
 
-        $initModelQuestion = new InitModelQuestion($this->pricedModelList, $this->pulledModelList, $interactive);
+        $initModelQuestion = new InitModelQuestion($this->pricedModelList, $this->pulledModelList, $input);
         $chosenModel = $initCommandInput->model ?? $initModelQuestion->ask($symfonyStyle, $providerKey, $platformConnection->endpoint);
         $model = b(PlaceholderModel::or($chosenModel))->trim()->toString();
 
@@ -144,7 +144,7 @@ final readonly class InitCommand
         PlaceholderModel::announce($symfonyStyle, $chosenModel);
 
         $this->reportWritten($symfonyStyle, $configFile, $provider, $model, $envVar);
-        ConnectionTestOffer::make($this->connectionTestRunner, $symfonyStyle, $interactive);
+        ConnectionTestOffer::make($this->connectionTestRunner, $symfonyStyle, $input->isInteractive());
 
         return Command::SUCCESS;
     }

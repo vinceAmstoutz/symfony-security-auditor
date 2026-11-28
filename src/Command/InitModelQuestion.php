@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Command;
 
+use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ProviderKey;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelListInterface;
@@ -44,23 +45,30 @@ final readonly class InitModelQuestion
     public function __construct(
         ?PricedModelListInterface $pricedModelList,
         ?PulledModelListInterface $pulledModelList,
-        private bool $interactive,
+        private InputInterface $input,
     ) {
         $this->subscriptionModels = new SubscriptionModels();
         $this->modelSources = [$this->subscriptionModels, new PulledOllamaModels($pulledModelList), new PricedModels($pricedModelList), new AnthropicDefaultModel()];
     }
 
     /**
-     * Returns null where no model can be offered without interaction.
+     * Returns null where no model can be offered without interaction. When the
+     * input ends before the model is named, says so and turns interaction off.
      */
     public function ask(SymfonyStyle $symfonyStyle, ProviderKey $providerKey, ?string $endpoint = null): ?string
     {
-        return ($this->offerFor($providerKey, $endpoint) ?? TypedModelOffer::anyModelId())->ask($symfonyStyle, $this->interactive);
+        $interactive = $this->input->isInteractive();
+        $model = ($this->offerFor($providerKey, $endpoint) ?? TypedModelOffer::anyModelId())->ask($symfonyStyle, $interactive);
+        if ($interactive && null === $model) {
+            InitPrompt::continueWithoutInteraction($symfonyStyle, $this->input);
+        }
+
+        return $model;
     }
 
     public function askReviewer(SymfonyStyle $symfonyStyle, ProviderKey $providerKey): ?string
     {
-        return $this->subscriptionModels->reviewerOffer($providerKey)?->ask($symfonyStyle, $this->interactive);
+        return $this->subscriptionModels->reviewerOffer($providerKey)?->ask($symfonyStyle, $this->input->isInteractive());
     }
 
     private function offerFor(ProviderKey $providerKey, ?string $endpoint): ?ModelOfferInterface

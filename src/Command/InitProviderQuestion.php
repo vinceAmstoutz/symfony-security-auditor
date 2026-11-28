@@ -42,8 +42,7 @@ final readonly class InitProviderQuestion
         try {
             return self::answered($symfonyStyle, $atATerminal ? null : self::ATTEMPTS_AWAY_FROM_A_TERMINAL);
         } catch (MissingInputException|MissingChoiceException) {
-            $input->setInteractive(false);
-            $symfonyStyle->text('No answer was given: init continues as with --no-interaction.');
+            InitPrompt::continueWithoutInteraction($symfonyStyle, $input);
 
             return self::unasked();
         }
