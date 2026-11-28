@@ -24,17 +24,13 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ReviewerPromptBuilderInterface;
 
 /**
- * Resolves every single-finding review in concurrency windows via the
- * batch-capable client, then applies each verdict. Findings are dispatched one
- * `maxConcurrent`-sized window at a time — never as a single oversized batch —
- * so a budget/provider failure in a later window cannot discard an earlier
- * window's already-applied verdicts; the failing window and every window not
- * yet dispatched are marked `aborted`/`errored` before the exception
- * propagates. Per-finding parse/transient failures degrade to a rejected
- * verdict exactly as the sequential path does. Cached verdicts are served
- * first; only the misses are dispatched.
+ * Reviews the cache-miss findings one by one through the batch-capable
+ * client, one `maxConcurrent`-sized window at a time. A budget or provider
+ * failure keeps the verdicts of earlier windows and marks the failing window
+ * and the ones after it `aborted` or `errored` before propagating. A parse or
+ * transient failure on one finding degrades as in the sequential path.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class ConcurrentReviewAnalyzer
 {
@@ -59,7 +55,6 @@ final readonly class ConcurrentReviewAnalyzer
     {
         $reviewed = [];
         $pending = [];
-        $requests = [];
         foreach ($vulnerabilities as $index => $vulnerability) {
             $codeContext = CodeContextResolver::resolve($vulnerability->filePath(), $projectFiles);
 
@@ -70,11 +65,10 @@ final readonly class ConcurrentReviewAnalyzer
                 continue;
             }
 
-            $pending[] = new PendingReview($index, $vulnerability, $bypassCache ? null : $codeContext);
-            $requests[] = $this->buildRequest($vulnerability, $codeContext);
+            $pending[] = new PendingReview($index, $vulnerability, $bypassCache ? null : $codeContext, $codeContext);
         }
 
-        foreach ($this->dispatchPending($requests, $pending, $coverageRecorder) as $index => $verdict) {
+        foreach ($this->dispatchPending($pending, $coverageRecorder) as $index => $verdict) {
             $reviewed[$index] = $verdict;
         }
 
@@ -96,38 +90,33 @@ final readonly class ConcurrentReviewAnalyzer
     /**
      * @return array{system: string, user: string}
      */
-    private function buildRequest(Vulnerability $vulnerability, string $codeContext): array
+    private function buildRequest(PendingReview $pendingReview): array
     {
         return [
             'system' => $this->reviewerPromptBuilder->buildSystemPrompt(),
-            'user' => $this->reviewerPromptBuilder->buildUserMessage($vulnerability, $codeContext),
+            'user' => $this->reviewerPromptBuilder->buildUserMessage($pendingReview->vulnerability, $pendingReview->codeContext),
         ];
     }
 
     /**
-     * Dispatches pending findings one `maxConcurrent`-sized window at a time.
-     * Each window is finalized (verdicts applied) as soon as it completes,
-     * before the next window is attempted, so a failure partway through never
-     * discards an earlier window's completed work.
+     * Builds and applies each window's requests before dispatching the next,
+     * so only one window's prompts are held at a time.
      *
-     * @param list<array{system: string, user: string}> $requests
-     * @param list<PendingReview>                       $pending
+     * @param list<PendingReview> $pending
      *
      * @return array<int, Vulnerability>
      *
      * @throws BudgetExceededException
      * @throws LLMProviderException
      */
-    private function dispatchPending(array $requests, array $pending, CoverageRecorderInterface $coverageRecorder): array
+    private function dispatchPending(array $pending, CoverageRecorderInterface $coverageRecorder): array
     {
-        $windowSize = max(1, $this->maxConcurrent);
-        $requestWindows = array_chunk($requests, $windowSize);
-        $pendingWindows = array_chunk($pending, $windowSize);
+        $pendingWindows = array_chunk($pending, max(1, $this->maxConcurrent));
 
         $reviewed = [];
-        foreach ($requestWindows as $windowNumber => $requestWindow) {
+        foreach ($pendingWindows as $windowNumber => $pendingWindow) {
             try {
-                $reviewed += $this->dispatchWindow($requestWindow, $pendingWindows[$windowNumber], $coverageRecorder);
+                $reviewed += $this->dispatchWindow(array_map($this->buildRequest(...), $pendingWindow), $pendingWindow, $coverageRecorder);
             } catch (BudgetExceededException $budgetExceededException) {
                 $this->failRemainingWindows($pendingWindows, $windowNumber, 'aborted', $coverageRecorder);
 
@@ -194,9 +183,8 @@ final readonly class ConcurrentReviewAnalyzer
     }
 
     /**
-     * Marks every finding in the window that just failed, plus every window
-     * not yet attempted, as failed — without touching windows that already
-     * finalized successfully.
+     * Marks the findings of the failed window and of every later window as
+     * `$status`.
      *
      * @param list<list<PendingReview>> $pendingWindows
      */

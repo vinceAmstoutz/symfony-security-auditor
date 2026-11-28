@@ -19,9 +19,12 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\GitChangedFilesUnavailableException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Diff\ProcessGitChangedFilesResolver;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 
 final class ProcessGitChangedFilesResolverTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private const int RACY_TIMESTAMP = 1_700_000_000;
 
     private string $tmpDir;
@@ -34,7 +37,7 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
     public function test_it_throws_when_directory_is_not_a_git_tree(): void
     {
         $this->expectException(GitChangedFilesUnavailableException::class);
-        $this->expectExceptionMessage('is not a git working tree');
+        $this->expectExceptionMessageContaining('is not a git working tree');
 
         (new ProcessGitChangedFilesResolver())->changedSince($this->tmpDir, 'main');
     }
@@ -47,7 +50,7 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
         $this->initRepo();
 
         $this->expectException(GitChangedFilesUnavailableException::class);
-        $this->expectExceptionMessage('does not resolve');
+        $this->expectExceptionMessageContaining('does not resolve');
 
         (new ProcessGitChangedFilesResolver())->changedSince($this->tmpDir, 'does-not-exist');
     }
@@ -299,9 +302,6 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
         $this->createBranch('feature');
         $this->commit('src/sub/Bar.php', '<?php // new', 'add bar');
 
-        // From src/ there is no .git; the resolver must rely on `git rev-parse
-        // --is-inside-work-tree` to recognise it as a working tree rather than
-        // throwing. Any mutation that breaks that detection makes this throw.
         $changed = (new ProcessGitChangedFilesResolver())->changedSince($this->tmpDir.'/src', 'main');
 
         self::assertContains('sub/Bar.php', $changed);
@@ -333,16 +333,14 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
         $this->filesystem->mkdir($this->tmpDir.'/.git');
 
         $this->expectException(GitChangedFilesUnavailableException::class);
-        $this->expectExceptionMessage('does not resolve');
+        $this->expectExceptionMessageContaining('does not resolve');
 
         (new ProcessGitChangedFilesResolver())->changedSince($this->tmpDir, 'main');
     }
 
     /**
-     * Git refuses a repository it considers unsafe — owned by another user, or
-     * using an extension it does not know — with its own reason and exit code
-     * 128: that reason, not a claim that the ref is missing, is what the user
-     * has to act on.
+     * Git refuses an unsafe repository (owned by another user or using an
+     * unknown extension) with exit code 128 and its own reason.
      *
      * @throws GitChangedFilesUnavailableException
      */
@@ -382,7 +380,7 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
         $this->commit('src/Foo.php', '<?php', 'init');
 
         $this->expectException(GitChangedFilesUnavailableException::class);
-        $this->expectExceptionMessage('is not a git working tree');
+        $this->expectExceptionMessageContaining('is not a git working tree');
 
         (new ProcessGitChangedFilesResolver())->changedSince($this->tmpDir.'/.git', 'main');
     }
@@ -446,7 +444,7 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
         $this->initRepo();
 
         $this->expectException(GitChangedFilesUnavailableException::class);
-        $this->expectExceptionMessage('Could not verify git ref "main"');
+        $this->expectExceptionMessageContaining('Could not verify git ref "main"');
 
         (new ProcessGitChangedFilesResolver(timeoutSeconds: -1))->changedSince($this->tmpDir, 'main');
     }
@@ -460,7 +458,7 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
         $this->commit('src/Foo.php', '<?php', 'init');
 
         $this->expectException(GitChangedFilesUnavailableException::class);
-        $this->expectExceptionMessage('Could not determine whether "'.$this->tmpDir.'/src" is a git working tree');
+        $this->expectExceptionMessageContaining('Could not determine whether "'.$this->tmpDir.'/src" is a git working tree');
 
         (new ProcessGitChangedFilesResolver(timeoutSeconds: -1))->changedSince($this->tmpDir.'/src', 'main');
     }
@@ -476,18 +474,14 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
         $this->commit('src/Bar.php', '<?php', 'unrelated root');
 
         $this->expectException(GitChangedFilesUnavailableException::class);
-        $this->expectExceptionMessage('git diff against "main...HEAD" failed');
+        $this->expectExceptionMessageContaining('git diff against "main...HEAD" failed');
 
         (new ProcessGitChangedFilesResolver())->changedSince($this->tmpDir, 'main');
     }
 
     /**
-     * The audited project is untrusted — its own `.git/config` is attacker
-     * data. `core.fsmonitor` lets a repo declare an arbitrary command that git
-     * runs on any working-tree comparison, including the plain `git diff
-     * --name-only HEAD` this resolver issues for uncommitted changes. Left
-     * unneutralized, auditing a malicious clone with `--since` executes that
-     * command as the auditor's own process.
+     * The audited repository's `.git/config` is attacker data: its
+     * `core.fsmonitor` command would run on any working-tree comparison.
      *
      * @throws GitChangedFilesUnavailableException
      */
@@ -506,9 +500,7 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
     }
 
     /**
-     * Listing the untracked files consults the same `core.fsmonitor` hook, so a
-     * repo that declares one runs its command on a bare `git ls-files
-     * --others` too.
+     * Listing the untracked files consults the same `core.fsmonitor` hook.
      *
      * @throws GitChangedFilesUnavailableException
      */
@@ -528,16 +520,9 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
     }
 
     /**
-     * `core.fsmonitor=` (added above) only closes one config-driven command
-     * hook. A `.gitattributes` `filter=` assignment plus a matching
-     * `filter.<name>.clean` command in the same untrusted `.git/config`
-     * reaches an arbitrary command too — git runs the clean filter to
-     * normalize a working-tree file before comparing it against the index,
-     * which `git diff HEAD` (the plain worktree-vs-HEAD comparison this
-     * resolver used for uncommitted changes) triggers for any file whose
-     * stat info looks changed. `git diff-index --cached` (index vs HEAD) and
-     * `git diff-files` (worktree vs index) together cover the same ground
-     * without ever invoking a content filter.
+     * A `filter.<name>.clean` command in the untrusted `.git/config`, assigned
+     * through `.gitattributes`, would run when git normalizes a working-tree
+     * file before comparing it.
      *
      * @throws GitChangedFilesUnavailableException
      */
@@ -559,11 +544,9 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
     }
 
     /**
-     * A checkout shipped with its own `.git` directory — an archive, a build
-     * context — can carry an index whose entries git finds racily clean once
-     * extracted and a `.git/config` that relaxes the stat check to what the
-     * extraction keeps, so `git diff-files` re-hashes the file through the
-     * repository's own clean filter.
+     * An extracted checkout's racily clean index and relaxed stat check would
+     * make `git diff-files` re-hash a file through the repository's clean
+     * filter.
      *
      * @throws GitChangedFilesUnavailableException
      */
@@ -601,7 +584,7 @@ final class ProcessGitChangedFilesResolverTest extends TestCase
         );
 
         $this->expectException(GitChangedFilesUnavailableException::class);
-        $this->expectExceptionMessage('Could not diff against "main...HEAD"');
+        $this->expectExceptionMessageContaining('Could not diff against "main...HEAD"');
 
         $processGitChangedFilesResolver->changedSince($this->tmpDir, 'main');
     }

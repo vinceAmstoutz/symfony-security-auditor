@@ -16,9 +16,9 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem;
 /**
  * Writes each byte that is not part of a valid UTF-8 sequence as the Latin-1
  * character of that byte, so two names or identifiers that differ only in
- * such bytes stay different, and a Latin-1 `$café` still parses.
+ * such bytes stay different and a Latin-1 `$café` still parses.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class Utf8Normalizer
 {
@@ -37,9 +37,9 @@ final readonly class Utf8Normalizer
     }
 
     /**
-     * Whether the repaired text could read two different byte sequences as
-     * one: the bytes are not valid UTF-8 and already hold, as valid UTF-8, a
-     * character an invalid byte is repaired into.
+     * Whether the bytes are not valid UTF-8 yet hold a character an invalid
+     * byte is repaired into, so the repaired text could read two byte
+     * sequences as one.
      */
     public static function isAmbiguous(string $bytes): bool
     {

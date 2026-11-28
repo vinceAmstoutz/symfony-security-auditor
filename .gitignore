@@ -8,6 +8,7 @@ infection/
 /build/coverage/
 .playwright-mcp/
 /symfony-security-auditor.phar
+/resources/composer.phar
 
 .castor.stub.php
 
@@ -17,6 +18,8 @@ infection/
 /.claude/*
 !/.claude/skills/
 !/.claude/rules/
+!/.claude/hooks/
+!/.claude/settings.json
 
 ###> phpunit/phpunit ###
 /phpunit.xml

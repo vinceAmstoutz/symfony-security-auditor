@@ -22,12 +22,11 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RejectedFindingRe
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ProgressReporterInterface;
 
 /**
- * Records a finding's reviewer coverage entry and emits the matching
- * `review.finding.reviewed` progress event in one step, so every review
- * outcome — validated, rejected, or errored, on every review path — advances
+ * Records a finding's reviewer coverage entry and emits its
+ * `review.finding.reviewed` progress event, so every review outcome advances
  * the progress counter exactly once.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class ReviewerCoverageRecorder
 {
@@ -50,6 +49,16 @@ final readonly class ReviewerCoverageRecorder
             'file' => $vulnerability->filePath(),
             'line' => $vulnerability->lineStart(),
         ]);
+    }
+
+    /**
+     * @param list<Vulnerability> $vulnerabilities
+     */
+    public static function recordEach(array $vulnerabilities, string $status, CoverageRecorderInterface $coverageRecorder, ProgressReporterInterface $progressReporter): void
+    {
+        foreach ($vulnerabilities as $vulnerability) {
+            self::record($vulnerability, $status, $coverageRecorder, $progressReporter);
+        }
     }
 
     private static function recordEntry(Vulnerability $vulnerability, string $status, CoverageRecorderInterface $coverageRecorder): void

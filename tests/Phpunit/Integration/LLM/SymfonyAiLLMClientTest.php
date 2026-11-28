@@ -16,10 +16,12 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\LLM;
 use Closure;
 use DateTimeImmutable;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
+use Symfony\AI\Platform\Exception\ModelNotFoundException;
 use Symfony\AI\Platform\Exception\RateLimitExceededException;
 use Symfony\AI\Platform\FinishReason\FinishReason;
 use Symfony\AI\Platform\FinishReason\FinishReasonCase;
@@ -32,6 +34,7 @@ use Symfony\AI\Platform\ModelCatalog\FallbackModelCatalog;
 use Symfony\AI\Platform\ModelCatalog\ModelCatalogInterface;
 use Symfony\AI\Platform\PlainConverter;
 use Symfony\AI\Platform\PlatformInterface;
+use Symfony\AI\Platform\PlatformOptions;
 use Symfony\AI\Platform\Result\BaseResult;
 use Symfony\AI\Platform\Result\DeferredResult;
 use Symfony\AI\Platform\Result\InMemoryRawResult;
@@ -62,6 +65,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\Inva
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\TransientLLMFailureException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ModelSetting;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformAccountingConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformBinding;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformRequestConfig;
@@ -70,6 +74,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RateLimitBacko
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RetryPolicy;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SymfonyAiLLMClient;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\TransientFailureClassifier;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\LLM\Fixture\CallbackTool;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\LLM\Fixture\FakeRateLimiter;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\LLM\Fixture\FakeSleeper;
@@ -84,6 +89,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\LLM\Fixture\ThrowingC
 
 final class SymfonyAiLLMClientTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     /**
      * @throws BudgetExceededException
      * @throws MissingAiPlatformException
@@ -488,6 +495,141 @@ final class SymfonyAiLLMClientTest extends TestCase
      * @throws InvalidRetryConfigurationException
      * @throws LLMRequestTooLargeException
      */
+    #[DataProvider('platformsTranslatingTheCanonicalOutputCap')]
+    public function test_complete_passes_the_canonical_output_cap_to_a_platform_that_translates_it(string $servingPlatform, string $model): void
+    {
+        $invocationOptionsCapture = new InvocationOptionsCapture();
+        $platform = $this->scriptedPlatformCapturingOptions(new TextResult('out'), $invocationOptionsCapture);
+
+        $symfonyAiLLMClient = new SymfonyAiLLMClient(
+            new PlatformBinding($platform, $model, new NullLogger(), maxOutputTokens: 4096),
+            new PlatformRequestConfig(servingPlatform: $servingPlatform),
+        );
+        $symfonyAiLLMClient->complete('s', 'u');
+
+        self::assertSame(4096, $invocationOptionsCapture->options[PlatformOptions::MAX_OUTPUT_TOKENS] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function platformsTranslatingTheCanonicalOutputCap(): iterable
+    {
+        yield 'vertex ai' => ['vertexai', 'claude-opus-5-5'];
+        yield 'bedrock' => ['bedrock', 'anthropic.claude-opus-5-5'];
+        yield 'generic gateway' => ['generic', 'claude-opus-5-5'];
+        yield 'openrouter' => ['openrouter', 'anthropic/claude-opus-5-5'];
+        yield 'anthropic' => ['anthropic', 'claude-opus-5-5'];
+    }
+
+    /**
+     * @throws BudgetExceededException
+     * @throws MissingAiPlatformException
+     * @throws TransientLLMFailureException
+     * @throws NonTransientLLMFailureException
+     * @throws InvalidTokenUsageException
+     * @throws NegativeTokenCountException
+     * @throws InvalidRetryConfigurationException
+     * @throws LLMRequestTooLargeException
+     */
+    #[DataProvider('modelsOtherThanClaude')]
+    public function test_complete_sends_no_output_cap_to_a_model_other_than_claude(string $servingPlatform, string $model): void
+    {
+        $invocationOptionsCapture = new InvocationOptionsCapture();
+        $platform = $this->scriptedPlatformCapturingOptions(new TextResult('out'), $invocationOptionsCapture);
+
+        $symfonyAiLLMClient = new SymfonyAiLLMClient(
+            new PlatformBinding($platform, $model, new NullLogger(), maxOutputTokens: 4096),
+            new PlatformRequestConfig(servingPlatform: $servingPlatform),
+        );
+        $symfonyAiLLMClient->complete('s', 'u');
+
+        self::assertSame([], array_intersect_key($invocationOptionsCapture->options ?? [], array_flip([PlatformOptions::MAX_OUTPUT_TOKENS, 'max_tokens'])));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function modelsOtherThanClaude(): iterable
+    {
+        yield 'openai reasoning model' => ['openai', 'gpt-5.6'];
+        yield 'gemini thinking model' => ['gemini', 'gemini-3.1-pro-preview'];
+        yield 'vertex ai gemini' => ['vertexai', 'gemini-3.6-flash'];
+        yield 'mistral' => ['mistral', 'mistral-large-latest'];
+        yield 'bedrock nova' => ['bedrock', 'amazon.nova-pro-v1:0'];
+        yield 'generic gateway' => ['generic', 'qwen3-coder'];
+    }
+
+    /**
+     * @throws BudgetExceededException
+     * @throws MissingAiPlatformException
+     * @throws TransientLLMFailureException
+     * @throws NonTransientLLMFailureException
+     * @throws InvalidTokenUsageException
+     * @throws NegativeTokenCountException
+     * @throws InvalidRetryConfigurationException
+     * @throws LLMRequestTooLargeException
+     */
+    #[DataProvider('platformsNotTranslatingTheCanonicalOutputCap')]
+    public function test_complete_sends_no_output_cap_to_a_platform_that_would_not_translate_it(string $servingPlatform): void
+    {
+        $invocationOptionsCapture = new InvocationOptionsCapture();
+        $platform = $this->scriptedPlatformCapturingOptions(new TextResult('out'), $invocationOptionsCapture);
+
+        $symfonyAiLLMClient = new SymfonyAiLLMClient(
+            new PlatformBinding($platform, 'deepseek-v4-pro', new NullLogger(), maxOutputTokens: 4096),
+            new PlatformRequestConfig(temperature: 0.2, servingPlatform: $servingPlatform),
+        );
+        $symfonyAiLLMClient->complete('s', 'u');
+
+        self::assertSame(['temperature' => 0.2], $invocationOptionsCapture->options);
+    }
+
+    /**
+     * @throws BudgetExceededException
+     * @throws MissingAiPlatformException
+     * @throws TransientLLMFailureException
+     * @throws NonTransientLLMFailureException
+     * @throws InvalidTokenUsageException
+     * @throws NegativeTokenCountException
+     * @throws InvalidRetryConfigurationException
+     * @throws LLMRequestTooLargeException
+     */
+    #[DataProvider('platformsNotTranslatingTheCanonicalOutputCap')]
+    public function test_complete_sends_no_configured_output_cap_to_a_platform_that_would_not_translate_it(string $servingPlatform): void
+    {
+        $invocationOptionsCapture = new InvocationOptionsCapture();
+        $platform = $this->scriptedPlatformCapturingOptions(new TextResult('out'), $invocationOptionsCapture);
+
+        $symfonyAiLLMClient = new SymfonyAiLLMClient(
+            new PlatformBinding($platform, 'deepseek-v4-pro', new NullLogger(), maxOutputTokens: 8000),
+            new PlatformRequestConfig(temperature: 0.2, servingPlatform: $servingPlatform, capsEveryModel: true),
+        );
+        $symfonyAiLLMClient->complete('s', 'u');
+
+        self::assertSame(['temperature' => 0.2], $invocationOptionsCapture->options);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function platformsNotTranslatingTheCanonicalOutputCap(): iterable
+    {
+        yield 'deepseek' => ['deepseek'];
+        yield 'ollama' => ['ollama'];
+        yield 'azure chat completions' => ['azure'];
+    }
+
+    /**
+     * @throws BudgetExceededException
+     * @throws MissingAiPlatformException
+     * @throws TransientLLMFailureException
+     * @throws NonTransientLLMFailureException
+     * @throws InvalidTokenUsageException
+     * @throws NegativeTokenCountException
+     * @throws InvalidRetryConfigurationException
+     * @throws LLMRequestTooLargeException
+     */
     public function test_complete_still_sends_temperature_for_non_anthropic_model(): void
     {
         $invocationOptionsCapture = new InvocationOptionsCapture();
@@ -573,7 +715,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding(null, 'test-model', new NullLogger()));
 
         $this->expectException(MissingAiPlatformException::class);
-        $this->expectExceptionMessage('No AI platform is configured');
+        $this->expectExceptionMessageContaining('No AI platform is configured');
 
         $symfonyAiLLMClient->complete('sys', 'usr');
     }
@@ -595,7 +737,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         $toolRegistry = new ToolRegistry([$this->makeTool('lookup', 'lookup')], new NullLogger());
 
         $this->expectException(MissingAiPlatformException::class);
-        $this->expectExceptionMessage('config/packages/ai.yaml');
+        $this->expectExceptionMessageContaining('config/packages/ai.yaml');
 
         $symfonyAiLLMClient->completeWithTools('sys', 'usr', $toolRegistry, 3);
     }
@@ -614,7 +756,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding(null, 'test-model', new NullLogger()));
 
         $this->expectException(MissingAiPlatformException::class);
-        $this->expectExceptionMessage('No AI platform is configured');
+        $this->expectExceptionMessageContaining('No AI platform is configured');
 
         $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 2);
     }
@@ -816,9 +958,6 @@ final class SymfonyAiLLMClientTest extends TestCase
             ['system' => 's', 'user' => 'u'],
         ], 4);
 
-        // The dispatch-loop acquire() for the request whose dispatch failed
-        // must be released (0,0) before falling back to the sequential
-        // path — otherwise it sits unreconciled in the limiter forever.
         self::assertCount(2, $fakeRateLimiter->recorded);
         self::assertSame([0, 0], $fakeRateLimiter->recorded[0]);
     }
@@ -856,15 +995,8 @@ final class SymfonyAiLLMClientTest extends TestCase
     }
 
     /**
-     * The negative-token guard above only fires through
-     * `TokenUsageRecorder::record()`, reached via
-     * `PlatformResultExtractor::extractTokens()`'s optional, nullable
-     * `$tokenUsageRecorder` collaborator. `PlatformAccountingConfig` defaults
-     * that collaborator to `null` — a legitimate, supported configuration —
-     * so building the client without one (as this test does) must not let a
-     * provider-reported negative token count reach the rate limiter
-     * unvalidated: `extractTokens()` itself must reject it before any caller
-     * ever sees the value.
+     * Without a recorder, `extractTokens()` itself rejects a negative token
+     * count before the rate limiter sees it.
      *
      * @throws MissingAiPlatformException
      * @throws BudgetExceededException
@@ -1006,11 +1138,6 @@ final class SymfonyAiLLMClientTest extends TestCase
     }
 
     /**
-     * A dispatch whose token extraction fails must release its own
-     * reservation as `[0, 0]` — not the poisoned value that failed to
-     * extract — and the fallback `complete()` call's own reservation must
-     * still be recorded correctly and independently alongside it.
-     *
      * @throws MissingAiPlatformException
      * @throws BudgetExceededException
      * @throws InvalidTokenUsageException
@@ -1133,8 +1260,7 @@ final class SymfonyAiLLMClientTest extends TestCase
             ['system' => 's2', 'user' => 'u2'],
         ], 1);
 
-        // window size 1 ⇒ acquire+resolve one request before the next; a larger
-        // window would acquire both before resolving either.
+        // A window of one acquires and resolves each request before the next.
         self::assertSame(['acquire', 'record', 'acquire', 'record'], $rateLimiter->events);
     }
 
@@ -1709,7 +1835,7 @@ final class SymfonyAiLLMClientTest extends TestCase
      * @throws InvalidRetryConfigurationException
      * @throws LLMRequestTooLargeException
      */
-    public function test_complete_with_tools_falls_back_to_empty_text_when_platform_returns_unknown_result_type(): void
+    public function test_complete_with_tools_answers_an_unknown_result_type_as_no_verdict(): void
     {
         $tool = $this->makeTool('lookup', 'lookup');
         $toolRegistry = new ToolRegistry([$tool], new NullLogger());
@@ -1729,7 +1855,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         $llmResponse = $symfonyAiLLMClient->completeWithTools('sys', 'usr', $toolRegistry, 3);
 
         self::assertSame('', $llmResponse->content());
-        self::assertSame('end_turn', $llmResponse->stopReason());
+        self::assertSame('empty_content', $llmResponse->stopReason());
     }
 
     /**
@@ -2013,7 +2139,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         );
 
         $this->expectException(BudgetExceededException::class);
-        $this->expectExceptionMessage('token budget exceeded (200 / 100 tokens)');
+        $this->expectExceptionMessageContaining('token budget exceeded (200 / 100 tokens)');
 
         $symfonyAiLLMClient->completeWithTools(
             'sys',
@@ -2297,10 +2423,6 @@ final class SymfonyAiLLMClientTest extends TestCase
 
         $symfonyAiLLMClient->complete('sys', 'usr');
 
-        // The failed first attempt's acquire() must be released (0,0)
-        // before retrying — otherwise it sits unreconciled in the limiter
-        // for the rest of the window, since only the eventual success
-        // triggers a real record() call.
         self::assertCount(2, $fakeRateLimiter->recorded);
         self::assertSame([0, 0], $fakeRateLimiter->recorded[0]);
     }
@@ -2329,12 +2451,12 @@ final class SymfonyAiLLMClientTest extends TestCase
         );
 
         $this->expectException(TransientLLMFailureException::class);
-        $this->expectExceptionMessage('LLM call failed after 3 attempts');
+        $this->expectExceptionMessageContaining('LLM call failed after 3 attempts');
 
         try {
             $symfonyAiLLMClient->complete('sys', 'usr');
         } finally {
-            // Final attempt does not sleep — only retries-before-attempts do.
+            // Final attempt does not sleep: only retries-before-attempts do.
             self::assertSame([10, 20], $fakeSleeper->durations);
         }
     }
@@ -2356,7 +2478,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         );
 
         $this->expectException(TransientLLMFailureException::class);
-        $this->expectExceptionMessage('LLM call failed after 4 attempts: HTTP 503 Service Unavailable');
+        $this->expectExceptionMessageContaining('LLM call failed after 4 attempts: HTTP 503 Service Unavailable');
 
         $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 2);
     }
@@ -2452,6 +2574,91 @@ final class SymfonyAiLLMClientTest extends TestCase
      * @throws NegativeTokenCountException
      * @throws LLMRequestTooLargeException
      */
+    #[DataProvider('unknownModelFailures')]
+    public function test_a_model_the_provider_does_not_know_is_named_with_the_setting_that_fixes_it(RuntimeException $failure): void
+    {
+        $symfonyAiLLMClient = new SymfonyAiLLMClient(
+            new PlatformBinding($this->flakyPlatform([$failure]), 'qwen9', new NullLogger()),
+            platformResilienceConfig: new PlatformResilienceConfig(retryPolicy: new RetryPolicy(new BackoffSchedule(maxAttempts: 5), jitterSource: static fn (): float => 0.5), transientFailureClassifier: new TransientFailureClassifier(), sleeper: new FakeSleeper()),
+        );
+
+        $this->expectException(NonTransientLLMFailureException::class);
+        $this->expectExceptionMessageContaining(\sprintf('The provider does not know the model "qwen9": %s. Set model: in the standalone config.yaml or run init --model=<model id>, or set symfony_security_auditor.model in a Symfony application.', $failure->getMessage()));
+
+        $symfonyAiLLMClient->complete('sys', 'usr');
+    }
+
+    /**
+     * @throws InvalidRetryConfigurationException
+     * @throws BudgetExceededException
+     * @throws MissingAiPlatformException
+     * @throws TransientLLMFailureException
+     * @throws NonTransientLLMFailureException
+     * @throws InvalidTokenUsageException
+     * @throws NegativeTokenCountException
+     * @throws LLMRequestTooLargeException
+     */
+    public function test_a_model_the_provider_does_not_know_names_the_reviewer_model_setting_that_configured_it(): void
+    {
+        $failure = new RuntimeException('HTTP 404: {"error":{"message":"model \'qwen9\' not found"}}');
+        $symfonyAiLLMClient = new SymfonyAiLLMClient(
+            new PlatformBinding($this->flakyPlatform([$failure]), 'qwen9', new NullLogger(), modelSetting: ModelSetting::ReviewerModel),
+            platformResilienceConfig: new PlatformResilienceConfig(transientFailureClassifier: new TransientFailureClassifier(), sleeper: new FakeSleeper()),
+        );
+
+        $this->expectException(NonTransientLLMFailureException::class);
+        $this->expectExceptionMessageContaining('Set reviewer_model: in the standalone config.yaml or run init --reviewer-model=<model id>, or set symfony_security_auditor.reviewer_model in a Symfony application.');
+
+        $symfonyAiLLMClient->complete('sys', 'usr');
+    }
+
+    /**
+     * @throws InvalidRetryConfigurationException
+     * @throws BudgetExceededException
+     * @throws MissingAiPlatformException
+     * @throws TransientLLMFailureException
+     * @throws NonTransientLLMFailureException
+     * @throws InvalidTokenUsageException
+     * @throws NegativeTokenCountException
+     * @throws LLMRequestTooLargeException
+     */
+    public function test_a_streaming_client_names_the_attacker_model_setting_that_configured_its_unknown_model(): void
+    {
+        $failure = new RuntimeException('HTTP 404: {"type":"error","error":{"type":"not_found_error","message":"model: qwen9"}}');
+        $symfonyAiLLMClient = new SymfonyAiLLMClient(
+            new PlatformBinding($this->flakyPlatform([$failure]), 'qwen9', new NullLogger(), modelSetting: ModelSetting::AttackerModel),
+            new PlatformRequestConfig(servingPlatform: 'anthropic', streaming: true),
+            new PlatformResilienceConfig(transientFailureClassifier: new TransientFailureClassifier(), sleeper: new FakeSleeper()),
+        );
+
+        $this->expectException(NonTransientLLMFailureException::class);
+        $this->expectExceptionMessageContaining('Set attacker_model: in the standalone config.yaml, or set symfony_security_auditor.attacker_model in a Symfony application.');
+
+        $symfonyAiLLMClient->complete('sys', 'usr');
+    }
+
+    /**
+     * @return iterable<string, array{RuntimeException}>
+     */
+    public static function unknownModelFailures(): iterable
+    {
+        yield 'OpenAI' => [new RuntimeException('HTTP 404: {"error":{"message":"The model `qwen9` does not exist or you do not have access to it.","code":"model_not_found"}}')];
+        yield 'Anthropic' => [new RuntimeException('HTTP 404: {"type":"error","error":{"type":"not_found_error","message":"model: qwen9"}}')];
+        yield 'Ollama' => [new RuntimeException('model "qwen9" not found, try pulling it first')];
+        yield 'Gemini' => [new RuntimeException('HTTP 404: models/qwen9 is not found for API version v1beta')];
+        yield 'a catalog that does not list it' => [new RuntimeException('Catalog lookup failed', 0, new ModelNotFoundException('qwen9'))];
+    }
+
+    /**
+     * @throws InvalidRetryConfigurationException
+     * @throws BudgetExceededException
+     * @throws MissingAiPlatformException
+     * @throws TransientLLMFailureException
+     * @throws NonTransientLLMFailureException
+     * @throws InvalidTokenUsageException
+     * @throws NegativeTokenCountException
+     * @throws LLMRequestTooLargeException
+     */
     public function test_complete_does_not_retry_non_transient_failures(): void
     {
         $fakeSleeper = new FakeSleeper();
@@ -2465,7 +2672,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         );
 
         $this->expectException(NonTransientLLMFailureException::class);
-        $this->expectExceptionMessage('LLM call failed with non-transient error');
+        $this->expectExceptionMessageContaining('LLM call failed with non-transient error');
 
         try {
             $symfonyAiLLMClient->complete('sys', 'usr');
@@ -2475,10 +2682,8 @@ final class SymfonyAiLLMClientTest extends TestCase
     }
 
     /**
-     * A peer that closes the TLS connection mid-read — a stale keep-alive socket
-     * taken from the HTTP client's pool is the common trigger — is a transport
-     * truncation, not a rejected request. It must be retried on a fresh
-     * connection instead of aborting the whole audit.
+     * A TLS connection the peer closes mid-read, such as a stale keep-alive
+     * socket, is retried on a fresh connection.
      *
      * @throws InvalidRetryConfigurationException
      * @throws BudgetExceededException

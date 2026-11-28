@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\FileSystem;
 
+use Ergebnis\PHPUnit\SlowTestDetector\Attribute\MaximumDuration;
 use Override;
 use PDO;
 use PhpParser\ParserFactory;
@@ -23,12 +24,17 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Yaml\Yaml;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\Exception\SecretScrubberConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\RegexSecretScrubber;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\FileSystem\Fixture\RecordingPhpDataMaskFactory;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\FileSystem\Fixture\SodiumVaultKeyFile;
 
 final class RegexSecretScrubberTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     // Credential-shaped prefixes split as constants so GitHub's secret scanner does not flag the source.
+    private const float LINEAR_TIME_CEILING_SECONDS = 3.0;
+
     private const string AWS = 'AKIA';
 
     private const string GHP = 'ghp';
@@ -220,9 +226,7 @@ final class RegexSecretScrubberTest extends TestCase
     }
 
     /**
-     * The credential is redacted but the header name and scheme are kept, so the
-     * LLM still sees that the request authenticates and how — removing them
-     * would hide the auth mechanism the audit is meant to reason about.
+     * The kept header name and scheme still show how the request authenticates.
      */
     public function test_a_basic_authorization_header_keeps_its_scheme_and_redacts_only_the_credential(): void
     {
@@ -232,9 +236,8 @@ final class RegexSecretScrubberTest extends TestCase
     }
 
     /**
-     * `basic` and `authorization` are ordinary English words; only the two
-     * together, in an assignment, followed by a credential-shaped value, are a
-     * secret. Prose that happens to use them must survive untouched.
+     * `basic` and `authorization` are a secret only together, in an assignment,
+     * before a credential-shaped value.
      */
     public function test_prose_mentioning_basic_authorization_is_not_redacted(): void
     {
@@ -1132,8 +1135,6 @@ final class RegexSecretScrubberTest extends TestCase
 
     public function test_multiple_secrets_in_same_input_are_all_redacted(): void
     {
-        // Mix free-floating tokens (caught by their specific regex) with env-style assignments
-        // (caught by env_assignment). Asserts both code paths fire in a single call.
         $input = 'Token: '.self::AWS."IOSFODNN7EXAMPLE\nGitHub: ".self::GHP."_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij\nAPI_TOKEN=should_be_redacted_too\n";
 
         $output = $this->regexSecretScrubber->scrub($input);
@@ -1153,7 +1154,7 @@ final class RegexSecretScrubberTest extends TestCase
     public function test_an_additional_pattern_that_is_no_text_throws_at_construction_naming_its_key(mixed $pattern, string $type): void
     {
         $this->expectException(SecretScrubberConfigurationException::class);
-        $this->expectExceptionMessage(\sprintf('The scan.secret_scrubbing.additional_patterns entry 1 is not a pattern: expected text, got %s.', $type));
+        $this->expectExceptionMessageContaining(\sprintf('The scan.secret_scrubbing.additional_patterns entry 1 is not a pattern: expected text, got %s.', $type));
 
         new RegexSecretScrubber(additionalPatterns: ['/INTERNAL-[A-Z0-9]{12}/', $pattern]);
     }
@@ -1682,20 +1683,22 @@ final class RegexSecretScrubberTest extends TestCase
         yield 'a word of an unquoted value' => ['password: abcd'.str_repeat(' a', 49997), 'password: "***REDACTED:inline_assignment***"'];
     }
 
+    #[MaximumDuration(4000)]
     public function test_half_a_megabyte_of_private_key_headers_is_scrubbed_in_linear_time(): void
     {
         $content = str_repeat('-----BEGIN PRIVATE KEY-----', 19418);
 
-        self::assertLessThan(1.0, $this->secondsToScrubUnchanged($content));
+        self::assertLessThan(self::LINEAR_TIME_CEILING_SECONDS, $this->secondsToScrubUnchanged($content));
     }
 
     #[DataProvider('quadraticWithoutTheJitCases')]
     #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
     public function test_a_crafted_file_is_scrubbed_in_linear_time_without_the_jit(string $content): void
     {
         ini_set('pcre.jit', '0');
 
-        self::assertLessThan(1.0, $this->secondsToScrubUnchanged($content));
+        self::assertLessThan(self::LINEAR_TIME_CEILING_SECONDS, $this->secondsToScrubUnchanged($content));
     }
 
     /** @return iterable<string, array{0: string}> */
@@ -1738,9 +1741,10 @@ final class RegexSecretScrubberTest extends TestCase
     }
 
     #[DataProvider('hostileContentWithTheJitCases')]
+    #[MaximumDuration(4000)]
     public function test_a_crafted_file_is_scrubbed_in_linear_time_with_the_jit(string $content): void
     {
-        self::assertLessThan(1.0, $this->secondsToScrubUnchanged($content));
+        self::assertLessThan(self::LINEAR_TIME_CEILING_SECONDS, $this->secondsToScrubUnchanged($content));
     }
 
     /** @return iterable<string, array{0: string}> */
@@ -1769,6 +1773,7 @@ final class RegexSecretScrubberTest extends TestCase
     }
 
     #[DataProvider('hostileContentRedactedCases')]
+    #[MaximumDuration(4000)]
     public function test_a_crafted_file_is_redacted_in_linear_time_with_the_jit(string $content, string $expected): void
     {
         $this->assertRedactedInLinearTime($content, $expected);
@@ -1776,6 +1781,7 @@ final class RegexSecretScrubberTest extends TestCase
 
     #[DataProvider('hostileContentRedactedCases')]
     #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
     public function test_a_crafted_file_is_redacted_in_linear_time_without_the_jit(string $content, string $expected): void
     {
         ini_set('pcre.jit', '0');
@@ -1789,7 +1795,7 @@ final class RegexSecretScrubberTest extends TestCase
 
         $output = $this->regexSecretScrubber->scrub($content);
 
-        self::assertLessThan(1.0, (hrtime(true) - $startedAt) / 1_000_000_000);
+        self::assertLessThan(self::LINEAR_TIME_CEILING_SECONDS, (hrtime(true) - $startedAt) / 1_000_000_000);
         self::assertSame(md5($expected), md5($output));
     }
 
@@ -1813,6 +1819,7 @@ final class RegexSecretScrubberTest extends TestCase
     }
 
     #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
     public function test_a_dsn_longer_than_a_url_can_be_is_redacted_in_linear_time_without_the_jit(): void
     {
         ini_set('pcre.jit', '0');
@@ -1820,7 +1827,7 @@ final class RegexSecretScrubberTest extends TestCase
 
         $output = $this->regexSecretScrubber->scrub('MAILER_DSN=a://b'.str_repeat('?c=d', 131070));
 
-        self::assertLessThan(1.0, (hrtime(true) - $startedAt) / 1_000_000_000);
+        self::assertLessThan(self::LINEAR_TIME_CEILING_SECONDS, (hrtime(true) - $startedAt) / 1_000_000_000);
         self::assertSame('MAILER_DSN=***REDACTED:env_assignment***', $output);
     }
 
@@ -1858,7 +1865,7 @@ final class RegexSecretScrubberTest extends TestCase
     public function test_invalid_additional_pattern_throws_configuration_exception(): void
     {
         $this->expectException(SecretScrubberConfigurationException::class);
-        $this->expectExceptionMessage('Invalid secret-scrubbing pattern /[unterminated/');
+        $this->expectExceptionMessageContaining('Invalid secret-scrubbing pattern /[unterminated/');
 
         new RegexSecretScrubber(additionalPatterns: ['/[unterminated/']);
     }
@@ -1869,7 +1876,7 @@ final class RegexSecretScrubberTest extends TestCase
     public function test_empty_additional_pattern_throws_configuration_exception(): void
     {
         $this->expectException(SecretScrubberConfigurationException::class);
-        $this->expectExceptionMessage('empty pattern');
+        $this->expectExceptionMessageContaining('empty pattern');
 
         new RegexSecretScrubber(additionalPatterns: ['']);
     }

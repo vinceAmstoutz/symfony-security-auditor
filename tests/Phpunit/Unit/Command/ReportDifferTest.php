@@ -24,9 +24,12 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\MalformedReportFileEx
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\ReportFileNotReadableException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportDiffer;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportFindingsLoader;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 
 final class ReportDifferTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private Filesystem $filesystem;
 
     private string $tmpDir;
@@ -186,12 +189,8 @@ final class ReportDifferTest extends TestCase
     }
 
     /**
-     * Several findings sharing one fingerprint on both sides but in different
-     * counts are paired off 1:1 in encounter order: the current report's first
-     * N (N = the previous count) persist, its remainder is new, and any
-     * previous excess is fixed. Pins the slice offset (from the front, not the
-     * back) and length so each bucket keeps exactly the entries it should, in
-     * order — not just the right count.
+     * The current report's first N findings (N = the previous count) persist,
+     * its remainder is new and any previous excess is fixed.
      *
      * @throws ReportFileNotReadableException
      * @throws MalformedReportFileException
@@ -388,7 +387,7 @@ final class ReportDifferTest extends TestCase
         $current = $this->writeReport('current.json', []);
 
         $this->expectException(MalformedReportFileException::class);
-        $this->expectExceptionMessage('has a vulnerability entry at index 0 that is not a JSON object');
+        $this->expectExceptionMessageContaining('has a vulnerability entry at index 0 that is not a JSON object');
 
         (new ReportDiffer(new ReportFindingsLoader($this->filesystem)))->diff($previous, $current);
     }
@@ -407,7 +406,7 @@ final class ReportDifferTest extends TestCase
         $current = $this->writeReport('current.json', []);
 
         $this->expectException(MalformedReportFileException::class);
-        $this->expectExceptionMessage('has a vulnerability entry at index 1 that is not a JSON object');
+        $this->expectExceptionMessageContaining('has a vulnerability entry at index 1 that is not a JSON object');
 
         (new ReportDiffer(new ReportFindingsLoader($this->filesystem)))->diff($previous, $current);
     }
@@ -555,10 +554,8 @@ final class ReportDifferTest extends TestCase
     }
 
     /**
-     * A ledger says which files the later run looked at. A finding that
-     * disappeared from any other file — one the lean pre-scan skipped, one
-     * outside a `--since` or `--path` scope, one the ledger does not name in a
-     * readable entry — was never looked at, so nothing says it is fixed.
+     * A finding gone from a file the later run's ledger does not name as
+     * analyzed was never looked at, so nothing says it is fixed.
      *
      * @throws ReportFileNotReadableException
      * @throws MalformedReportFileException
@@ -660,10 +657,8 @@ final class ReportDifferTest extends TestCase
     }
 
     /**
-     * The scan lists a file it left out — over the size limit, unreadable — in
-     * the ledger for information only: a comparison reads it as it read the
-     * ledger of a scan that listed nothing, and calls a finding that vanished
-     * from the file fixed.
+     * The scan lists a file it left out (over the size limit, unreadable) in
+     * the ledger for information only.
      *
      * @throws ReportFileNotReadableException
      * @throws MalformedReportFileException

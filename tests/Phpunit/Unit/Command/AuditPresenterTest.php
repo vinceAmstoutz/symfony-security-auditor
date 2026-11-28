@@ -15,11 +15,13 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Command;
 
 use InvalidArgumentException;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditContextException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditCostException;
@@ -39,6 +41,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilitySeverit
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityType;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditPresenter;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\ExitCode;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\WorkflowCommandNeutralizer;
 
 final class AuditPresenterTest extends TestCase
@@ -105,8 +108,31 @@ final class AuditPresenterTest extends TestCase
         $this->auditPresenter->longRunNotice($symfonyStyle);
 
         $display = $bufferedOutput->fetch();
-        self::assertStringContainsString('many LLM calls', $display);
-        self::assertStringContainsString('20+ minutes', $display);
+        self::assertStringContainsString('An audit takes minutes, 20+ on large projects.', $display);
+    }
+
+    public function test_long_run_notice_fits_one_line_of_an_80_column_terminal(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $previousColumns = getenv('COLUMNS');
+        putenv('COLUMNS=80');
+
+        try {
+            $this->auditPresenter->longRunNotice(new SymfonyStyle(new StringInput(''), $bufferedOutput));
+        } finally {
+            putenv(false === $previousColumns ? 'COLUMNS' : 'COLUMNS='.$previousColumns);
+        }
+
+        self::assertSame(1, preg_match_all('/^ \/\/ \S/m', $bufferedOutput->fetch()));
+    }
+
+    public function test_long_run_notice_prints_in_the_terminal_default_colour_rather_than_dimmed(): void
+    {
+        $bufferedOutput = new BufferedOutput(decorated: true);
+
+        $this->auditPresenter->longRunNotice(new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertStringNotContainsString("\e[90m", $bufferedOutput->fetch());
     }
 
     public function test_header_includes_project_path(): void
@@ -119,7 +145,24 @@ final class AuditPresenterTest extends TestCase
         $display = $bufferedOutput->fetch();
         self::assertStringContainsString('Project:', $display);
         self::assertStringContainsString('/path/to/project', $display);
-        self::assertStringContainsString('Pipeline:', $display);
+    }
+
+    public function test_header_names_the_pipeline_stages_when_verbose(): void
+    {
+        $bufferedOutput = new BufferedOutput(OutputInterface::VERBOSITY_VERBOSE);
+
+        $this->auditPresenter->header(new SymfonyStyle(new StringInput(''), $bufferedOutput), '/path/to/project');
+
+        self::assertStringContainsString(" Pipeline: Ingestion -> Mapping -> Audit (Attacker vs Reviewer)\n", $bufferedOutput->fetch());
+    }
+
+    public function test_header_leaves_the_pipeline_line_out_at_normal_verbosity(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->auditPresenter->header(new SymfonyStyle(new StringInput(''), $bufferedOutput), '/path/to/project');
+
+        self::assertStringNotContainsString('Pipeline:', $bufferedOutput->fetch());
     }
 
     public function test_header_neutralizes_console_markup_in_the_project_path(): void
@@ -131,6 +174,26 @@ final class AuditPresenterTest extends TestCase
 
         $display = $bufferedOutput->fetch();
         self::assertStringContainsString('/var/www/<fg=grey>oops</>', $display);
+    }
+
+    public function test_the_scope_line_neutralizes_console_markup_in_the_paths(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $symfonyStyle = new SymfonyStyle(new StringInput(''), $bufferedOutput);
+
+        $this->auditPresenter->enclosingProject($symfonyStyle, '/workspace', ['src/<fg=grey>oops</>']);
+
+        self::assertStringContainsString('Scope: src/<fg=grey>oops</> (no composer.json in the folder named', $bufferedOutput->fetch());
+    }
+
+    public function test_the_scope_line_neutralizes_console_markup_in_the_folder(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $symfonyStyle = new SymfonyStyle(new StringInput(''), $bufferedOutput);
+
+        $this->auditPresenter->enclosingProject($symfonyStyle, '/var/www/<fg=grey>oops</>', []);
+
+        self::assertStringContainsString('Scope: whole project (no composer.json in "/var/www/<fg=grey>oops</>"', $bufferedOutput->fetch());
     }
 
     public function test_header_opens_with_the_identity_banner(): void
@@ -202,11 +265,8 @@ final class AuditPresenterTest extends TestCase
     }
 
     /**
-     * `AuditExitCodeResolver` fails a run when the risk gate OR the independent
-     * `--min-score` gate trips, and only the exit code reaches the presenter —
-     * so it must not attribute the failure to one specific gate. A LOW-risk
-     * report failing under `--fail-on=critical --min-score=96` is a
-     * score-only failure the old wording described as a fail-on breach.
+     * Only the exit code reaches the presenter, which cannot tell the risk gate
+     * from the `--min-score` gate.
      *
      * @throws InvalidCodeLocationException
      * @throws InvalidVulnerabilityClassificationException
@@ -289,6 +349,99 @@ final class AuditPresenterTest extends TestCase
      * @throws InvalidAuditContextException
      * @throws InvalidProjectFileException
      */
+    public function test_an_incomplete_audit_names_the_files_it_could_not_fully_analyze(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $auditContext = $this->contextWithAFile();
+        $auditContext->recordCoverage('attacker', 'src/Analyzed.php', 'analyzed');
+        $auditContext->recordCoverage('attacker', 'src/Huge.php', 'errored');
+
+        $this->auditPresenter->incompleteRunNotice(new SymfonyStyle(new StringInput(''), $bufferedOutput), AuditReport::fromContext($auditContext), Command::SUCCESS, '--fail-on-incomplete');
+
+        self::assertStringContainsString('1 file(s) could not be fully analyzed: src/Huge.php.', preg_replace('/\s+/', ' ', $bufferedOutput->fetch()) ?? '');
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     * @throws InvalidProjectFileException
+     */
+    public function test_an_incomplete_audit_names_a_hostile_file_name_as_inert_text(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $auditContext = $this->contextWithAFile();
+        $auditContext->recordCoverage('attacker', 'src/Analyzed.php', 'analyzed');
+        $auditContext->recordCoverage('attacker', "src/A\x1b[2J\n##[error]forged.php", 'errored');
+
+        $this->auditPresenter->incompleteRunNotice(new SymfonyStyle(new StringInput(''), $bufferedOutput), AuditReport::fromContext($auditContext), Command::SUCCESS, '--fail-on-incomplete');
+
+        $rendered = $bufferedOutput->fetch();
+        self::assertStringNotContainsString("\x1b", $rendered);
+        self::assertStringNotContainsString('##[', $rendered);
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     * @throws InvalidProjectFileException
+     */
+    #[DataProvider('incompleteAuditBlocks')]
+    public function test_an_incomplete_audit_on_a_github_actions_runner_defuses_a_workflow_command_in_a_file_name(int $exitCode, string $block): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $auditPresenter = new AuditPresenter($this->pricingProviderKnowing(), workflowCommandNeutralizer: new WorkflowCommandNeutralizer(true));
+        $auditContext = $this->contextWithAFile();
+        $auditContext->recordCoverage('attacker', 'src/Analyzed.php', 'analyzed');
+        $auditContext->recordCoverage('attacker', 'src/a ::stop-commands::x.php', 'errored');
+
+        $auditPresenter->incompleteRunNotice(new SymfonyStyle(new StringInput(''), $bufferedOutput), AuditReport::fromContext($auditContext), $exitCode, '--fail-on-incomplete');
+
+        $rendered = $bufferedOutput->fetch();
+        self::assertStringContainsString($block, $rendered);
+        self::assertStringContainsString(':\\:stop-commands:\\:x.php', $rendered);
+        self::assertStringNotContainsString('::', $rendered);
+    }
+
+    /**
+     * @return iterable<string, array{int, string}>
+     */
+    public static function incompleteAuditBlocks(): iterable
+    {
+        yield 'the warning of a run that passes' => [Command::SUCCESS, '[WARNING]'];
+        yield 'the warning of a run a gate fails' => [Command::FAILURE, '[WARNING]'];
+        yield 'the error of a run that fails on incomplete' => [ExitCode::Incomplete->value, '[ERROR]'];
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     * @throws InvalidProjectFileException
+     */
+    #[DataProvider('namedUnanalyzedFileCases')]
+    public function test_an_incomplete_audit_names_the_first_five_files_and_counts_the_others(int $erroredFiles, string $named): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $auditContext = $this->contextWithAFile();
+        $auditContext->recordCoverage('attacker', 'src/Analyzed.php', 'analyzed');
+        foreach (range(1, $erroredFiles) as $number) {
+            $auditContext->recordCoverage('attacker', \sprintf('src/F%d.php', $number), 'errored');
+        }
+
+        $this->auditPresenter->incompleteRunNotice(new SymfonyStyle(new StringInput(''), $bufferedOutput), AuditReport::fromContext($auditContext), Command::SUCCESS, '--fail-on-incomplete');
+
+        self::assertStringContainsString($named, preg_replace('/\s+/', ' ', $bufferedOutput->fetch()) ?? '');
+    }
+
+    /**
+     * @return iterable<string, array{int, string}>
+     */
+    public static function namedUnanalyzedFileCases(): iterable
+    {
+        yield 'five files, all named' => [5, 'analyzed: src/F1.php, src/F2.php, src/F3.php, src/F4.php, src/F5.php. The absence'];
+        yield 'seven files, two counted' => [7, 'analyzed: src/F1.php, src/F2.php, src/F3.php, src/F4.php, src/F5.php and 2 more. The absence'];
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     * @throws InvalidProjectFileException
+     */
     public function test_an_incomplete_audit_failed_by_the_configuration_names_its_key(): void
     {
         $bufferedOutput = new BufferedOutput();
@@ -299,7 +452,7 @@ final class AuditPresenterTest extends TestCase
         $this->auditPresenter->incompleteRunNotice(new SymfonyStyle(new StringInput(''), $bufferedOutput), AuditReport::fromContext($auditContext), 3, 'audit.fail_on_incomplete');
 
         $flattened = preg_replace('/\s+/', ' ', $bufferedOutput->fetch()) ?? '';
-        self::assertStringContainsString('[ERROR] Audit incomplete: 1 file(s) could not be fully analyzed, so the absence of findings there proves nothing. Risk: SAFE | Vulnerabilities: 0. The run fails because audit.fail_on_incomplete is set.', $flattened);
+        self::assertStringContainsString('[ERROR] Audit incomplete: 1 file(s) could not be fully analyzed: src/A.php. The absence of findings there proves nothing. Risk: SAFE | Vulnerabilities: 0. The run fails because audit.fail_on_incomplete is set.', $flattened);
     }
 
     /**
@@ -378,7 +531,7 @@ final class AuditPresenterTest extends TestCase
         $this->auditPresenter->result(new SymfonyStyle(new StringInput(''), $bufferedOutput), AuditReport::fromContext($auditContext), Command::SUCCESS, '--fail-on-incomplete');
 
         $flattened = preg_replace('/\s+/', ' ', $bufferedOutput->fetch()) ?? '';
-        self::assertStringContainsString('[WARNING] Audit incomplete: 1 file(s) could not be fully analyzed, so the absence of findings there proves nothing. Risk: SAFE | Vulnerabilities: 1.', $flattened);
+        self::assertStringContainsString('[WARNING] Audit incomplete: 1 file(s) could not be fully analyzed: src/A.php. The absence of findings there proves nothing. Risk: SAFE | Vulnerabilities: 1.', $flattened);
         self::assertStringNotContainsString('no verdict', $flattened);
     }
 
@@ -583,10 +736,10 @@ final class AuditPresenterTest extends TestCase
         $this->auditPresenter->dryRunResult($symfonyStyle, AuditReport::fromContext(AuditContext::forProject($this->tmpDir)));
 
         $display = $bufferedOutput->fetch();
-        $flattened = preg_replace('/[\s!]+/', ' ', $display) ?? '';
+        $flattened = preg_replace('/[\s!]+/', ' ', $this->withoutCommentGutter($display)) ?? '';
         self::assertStringContainsString('Dry run complete', $flattened);
-        self::assertStringContainsString('a real run typically costs less', $flattened);
-        self::assertStringContainsString('no LLM calls', $flattened);
+        self::assertStringContainsString('usually make a real run cheaper', $flattened);
+        self::assertStringContainsString('No LLM call was made', $flattened);
         self::assertStringNotContainsString('Audit complete', $display);
         self::assertStringNotContainsString('RISK LEVEL', $display);
         self::assertStringNotContainsString('vulnerabilities found', $display);
@@ -633,7 +786,7 @@ final class AuditPresenterTest extends TestCase
         $this->auditPresenter->dryRunResult($symfonyStyle, AuditReport::fromContext(AuditContext::forProject($this->tmpDir)));
 
         $display = $bufferedOutput->fetch();
-        self::assertStringContainsString('no LLM calls were made', $display);
+        self::assertStringContainsString('No LLM call was made', $display);
         self::assertStringNotContainsString('[NOTE]', $display, 'a caveat does not earn a full-width block with a gutter');
         self::assertStringNotContainsString('!', $display);
     }
@@ -648,10 +801,42 @@ final class AuditPresenterTest extends TestCase
 
         $this->auditPresenter->dryRunResult($symfonyStyle, AuditReport::fromContext(AuditContext::forProject($this->tmpDir)));
 
-        self::assertStringEndsWith(
-            "costs less than shown.\n\n  Dry run complete.\n\n",
+        self::assertMatchesRegularExpression(
+            '/cheaper\. *\n\n  Dry run complete\.\n\n$/',
             $bufferedOutput->fetch(),
         );
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     */
+    public function test_the_dry_run_caveat_wraps_between_words_to_fit_the_terminal(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $previousColumns = getenv('COLUMNS');
+        putenv('COLUMNS=80');
+
+        try {
+            $this->auditPresenter->dryRunResult(new SymfonyStyle(new StringInput(''), $bufferedOutput), AuditReport::fromContext(AuditContext::forProject($this->tmpDir)));
+        } finally {
+            putenv(false === $previousColumns ? 'COLUMNS' : 'COLUMNS='.$previousColumns);
+        }
+
+        $display = $bufferedOutput->fetch();
+        self::assertLessThanOrEqual(80, max(array_map(mb_strwidth(...), explode("\n", $display))), $display);
+        self::assertStringContainsString('warm caches usually make a real run cheaper', $this->withoutCommentGutter($display));
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     */
+    public function test_the_dry_run_caveat_prints_in_the_terminal_default_colour_rather_than_dimmed(): void
+    {
+        $bufferedOutput = new BufferedOutput(decorated: true);
+
+        $this->auditPresenter->dryRunResult(new SymfonyStyle(new StringInput(''), $bufferedOutput), AuditReport::fromContext(AuditContext::forProject($this->tmpDir)));
+
+        self::assertStringNotContainsString("\e[90m", $bufferedOutput->fetch());
     }
 
     /**
@@ -665,6 +850,70 @@ final class AuditPresenterTest extends TestCase
         $this->auditPresenter->dryRunResult($symfonyStyle, AuditReport::fromContext(AuditContext::forProject($this->tmpDir)));
 
         self::assertStringEndsWith("Dry run complete.\n\n", $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     * @throws InvalidAuditCostException
+     */
+    public function test_a_subscription_dry_run_explains_its_figures_in_one_footnote(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->subscriptionPresenter()->dryRunResult(new SymfonyStyle(new StringInput(''), $bufferedOutput), $this->subscriptionEstimate());
+
+        self::assertStringContainsString(
+            'No LLM call was made. Your subscription is not billed per call, so no cost is shown. The reviewer figure assumes ~5% of the attacker input.',
+            (string) preg_replace('/ +/', ' ', $this->withoutCommentGutter($bufferedOutput->fetch())),
+        );
+    }
+
+    public function test_a_subscription_dry_run_estimates_the_audit_size_rather_than_its_cost(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->subscriptionPresenter()->estimatingSection(new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertStringContainsString('Estimating audit size (dry run)...', $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     * @throws InvalidAuditCostException
+     */
+    public function test_a_subscription_dry_run_prints_no_warning_about_its_missing_price(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->subscriptionPresenter()->unsupportedModelWarnings(new SymfonyStyle(new StringInput(''), $bufferedOutput), $this->subscriptionEstimate());
+
+        self::assertSame('', $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     * @throws InvalidAuditCostException
+     */
+    public function test_a_subscription_dry_run_shows_each_role_tokens_without_a_price(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->subscriptionPresenter()->dryRunResult(new SymfonyStyle(new StringInput(''), $bufferedOutput), $this->subscriptionEstimate());
+
+        self::assertStringContainsString(' *   attacker (claude-opus-5-5): 4,676,904 in / 701,536 out', $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     * @throws InvalidAuditCostException
+     */
+    public function test_a_subscription_dry_run_shows_no_cost_line(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->subscriptionPresenter()->dryRunResult(new SymfonyStyle(new StringInput(''), $bufferedOutput), $this->subscriptionEstimate());
+
+        self::assertStringNotContainsString('Cost  :', $bufferedOutput->fetch());
     }
 
     /**
@@ -778,8 +1027,7 @@ final class AuditPresenterTest extends TestCase
         $this->auditPresenter->dryRunResult($symfonyStyle, $auditReport);
 
         $display = $bufferedOutput->fetch();
-        self::assertStringContainsString('~25% of attacker input', $display, 'the ratio (200/800) must be derived from the breakdown, not the hardcoded 20% default');
-        self::assertStringContainsString('actual cost scales with real findings', $display);
+        self::assertStringContainsString('~25% of the attacker input', $this->withoutCommentGutter($display), 'the ratio (200/800) must be derived from the breakdown, not the hardcoded 20% default');
     }
 
     /**
@@ -799,7 +1047,7 @@ final class AuditPresenterTest extends TestCase
 
         $this->auditPresenter->dryRunResult($symfonyStyle, $auditReport);
 
-        self::assertStringContainsString('~10% of attacker input', $bufferedOutput->fetch());
+        self::assertStringContainsString('~10% of the attacker input', $this->withoutCommentGutter($bufferedOutput->fetch()));
     }
 
     /**
@@ -819,7 +1067,7 @@ final class AuditPresenterTest extends TestCase
 
         $this->auditPresenter->dryRunResult($symfonyStyle, $auditReport);
 
-        self::assertStringContainsString('~38% of attacker input', $bufferedOutput->fetch(), '3/8 = 37.5% rounds up to 38%, not down to 37%');
+        self::assertStringContainsString('~38% of the attacker input', $this->withoutCommentGutter($bufferedOutput->fetch()), '3/8 = 37.5% rounds up to 38%, not down to 37%');
     }
 
     /**
@@ -839,7 +1087,7 @@ final class AuditPresenterTest extends TestCase
 
         $this->auditPresenter->dryRunResult($symfonyStyle, $auditReport);
 
-        self::assertStringContainsString('~27% of attacker input', $bufferedOutput->fetch(), '3/11 = 27.27% rounds down to 27%, not up to 28%');
+        self::assertStringContainsString('~27% of the attacker input', $this->withoutCommentGutter($bufferedOutput->fetch()), '3/11 = 27.27% rounds down to 27%, not up to 28%');
     }
 
     /**
@@ -1117,6 +1365,31 @@ final class AuditPresenterTest extends TestCase
         self::assertStringNotContainsString('##[', $rendered);
     }
 
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function unmatchedScopesHoldingAWorkflowCommand(): iterable
+    {
+        yield 'in a --path value' => ['/work/demo', ['src/a ::stop-commands::x']];
+        yield 'in the project path' => ['/work/a ::stop-commands::x', []];
+    }
+
+    /**
+     * @param list<string> $scanPaths
+     */
+    #[DataProvider('unmatchedScopesHoldingAWorkflowCommand')]
+    public function test_no_files_matched_on_a_github_actions_runner_defuses_a_workflow_command_in_the_paths_it_names(string $projectPath, array $scanPaths): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $auditPresenter = new AuditPresenter($this->pricingProviderKnowing(), workflowCommandNeutralizer: new WorkflowCommandNeutralizer(true));
+
+        $auditPresenter->noFilesMatched(new SymfonyStyle(new StringInput(''), $bufferedOutput), $projectPath, $scanPaths);
+
+        $rendered = $bufferedOutput->fetch();
+        self::assertStringContainsString(':\\:stop-commands:\\:x', $rendered);
+        self::assertStringNotContainsString('::', $rendered);
+    }
+
     public function test_scanned_files_hint_points_to_the_flag_with_the_file_count(): void
     {
         $bufferedOutput = new BufferedOutput();
@@ -1127,6 +1400,15 @@ final class AuditPresenterTest extends TestCase
         $display = $bufferedOutput->fetch();
         self::assertStringContainsString('--show-scanned', $display);
         self::assertStringContainsString('7 file(s)', $display);
+    }
+
+    public function test_scanned_files_hint_prints_in_the_terminal_default_colour_rather_than_dimmed(): void
+    {
+        $bufferedOutput = new BufferedOutput(decorated: true);
+
+        $this->auditPresenter->scannedFilesHint(new SymfonyStyle(new StringInput(''), $bufferedOutput), 7);
+
+        self::assertStringNotContainsString("\e[90m", $bufferedOutput->fetch());
     }
 
     /**
@@ -1368,7 +1650,7 @@ final class AuditPresenterTest extends TestCase
 
     /**
      * One MEDIUM finding scores 5, so risk is LOW and the normalized score is
-     * 95 — the shape a `--min-score=96` run fails on while the risk gate passes.
+     * 95: the shape a `--min-score=96` run fails on while the risk gate passes.
      *
      * @throws InvalidCodeLocationException
      * @throws InvalidVulnerabilityClassificationException
@@ -1413,5 +1695,27 @@ final class AuditPresenterTest extends TestCase
         }
 
         return AuditReport::fromContext($auditContext);
+    }
+
+    private function withoutCommentGutter(string $display): string
+    {
+        return preg_replace('/ *\n \/\/ /', ' ', $display) ?? '';
+    }
+
+    private function subscriptionPresenter(): AuditPresenter
+    {
+        return new AuditPresenter($this->pricingProviderKnowing(), cliAgent: 'claudecode');
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     * @throws InvalidAuditCostException
+     */
+    private function subscriptionEstimate(): AuditReport
+    {
+        return AuditReport::fromContext(AuditContext::forProject($this->tmpDir), AuditCost::of(4_901_975, 735_297, 0.0, 'claude-opus-5-5', [
+            'attacker' => ['model' => 'claude-opus-5-5', 'input_tokens' => 4_676_904, 'output_tokens' => 701_536, 'estimated_cost_usd' => 0.0],
+            'reviewer' => ['model' => 'claude-haiku-5-5', 'input_tokens' => 225_071, 'output_tokens' => 33_761, 'estimated_cost_usd' => 0.0],
+        ]));
     }
 }

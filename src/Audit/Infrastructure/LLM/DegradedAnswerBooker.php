@@ -25,18 +25,14 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\RateLimiterInterface;
 
 /**
- * Books a failed call where it failed. A provider that answered — with
- * nothing usable (cut off by the output limit, withheld by a content filter,
- * or empty) or with a tool call whose arguments are not valid JSON — bills the
- * request it accepted, yet the run goes on past such an answer or retries it.
- * So it is booked against the budget, the report's token totals and the
- * rate-limit window: at the usage its raw answer reports, or at its estimated
- * input tokens when it reports none, the output it produced then unknown and
- * counted as none. A usage that reports no prompt tokens books the estimated
- * input tokens as its input, beside the output it reports. A call the
- * provider never answered only releases its rate-limit reservation.
+ * Books a failed call the provider answered (and billed) on the budget, the
+ * token totals and the rate-limit window: at the usage its raw answer
+ * reports, else at its estimated input tokens and no output. A call the
+ * provider never answered only releases its rate-limit reservation; one cut
+ * mid-answer, or streamed without the usage it lost when it failed, is
+ * counted as interrupted.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class DegradedAnswerBooker
 {
@@ -57,13 +53,17 @@ final readonly class DegradedAnswerBooker
     public function bookFailedCall(Throwable $throwable, ?DeferredResult $deferredResult, int $estimatedInputTokens): void
     {
         $stopReason = $this->transientFailureClassifier->billedStopReason($throwable);
+        $reportedUsage = null !== $stopReason && $deferredResult instanceof DeferredResult ? $this->platformResultExtractor->extractBilledUsage($deferredResult, $estimatedInputTokens) : null;
+        if ($this->transientFailureClassifier->isCutMidAnswer($throwable) || (null !== $stopReason && !$reportedUsage instanceof TokenUsageSnapshot && $this->lostStreamedUsage($deferredResult))) {
+            $this->budgetTracker?->recordInterruptedCall();
+        }
+
         if (null === $stopReason) {
             $this->rateLimiter->record(0, 0);
 
             return;
         }
 
-        $reportedUsage = $deferredResult instanceof DeferredResult ? $this->platformResultExtractor->extractBilledUsage($deferredResult, $estimatedInputTokens) : null;
         $billedUsage = $reportedUsage ?? TokenUsageSnapshot::of($estimatedInputTokens, 0);
 
         $this->rateLimiter->record($this->rateLimitedInputTokens($deferredResult, $billedUsage), $billedUsage->outputTokens());
@@ -73,9 +73,16 @@ final readonly class DegradedAnswerBooker
     }
 
     /**
-     * The share of the booked cache writes the provider keeps for an hour, as
-     * the raw answer reports it: none when no answer came back.
+     * Whether the call streamed an answer whose usage was lost with its
+     * failure, so the booked cost is a minimum.
      */
+    private function lostStreamedUsage(?DeferredResult $deferredResult): bool
+    {
+        $resultConverter = $deferredResult?->getResultConverter();
+
+        return $resultConverter instanceof StreamedResultConverter && $resultConverter->readsAStream();
+    }
+
     private function oneHourCacheCreationTokens(?DeferredResult $deferredResult, TokenUsageSnapshot $tokenUsageSnapshot): int
     {
         return $deferredResult instanceof DeferredResult

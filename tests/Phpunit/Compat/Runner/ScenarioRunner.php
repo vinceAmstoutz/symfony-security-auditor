@@ -23,7 +23,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat\Scenario\Step;
 /**
  * Runs a scenario against whichever checkout the process autoloads and
  * returns what it observed, normalized: one entry per command (its exit code
- * and both output streams), the collected files, and the calls the scripted
+ * and both output streams), the collected files and the calls the scripted
  * provider received.
  */
 final readonly class ScenarioRunner
@@ -31,10 +31,8 @@ final readonly class ScenarioRunner
     private const string FIXTURE_DIR = __DIR__.'/../Fixture';
 
     /**
-     * Runs the preparing commands, keeps the artifacts they wrote, then
-     * observes the scenario from a fresh workspace holding only those
-     * artifacts, as a replay does: nothing else the preparation left behind
-     * (a kernel cache, a warmed attacker cache) reaches the recording.
+     * Observes the scenario from a fresh workspace holding only the artifacts
+     * its preparing commands wrote, as a replay does.
      *
      * @return array{artifacts: array<string, array{mode: string, base64: string}>, result: array<string, mixed>}
      */

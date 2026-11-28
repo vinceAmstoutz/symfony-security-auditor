@@ -56,11 +56,10 @@ final readonly class AuditConfigurationDefinition
                     ->info('Override: dedicated model for the Attacker role. Falls back to `model` when null.'))
                 ->append($this->modelOverrideNode('reviewer_model', 'reviewer_model cannot be an empty string; omit the key or set it to null to fall back to "model".')
                     ->info('Override: dedicated model for the Reviewer role. Falls back to `model` when null.'))
-                ->integerNode('max_output_tokens')
-                    ->defaultValue(4096)
+                ->append((new NullableIntegerNodeDefinition('max_output_tokens'))
+                    ->defaultNull()
                     ->min(1)
-                    ->info("Maximum output tokens per LLM call for both Attacker and Reviewer. Sets `max_tokens` in every platform request. Default 4096; symfony/ai's Anthropic bridge otherwise defaults to a much smaller value (~1000) that silently truncates findings.")
-                ->end()
+                    ->info("Maximum output tokens per LLM call for both Attacker and Reviewer. A Claude model gets it, 4096 when unset, as symfony/ai's `max_output_tokens` on a platform whose bridge translates it and as `max_tokens` elsewhere; another model gets it only when it is set and only on a platform whose bridge translates it, since its cap also counts the reasoning tokens. A tool call it cuts off is asked again with twice the cap, once per conversation, which keeps the raised cap; a raised cap the provider refuses ends the call as the answer the cap cut off. Without it, symfony/ai's Anthropic bridge would apply a much smaller default (~1000) that silently truncates findings."))
                 ->append((new NullableIntegerNodeDefinition('attacker_max_output_tokens'))
                     ->defaultNull()
                     ->min(1)
@@ -72,6 +71,25 @@ final readonly class AuditConfigurationDefinition
                 ->booleanNode('provider_json_mode')
                     ->defaultFalse()
                     ->info('Opt into the provider-native JSON mode by sending `response_format: {type: json_object}` on every LLM call. Sent only to a Claude/Anthropic-dialect model (its name contains `claude`) a gateway serves, never on the `anthropic` and `bedrock` platforms, which have no JSON-object mode for Claude, and currently a no-op for every other model, for the same bridge-compatibility reason as `max_output_tokens`. Default false. The prompt contract ("Return ONLY the JSON array") remains authoritative.')
+                ->end()
+                ->arrayNode('cli_agent')
+                    ->addDefaultsIfNotSet()
+                    ->info("Run the audit on a subscription instead of an API key, through a coding agent's CLI installed on the machine (`claude` for `claudecode`, `codex` for `codex`), in place of the `symfony/ai` platform the application configures. The CLI runs with its own tools off and outside the project, and the attacker and the reviewer answer in JSON. Needs `symfony/ai-claude-code-platform` or `symfony/ai-codex-platform`.")
+                    ->children()
+                        ->enumNode('platform')
+                            ->values([null, ...array_keys(CliAgentPlatforms::FACTORIES)])
+                            ->defaultNull()
+                            ->info('The CLI to run on: `claudecode` (a Claude subscription) or `codex` (a ChatGPT subscription). Null, the default, keeps the `symfony/ai` platform.')
+                        ->end()
+                        ->append((new TextNodeDefinition('cli_binary'))
+                            ->defaultNull()
+                            ->info('Path to the CLI when it is not on the `PATH`.'))
+                        ->enumNode('effort')
+                            ->values([null, ...CliAgentPlatforms::EFFORT_LEVELS])
+                            ->defaultNull()
+                            ->info('_Since 1.23._ The effort the CLI runs at: `low`, `medium`, `high`, `xhigh` or `max`, passed to Claude Code as `--effort` and to Codex as `model_reasoning_effort`. Null, the default, leaves the CLI at its own default.')
+                        ->end()
+                    ->end()
                 ->end()
         ;
     }
@@ -167,6 +185,10 @@ final readonly class AuditConfigurationDefinition
                             ->min(1)
                             ->info('Number of findings reviewed per LLM call. 1 = one finding per call (highest precision, highest latency). Higher values reduce cost and latency at the risk of cross-talk between findings in the prompt.')
                         ->end()
+                        ->booleanNode('report_static_findings')
+                            ->defaultFalse()
+                            ->info("Report every credential the secret scrubber redacted and every static pre-scan match as a finding on its line, announced as soon as the scan ends and validated or rejected by the reviewer like the attacker's findings. Default false, so an existing configuration audits as before; the configuration `init` writes turns it on.")
+                        ->end()
                         ->booleanNode('tools_enabled')
                             ->defaultTrue()
                             ->info('Give the attacker access to tools (read_file, grep, list_files, lookup_advisory) for cross-file investigation. Default true — without tools, lookup_advisory is dead weight and the attacker is blind across files. Costs more LLM round-trips per chunk; combine with Anthropic prompt caching (`cache_retention` in `ai.yaml`) to offset the input-token cost.')
@@ -236,7 +258,7 @@ final readonly class AuditConfigurationDefinition
                         ->enumNode('format')
                             ->values(['console', 'executive', 'json', 'sarif', 'html', 'markdown', 'junit', 'github', 'github-comment'])
                             ->defaultValue('console')
-                            ->info('Default report format when --format is not given. The --format CLI option overrides this per run, even when it names the default.')
+                            ->info('Default report format when --format is not given. The --format CLI option overrides this per run, even when it names the default. Written or left at `console`, it yields to the extension of the output file, which picks the format: `--format console` keeps the console report.')
                         ->end()
                         ->append((new TextNodeDefinition('output'))
                             ->defaultNull()
@@ -460,8 +482,8 @@ final readonly class AuditConfigurationDefinition
     }
 
     /**
-     * A model id falling back to another model when null, whose empty string
-     * is refused while an `%env()%` placeholder is taken, as on `model`.
+     * A model id that falls back to another model when null: refuses an empty
+     * string, takes an `%env()%` placeholder.
      */
     private function modelOverrideNode(string $name, string $emptyStringError): OptionalModelNodeDefinition
     {

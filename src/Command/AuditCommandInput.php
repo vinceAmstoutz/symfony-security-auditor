@@ -25,11 +25,10 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\WorkingDirectoryUnava
 use function Symfony\Component\String\u;
 
 /**
- * Symfony Console MapInput reflects class properties and requires public mutable fields
- * with property-level defaults; promoted readonly ctor params are invisible to its reflection.
- * Treated as a context carrier per .claude/rules/php-classes.md.
+ * Not readonly: Console's MapInput needs public mutable properties with
+ * defaults. A context carrier per .claude/rules/php-classes.md.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final class AuditCommandInput
 {
@@ -37,60 +36,58 @@ final class AuditCommandInput
 
     private const int HIGHEST_MIN_SCORE = 100;
 
-    #[Argument(description: 'Path to the Symfony project to audit. Defaults to the current working directory. A folder that holds no composer.json and no file scan.included_paths reaches audits the Composer project it lies in, narrowed to that folder, and reads a --path relative to it.')]
+    #[Argument(description: 'Project to audit (default: the current directory)')]
     public ?string $projectPath = null;
 
-    #[Option(description: 'Output format: console, executive, json, sarif, html, markdown, junit, github or github-comment. Defaults to the audit.format config key, console when it is unset.', name: 'format', shortcut: 'f')]
+    #[Option(description: 'Report format; without it the --output extension can pick it (below)', name: 'format', shortcut: 'f')]
     public ?OutputFormat $givenFormat = null;
 
     public OutputFormat $format = OutputFormat::Console;
 
-    #[Option(description: 'Output file path (any format). Overrides the audit.output config key for this run.', shortcut: 'o')]
+    #[Option(description: 'Report file (overrides audit.output); its extension can set the format', shortcut: 'o')]
     public ?string $output = null;
 
-    #[Option(description: 'Print the report instead of writing it to a file, whatever audit.output says. Cannot be combined with --output.', name: 'no-output')]
+    #[Option(description: 'Print the report even when audit.output names a file', name: 'no-output')]
     public bool $noOutput = false;
 
-    #[Option(description: 'Estimate token usage and cost without invoking the LLM; emits a report with zero vulnerabilities and an estimated cost block.')]
+    #[Option(description: 'Estimate tokens and cost without calling the LLM')]
     public bool $dryRun = false;
 
-    #[Option(description: 'List the files that would be audited (those of the configured included_paths, or of the --path values in their place) and exit, without invoking the LLM. Use it to confirm your scan scope. Combine with --dry-run to also print the cost estimate.', name: 'show-scanned')]
+    #[Option(description: 'List the files in scope and exit; add --dry-run for the cost', name: 'show-scanned')]
     public bool $showScanned = false;
 
-    #[Option(description: 'Bypass the attacker and reviewer caches for this run: skip cache reads so every chunk and verdict hits the LLM, and skip cache writes so existing entries stay untouched. Useful after upgrading the auditor or when you need to force a fresh analysis.', name: 'no-cache')]
+    #[Option(description: 'Neither read nor write the attacker and reviewer caches', name: 'no-cache')]
     public bool $noCache = false;
 
     /**
      * @var list<string>
      */
-    #[Option(description: 'Scan these directories or files of the project (relative to the project root) in place of scan.included_paths for this run; the project root itself keeps the configured scope. Repeat the option to give several. Useful for monorepos where only one app should be audited. By default the configured scope is scanned.', name: 'path', shortcut: 'p')]
+    #[Option(description: 'Scan only this file or folder of the project (repeatable)', name: 'path', shortcut: 'p')]
     public array $paths = [];
 
-    #[Option(description: 'Diff mode: audit only files changed against the given git ref (e.g. main, origin/main, abc1234). Honors both committed changes (ref...HEAD) and uncommitted working-tree changes. Designed for CI on pull requests; the cache stays warm for unchanged files.', name: 'since')]
+    #[Option(description: 'Audit only the files changed since this git ref, uncommitted ones too', name: 'since')]
     public ?string $since = null;
 
-    #[Option(description: 'Baseline file of accepted-finding fingerprints. Findings whose fingerprint is listed are suppressed from the report and excluded from the exit code. Overrides the audit.baseline config key. A missing file suppresses nothing.', name: 'baseline')]
+    #[Option(description: 'Hide the findings this baseline file lists (overrides audit.baseline)', name: 'baseline')]
     public ?string $baseline = null;
 
-    #[Option(description: 'Run the audit, then write every current finding fingerprint to the given file as a baseline and exit 0 without failing on findings (3 under --fail-on-incomplete when some file could not be fully analyzed; a run with no verdict writes no baseline and exits 1). Use this to accept the current findings so future runs only report new ones.', name: 'generate-baseline')]
+    #[Option(description: 'Run the audit and save its findings to this file as a baseline', name: 'generate-baseline')]
     public ?string $generateBaseline = null;
 
-    #[Option(description: 'Minimum aggregate risk level (safe|low|medium|high|critical) that makes the command exit 1. Overrides the audit.fail_on config key for this run. Defaults to the configured value (critical) when omitted.', name: 'fail-on')]
+    #[Option(description: 'Exit 1 from this risk level up (default: audit.fail_on, critical)', name: 'fail-on')]
     public ?RiskLevel $failOn = null;
 
-    #[Option(description: 'Minimum normalized score (0-100) below which the command exits 1. Independent of --fail-on: the audit fails when either gate trips. Overrides the audit.min_score config key for this run; with neither, the risk level alone gates.', name: 'min-score')]
+    #[Option(description: 'Exit 1 below this score, 0-100 (overrides audit.min_score)', name: 'min-score')]
     public ?int $minScore = null;
 
-    #[Option(description: 'Exit 3 when some file could not be fully analyzed (a scan or LLM call failed), so a partial report cannot pass CI. A tripped --fail-on or --min-score gate still exits 1. Without it, such a run only prints a warning unless audit.fail_on_incomplete is set; --no-fail-on-incomplete turns that off for this run.', name: 'fail-on-incomplete')]
+    #[Option(description: 'Exit 3 when some file could not be fully analyzed', name: 'fail-on-incomplete')]
     public ?bool $failOnIncomplete = null;
 
     private bool $failOnIncompleteFromConfiguration = false;
 
     /**
-     * Fills what the command line left unset from the configuration, so a flag
-     * always wins over its `audit.*` key. An empty `audit.output`, such as an
-     * `%env()%` an `.env` file leaves blank, prints the report, as an unset
-     * one does.
+     * Fills each flag the command line left unset from its `audit.*` key. An
+     * empty `audit.output` prints the report, as an unset one does.
      */
     public function applyDefaults(AuditCommandDefaults $auditCommandDefaults): void
     {
@@ -98,7 +95,15 @@ final class AuditCommandInput
         $this->failOnIncompleteFromConfiguration = null === $this->failOnIncomplete;
         $this->failOnIncomplete ??= $auditCommandDefaults->failOnIncomplete;
         $this->output ??= $this->noOutput || $this->dryRun || '' === $auditCommandDefaults->output ? null : $auditCommandDefaults->output;
-        $this->format = $this->givenFormat ?? $auditCommandDefaults->format;
+        $this->format = $this->givenFormat ?? $this->formatFor($auditCommandDefaults->format);
+    }
+
+    /**
+     * Takes the format from the output file's extension when the configured one is the default `console`.
+     */
+    private function formatFor(OutputFormat $configuredFormat): OutputFormat
+    {
+        return OutputFormat::Console === $configuredFormat ? OutputFormat::ofOutputFile($this->output) ?? $configuredFormat : $configuredFormat;
     }
 
     public function failsOnIncomplete(): bool
@@ -107,8 +112,8 @@ final class AuditCommandInput
     }
 
     /**
-     * What decides whether an incomplete run fails: the flag, or — when the
-     * command line left it unset — the configuration key.
+     * Names what decides whether an incomplete run fails: the flag, or the
+     * configuration key when the command line left the flag unset.
      */
     public function failOnIncompleteSetting(): string
     {
@@ -116,7 +121,7 @@ final class AuditCommandInput
     }
 
     /**
-     * @param ?callable(): (string|false) $cwdResolver defaults to PHP's getcwd; tests inject a stub
+     * @param ?callable(): (string|false) $cwdResolver defaults to getcwd()
      *
      * @throws WorkingDirectoryUnavailableException
      */
@@ -155,11 +160,8 @@ final class AuditCommandInput
     }
 
     /**
-     * `Path::makeRelative()` (used to compute every scanned file's relative
-     * path) never produces a leading `./` in its output, so a `--path ./src`
-     * or bare `--path .` CLI filter could otherwise never match any scanned
-     * real relative path — silently scanning zero files instead of the
-     * intended subdirectory (or, for a bare `.`, the whole project).
+     * Drops the leading `./` segments, which no scanned relative path has. A
+     * bare `.` names the whole project.
      */
     private function stripLeadingCurrentDirSegment(AbstractString $abstractString): AbstractString
     {
@@ -171,10 +173,27 @@ final class AuditCommandInput
     }
 
     /**
-     * `--output` with `--no-output` asks for opposite things, and
-     * `--generate-baseline` needs a real audit run while `--dry-run` and
-     * `--show-scanned` exit before the LLM is ever invoked — combined, one
-     * silently wins over the other with no file written and no diagnostic.
+     * Returns the output file when it has no extension to pick the format from
+     * while no format is chosen, null otherwise. A device such as `/dev/null`
+     * never lacks one.
+     */
+    public function outputFileLackingAFormat(): ?string
+    {
+        if (null === $this->output || !$this->formatIsLeftToTheOutputFile()) {
+            return null;
+        }
+
+        return '' === Path::getExtension($this->output) && !WritableFilePath::isCharacterDevice($this->output) ? $this->output : null;
+    }
+
+    private function formatIsLeftToTheOutputFile(): bool
+    {
+        return !$this->givenFormat instanceof OutputFormat && OutputFormat::Console === $this->format;
+    }
+
+    /**
+     * Refuses `--output` with `--no-output` and `--generate-baseline` with
+     * `--dry-run` or `--show-scanned`.
      *
      * @throws ConflictingCommandOptionsException
      */
@@ -198,9 +217,8 @@ final class AuditCommandInput
     }
 
     /**
-     * `--min-score` gates on the normalized score, which only spans 0 to 100: a
-     * value below it gates none. It is honored all the same, as it always was,
-     * so the caller says so instead of refusing it.
+     * Returns a `--min-score` below 0, which is honored and gates no run, else
+     * null.
      */
     public function minScoreBelowRange(): ?int
     {
@@ -208,8 +226,8 @@ final class AuditCommandInput
     }
 
     /**
-     * A value above the normalized score range fails every run, and is honored
-     * as such.
+     * Returns a `--min-score` above 100, which is honored and fails every run,
+     * else null.
      */
     public function minScoreAboveRange(): ?int
     {
@@ -217,8 +235,7 @@ final class AuditCommandInput
     }
 
     /**
-     * `--show-scanned` alone lists the files and exits: it writes no report,
-     * so it has no output file to check or create.
+     * Null for `--show-scanned` without `--dry-run`, which writes no report.
      */
     public function reportFile(): ?string
     {

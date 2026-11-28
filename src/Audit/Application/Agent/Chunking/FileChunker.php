@@ -19,7 +19,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFileType;
 
 use function Symfony\Component\String\u;
 
-/** @internal not part of the BC promise — see docs/versioning.md */
+/** @internal not part of the BC promise, see docs/versioning.md */
 final readonly class FileChunker
 {
     private const int DEFAULT_CHUNK_SIZE = 10;
@@ -37,6 +37,7 @@ final readonly class FileChunker
         ProjectFileType::EASYADMIN_CRUD,
         ProjectFileType::VOTER,
         ProjectFileType::WEBHOOK_CONSUMER,
+        ProjectFileType::USE_CASE,
         ProjectFileType::MESSENGER_HANDLER,
         ProjectFileType::EVENT_SUBSCRIBER,
         ProjectFileType::NORMALIZER,
@@ -178,12 +179,19 @@ final readonly class FileChunker
     {
         $baseName = basename($projectFile->relativePath(), '.php');
         $featureName = match ($projectFile->fileType()) {
-            ProjectFileType::CONTROLLER => u($baseName)->beforeLast('Controller')->toString(),
+            ProjectFileType::CONTROLLER => $this->controllerFeatureName($baseName),
             ProjectFileType::EASYADMIN_CRUD => u($baseName)->beforeLast('CrudController')->toString(),
             default => $baseName,
         };
 
         return '' === $featureName ? null : $featureName;
+    }
+
+    private function controllerFeatureName(string $baseName): string
+    {
+        $name = u($baseName);
+
+        return ($name->endsWith('Action') ? $name->beforeLast('Action') : $name->beforeLast('Controller'))->toString();
     }
 
     /**
@@ -229,11 +237,8 @@ final readonly class FileChunker
     }
 
     /**
-     * A base name that starts with the feature name must not match on the
-     * prefix alone: `UsersController` would match feature `User`, though the
-     * prefix stops mid-word instead of at a CamelCase boundary. Requiring the
-     * remainder to be empty or start with an uppercase letter rejects that
-     * false match while still matching `UserController`, `UserRepository`, ….
+     * Requires the feature name to end at a CamelCase boundary:
+     * `UserController` matches `User`, `UsersController` does not.
      */
     private function baseNameStartsAtFeatureBoundary(string $baseName, string $featureName): bool
     {

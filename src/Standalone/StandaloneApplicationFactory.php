@@ -22,12 +22,16 @@ use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpClient\HttpClient;
 use Throwable;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\BridgeInstallerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\BridgeTree;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\BundledAiPlatformVersion;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ComposerBridgeInstaller;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ComposerPhar;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\EmbeddedComposer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\Exception\StaleBridgeTreeException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\SelfInvocation;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AuditedProjectConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\ConfiguredCredentialVariable;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CredentialStoreInterface;
@@ -51,6 +55,9 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneC
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfigResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPathResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\YamlStandaloneConfigWriter;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ProcessCliAgentAccountProbe;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\WorkloadIdentity\WorkloadIdentityFederation;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\OllamaPulledModelList;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricedModelList;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricingProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportPackage;
@@ -70,11 +77,12 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditTarget;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuthRemoveCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuthSetCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuthStatusCommand;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\AuthTestCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Baseline;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineMerger;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ComposerAvailabilityCheckerInterface;
-use VinceAmstoutz\SymfonySecurityAuditor\Command\ComposerPreflight;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\ConfiguredModelCheck;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\DiffCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\DiffPresenter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\DoctorCommand;
@@ -84,6 +92,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\WorkingDirectoryUnava
 use VinceAmstoutz\SymfonySecurityAuditor\Command\InitCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Mcp\McpServeCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ProcessComposerAvailabilityChecker;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\ProviderSetupDoctor;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\ProviderSetupReader;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportDiffer;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportFindingsLoader;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportTrendAnalyzer;
@@ -98,7 +108,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Standalone\Exception\UnresolvableAuditC
 use VinceAmstoutz\SymfonySecurityAuditor\Standalone\Exception\UnresolvableMcpServeCommandException;
 
 /**
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class StandaloneApplicationFactory
 {
@@ -124,11 +134,12 @@ final readonly class StandaloneApplicationFactory
         private CredentialStoreInterface $credentialStore = new NullCredentialStore(),
         private array $environment = [],
         private ?string $bundledAiPlatformVersion = null,
+        private ?EmbeddedComposer $embeddedComposer = null,
     ) {}
 
     /**
-     * The standalone entry point drains this on the way out, once the console
-     * application can no longer autoload from the archive being replaced.
+     * Drained by the entry point on the way out, once nothing autoloads from
+     * the archive being replaced.
      */
     public function pendingBinarySwap(): PendingBinarySwap
     {
@@ -136,9 +147,10 @@ final readonly class StandaloneApplicationFactory
     }
 
     /**
-     * @param array<string, string> $environment
+     * @param array<string, string>     $environment
+     * @param ?BridgeInstallerInterface $bridgeInstaller what `init` installs bridges with; null runs the binary's own Composer
      */
-    public static function fromEnvironment(array $environment, ?string $runningBinaryPath = null): self
+    public static function fromEnvironment(array $environment, ?string $runningBinaryPath = null, ?BridgeInstallerInterface $bridgeInstaller = null): self
     {
         $xdgConfigPathResolver = self::resolverFromEnvironment($environment);
         $resolvedBinaryPath = $runningBinaryPath ?? '';
@@ -146,15 +158,18 @@ final readonly class StandaloneApplicationFactory
         $pendingBinarySwap = new PendingBinarySwap();
         $filesystemCredentialStore = new FilesystemCredentialStore($xdgConfigPathResolver);
         $bundledAiPlatformVersion = BundledAiPlatformVersion::detect();
+        $embeddedComposer = EmbeddedComposer::bundled(new SelfInvocation($resolvedBinaryPath), new ComposerPhar(ComposerPhar::bundledPath()));
+        $federatedAnthropicAccess = FederatedAnthropicAccess::fromEnvironment($environment);
 
         return new self(
             new StandaloneConfigLoader(
                 $xdgConfigPathResolver,
-                new StandalonePlatformConfigResolver($environment, credentialStore: $filesystemCredentialStore),
+                new StandalonePlatformConfigResolver($environment, credentialStore: $filesystemCredentialStore, platformEnvironments: $federatedAnthropicAccess?->platformEnvironments() ?? []),
                 self::projectConfigFile($environment),
             ),
             $xdgConfigPathResolver,
-            new ComposerBridgeInstaller(ComposerBridgeInstaller::defaultProcessBuilder(), aiPlatformPin: $bundledAiPlatformVersion),
+            $bridgeInstaller ?? self::bridgeInstaller($resolvedBinaryPath, $bundledAiPlatformVersion),
+            StandaloneContainerFactory::withEmbeddedComposer($embeddedComposer, $xdgConfigPathResolver, $federatedAnthropicAccess),
             runningBinaryPath: $resolvedBinaryPath,
             pathEnvironment: $pathEnvironment,
             updateAvailabilityConsoleListener: self::updateAvailabilityConsoleListener(
@@ -168,6 +183,18 @@ final readonly class StandaloneApplicationFactory
             credentialStore: $filesystemCredentialStore,
             environment: $environment,
             bundledAiPlatformVersion: $bundledAiPlatformVersion,
+            embeddedComposer: $embeddedComposer,
+        );
+    }
+
+    private static function bridgeInstaller(string $runningBinaryPath, ?string $bundledAiPlatformVersion): ComposerBridgeInstaller
+    {
+        return new ComposerBridgeInstaller(
+            ComposerBridgeInstaller::embeddedProcessBuilder(
+                new SelfInvocation($runningBinaryPath),
+                new ComposerPhar(ComposerPhar::bundledPath()),
+            ),
+            aiPlatformPin: $bundledAiPlatformVersion,
         );
     }
 
@@ -195,11 +222,8 @@ final readonly class StandaloneApplicationFactory
     }
 
     /**
-     * `$PWD` keeps the spelling the shell shows (symlinks unresolved), but it
-     * is a shell export: absent on Windows and under cron, and stale under a
-     * launcher that inherited it from another directory — an MCP client, a
-     * `Process`, a task runner. It is trusted only while it names the process
-     * working directory, which is always available and wins otherwise.
+     * Returns `$PWD` (symlinks unresolved) only while it names the process
+     * working directory, else that directory.
      *
      * @param array<string, string> $environment
      */
@@ -242,8 +266,9 @@ final readonly class StandaloneApplicationFactory
         $standaloneApplication->addCommand($this->selfUpdateCommand());
         $standaloneApplication->addCommand($this->doctorCommand());
         $standaloneApplication->addCommand(new AuthSetCommand($this->credentialStore, $this->configuredCredentialVariable()));
-        $standaloneApplication->addCommand(new AuthStatusCommand($this->credentialStore, $this->configuredCredentialVariable(), $this->environment));
+        $standaloneApplication->addCommand(new AuthStatusCommand($this->credentialStore, $this->configuredCredentialVariable(), $this->environment, cliAgentAccountProbe: new ProcessCliAgentAccountProbe(), federatedSignInRefusal: $this->federatedSignInRefusal()));
         $standaloneApplication->addCommand(new AuthRemoveCommand($this->credentialStore, $this->configuredCredentialVariable()));
+        $standaloneApplication->addCommand(new AuthTestCommand(new StandaloneConnectionCheck($this->standaloneConfigLoader, $this->xdgConfigPathResolver, $this->standaloneContainerFactory), new ProviderSetupReader($this->configuredCredentialVariable(), new ProcessCliAgentAccountProbe())));
         $standaloneApplication->addCommand($this->lazyAuditCommand($standaloneApplication));
         $standaloneApplication->addCommand(new DiffCommand(new ReportDiffer(), new DiffPresenter()));
         $standaloneApplication->addCommand(new TrendCommand(new ReportTrendAnalyzer(new ReportDiffer()), new TrendPresenter()));
@@ -276,20 +301,36 @@ final readonly class StandaloneApplicationFactory
             new StandaloneConfigFactory(),
             new YamlStandaloneConfigWriter(),
             $this->bridgeInstaller,
-            new ComposerPreflight($this->composerAvailabilityChecker()),
             $this->credentialStore,
             pricedModelList: new ModelsDevPricedModelList(new ModelsDevPricingProvider(new NullLogger(), $this->refreshedCatalogPath())),
+            connectionTestRunner: new ProcessConnectionTestRunner(new SelfInvocation($this->runningBinaryPath)),
+            pulledModelList: new OllamaPulledModelList(HttpClient::create()),
         );
     }
 
     private function composerAvailabilityChecker(): ComposerAvailabilityCheckerInterface
     {
-        return new ProcessComposerAvailabilityChecker(ProcessComposerAvailabilityChecker::defaultProcessBuilder());
+        return new ProcessComposerAvailabilityChecker($this->embeddedComposer instanceof EmbeddedComposer
+            ? ProcessComposerAvailabilityChecker::embeddedProcessBuilder($this->embeddedComposer, $this->xdgConfigPathResolver)
+            : ProcessComposerAvailabilityChecker::defaultProcessBuilder());
     }
 
     private function configuredCredentialVariable(): ConfiguredCredentialVariable
     {
-        return new ConfiguredCredentialVariable($this->xdgConfigPathResolver);
+        return new ConfiguredCredentialVariable($this->xdgConfigPathResolver, workloadIdentityFederation: $this->workloadIdentityFederation());
+    }
+
+    private function workloadIdentityFederation(): ?WorkloadIdentityFederation
+    {
+        return FederatedAnthropicAccess::fromEnvironment($this->environment)?->workloadIdentityFederation;
+    }
+
+    /**
+     * Why an audit cannot sign in through workload identity federation here, null when it can or does not.
+     */
+    private function federatedSignInRefusal(): ?string
+    {
+        return FederatedAnthropicAccess::fromEnvironment($this->environment)?->identityTokenRefusal()?->getMessage();
     }
 
     private function selfUpdateCommand(): SelfUpdateCommand
@@ -314,13 +355,9 @@ final readonly class StandaloneApplicationFactory
     }
 
     /**
-     * `self-update` must keep working before "init" has ever run, so this
-     * never routes through `StandaloneConfigLoader::load()` — it would throw
-     * `MissingPlatformException` on a fresh install. A config file that is
-     * present but broken (an unresolvable home directory, malformed YAML)
-     * fails closed to skipping the refresh, same as `privacy.offline_only`
-     * being enabled on purpose. A fresh install with no config file yet has
-     * nothing to fail closed on, so it defaults to online.
+     * Works before `init` has ever run. A config file that is present but
+     * broken skips the refresh, as `privacy.offline_only` does; no config file
+     * at all means online.
      */
     public static function pricingCatalogRefresher(XdgConfigPathResolver $xdgConfigPathResolver): PricingCatalogRefresherInterface
     {
@@ -396,7 +433,7 @@ final readonly class StandaloneApplicationFactory
     private function doctorCommand(): DoctorCommand
     {
         return new DoctorCommand(
-            new EnvironmentDoctor(
+            new ProviderSetupDoctor(new EnvironmentDoctor(
                 $this->standaloneConfigLoader,
                 $this->xdgConfigPathResolver,
                 $this->composerAvailabilityChecker(),
@@ -408,14 +445,20 @@ final readonly class StandaloneApplicationFactory
                 ),
                 new ModelsDevPricingProvider(new NullLogger(), $this->refreshedCatalogPath()),
                 bundledAiPlatformVersion: $this->bundledAiPlatformVersion,
-            ),
+                configuredModelCheck: new ConfiguredModelCheck(
+                    new ModelsDevPricedModelList(new ModelsDevPricingProvider(new NullLogger(), $this->refreshedCatalogPath())),
+                    new OllamaPulledModelList(HttpClient::create()),
+                ),
+                workloadIdentityFederation: $this->workloadIdentityFederation(),
+                federatedSignInRefusal: $this->federatedSignInRefusal(),
+            ), $this->configuredCredentialVariable(), new ProcessCliAgentAccountProbe()),
+            new StandaloneConnectionCheck($this->standaloneConfigLoader, $this->xdgConfigPathResolver, $this->standaloneContainerFactory),
         );
     }
 
     /**
-     * Where a refreshed pricing catalog lands. `doctor` builds its provider
-     * with the same override the audit container passes, so the two never
-     * disagree about which catalog file the run prices from.
+     * Where a refreshed pricing catalog lands: the file both `doctor` and the
+     * audit container price from.
      */
     private function refreshedCatalogPath(): ?string
     {
@@ -440,13 +483,9 @@ final readonly class StandaloneApplicationFactory
     }
 
     /**
-     * Where the project being audited would keep its own configuration file —
-     * the folder the command line names, the working directory when it names
-     * none, or the Composer project either lies in when it is not a project
-     * itself, as the audit command reads it — or null when the working
-     * directory it is relative to cannot be told, which the audit command then
-     * reports itself. The loader layers that file over the working directory's
-     * when it exists and is another file.
+     * Returns where the audited project would keep its own configuration file,
+     * in the project the audit command resolves, or null when the working
+     * directory cannot be told.
      */
     private function auditedProjectConfigFileNamedBy(StandaloneApplication $standaloneApplication): ?string
     {
@@ -524,9 +563,8 @@ final readonly class StandaloneApplicationFactory
     }
 
     /**
-     * A bridge tree the entry point left unloaded for holding another
-     * `symfony/ai-platform` is refused before anything else: whatever the
-     * configuration says, no audit could run on it.
+     * Refuses first a bridge tree left unloaded for holding another
+     * `symfony/ai-platform`.
      *
      * @throws UnresolvableConfigPathException
      * @throws StaleBridgeTreeException
@@ -562,9 +600,8 @@ final readonly class StandaloneApplicationFactory
     }
 
     /**
-     * The baseline the audited project's own file names is decoded as the
-     * audit will decode it, so one it cannot read gets that file skipped
-     * rather than stopping the run, as any other part of the file would.
+     * Decodes the baseline the audited project's file names as the audit will,
+     * so an unreadable one skips that file instead of stopping the run.
      *
      * @throws MalformedBaselineFileException
      */
@@ -577,11 +614,9 @@ final readonly class StandaloneApplicationFactory
     }
 
     /**
-     * The configuration the audited project ships is checked by the container
-     * itself, which only a build tells: a key, a value or a type it rejects
-     * would stop a run that did not ask for that file, so the file is skipped
-     * and the container built again from the rest. A failure the rest shares
-     * is the rebuilt container's own, as it would be without the file.
+     * Builds the container again with the audited project's file skipped for
+     * the reason the first build failed. Rethrows that failure when no such
+     * file was layered in.
      *
      * @throws UnresolvableConfigPathException
      * @throws MissingPlatformException
@@ -614,8 +649,6 @@ final readonly class StandaloneApplicationFactory
     }
 
     /**
-     * Without a data directory there is no bridge tree to hold anything.
-     *
      * @throws StaleBridgeTreeException
      */
     private function assertBridgeTreeLoadable(): void

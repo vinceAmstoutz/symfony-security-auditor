@@ -42,17 +42,20 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformResili
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RetryPolicy;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SymfonyAiLLMClient;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Tool\RecordVulnerabilityToolFactory;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\LLM\Fixture\FakeSleeper;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\LLM\Fixture\MessageCollectingLogger;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\LLM\Fixture\ScriptedTokenUsagePlatform;
 
 /**
- * The budget is checked before every provider call, and a window that blows
+ * The budget is checked before every provider call and a window that blows
  * it is aborted only once every request it already dispatched has been
  * recorded.
  */
 final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private const string BUDGET_EXCEEDED_MESSAGE_FORMAT = 'Audit aborted: token budget exceeded (%d / 100 tokens)';
 
     private const string BATCH_WINDOW_DEBUG_MESSAGE = 'Budget exceeded while resolving a batch window; the remaining dispatched requests are still resolved so their spend is recorded';
@@ -173,7 +176,7 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
         );
 
         $this->expectException(BudgetExceededException::class);
-        $this->expectExceptionMessage(\sprintf(self::BUDGET_EXCEEDED_MESSAGE_FORMAT, 500));
+        $this->expectExceptionMessageContaining(\sprintf(self::BUDGET_EXCEEDED_MESSAGE_FORMAT, 500));
 
         $symfonyAiLLMClient->completeWithTools('sys', 'usr', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry, 1);
     }
@@ -412,9 +415,7 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
 
     /**
      * A client whose budget is already spent, over a platform scripted with no
-     * answer at all: a call that reaches it fails the test with the fixture's
-     * own "invoked more times than scripted" error instead of the expected
-     * budget abort, and its invocation count says so too.
+     * answer, so a call that reaches the platform fails with its own error.
      *
      * @throws InvalidAuditBudgetException
      * @throws InvalidTokenUsageException

@@ -19,6 +19,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use RuntimeException;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Validator\Validation;
@@ -108,6 +109,36 @@ final class AuditCommandEndToEndTest extends TestCase
         $commandTester->execute(['project-path' => $this->fixtureDir]);
 
         self::assertSame(Command::SUCCESS, $commandTester->getStatusCode());
+    }
+
+    /**
+     * @throws InvalidTokenUsageException
+     */
+    public function test_an_output_file_ending_in_html_gets_an_html_report_without_a_format(): void
+    {
+        $this->createProjectDir();
+        $reportFile = $this->fixtureDir.'/report.html';
+
+        $this->makeCommandTester('[]', '{}')->execute(['project-path' => $this->fixtureDir, '--output' => $reportFile]);
+
+        self::assertStringStartsWith('<!doctype html>', (string) file_get_contents($reportFile));
+    }
+
+    /**
+     * @throws InvalidTokenUsageException
+     */
+    public function test_an_output_file_without_extension_gets_the_console_report_with_a_deprecation_warning_when_no_format_is_chosen(): void
+    {
+        $this->createProjectDir();
+        $commandTester = $this->makeCommandTester('[]', '{}');
+
+        $commandTester->execute(['project-path' => $this->fixtureDir, '--output' => $this->fixtureDir.'/csv']);
+
+        self::assertSame([Command::SUCCESS, true, true], [
+            $commandTester->getStatusCode(),
+            file_exists($this->fixtureDir.'/csv'),
+            str_contains((string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()), 'Such a name is deprecated and will be refused in 2.0'),
+        ]);
     }
 
     /**
@@ -1047,12 +1078,12 @@ final class AuditCommandEndToEndTest extends TestCase
     /**
      * @throws InvalidTokenUsageException
      */
-    public function test_command_displays_title_and_pipeline_header(): void
+    public function test_command_displays_title_and_pipeline_header_when_verbose(): void
     {
         $this->createProjectDir();
 
         $commandTester = $this->makeCommandTester('[]', '{}');
-        $commandTester->execute(['project-path' => $this->fixtureDir]);
+        $commandTester->execute(['project-path' => $this->fixtureDir], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE]);
 
         $output = $commandTester->getDisplay();
         self::assertStringContainsString('SECURITY AUDITOR', $output);
@@ -1694,8 +1725,7 @@ final class AuditCommandEndToEndTest extends TestCase
             '--dry-run' => true,
         ]);
 
-        self::assertStringContainsString('Reviewer input is projected at ~', $commandTester->getDisplay());
-        self::assertStringContainsString('% of attacker input', $commandTester->getDisplay());
+        self::assertMatchesRegularExpression('/The reviewer figure assumes ~\\d+% of the attacker input\\./', (string) preg_replace('/[\\s\\/]+/', ' ', $commandTester->getDisplay()));
     }
 
     /**
@@ -1920,7 +1950,7 @@ final class AuditCommandEndToEndTest extends TestCase
         $commandTester = $this->makeCommandTester('[]', '{}');
         $commandTester->execute(['project-path' => $this->fixtureDir]);
 
-        self::assertStringContainsString('20+ minutes', $commandTester->getDisplay());
+        self::assertStringContainsString('20+ on large projects', $commandTester->getDisplay());
     }
 
     /**

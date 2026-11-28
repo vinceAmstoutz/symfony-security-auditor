@@ -19,7 +19,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ExecutiveSummary;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilitySeverity;
 
-/** @internal not part of the BC promise — see docs/versioning.md */
+/** @internal not part of the BC promise, see docs/versioning.md */
 final readonly class HtmlReportRenderer implements ReportRendererInterface
 {
     private const string TYPE_BAR_MODIFIER = 'type';
@@ -27,6 +27,8 @@ final readonly class HtmlReportRenderer implements ReportRendererInterface
     public function __construct(
         private TemplateLoader $templateLoader = new TemplateLoader(),
         private DistributionBarChart $distributionBarChart = new DistributionBarChart(),
+        private ?string $subscription = null,
+        private BilledSubscriptionHolder $billedSubscriptionHolder = new BilledSubscriptionHolder(),
     ) {}
 
     #[Override]
@@ -51,8 +53,7 @@ final readonly class HtmlReportRenderer implements ReportRendererInterface
             '{{filesScanned}}' => $auditReport->filesScanned(),
             '{{tokens}}' => $this->escape(\sprintf('%s in / %s out', number_format($cost->inputTokens()), number_format($cost->outputTokens()))),
             '{{primaryModel}}' => $this->escape('' === $cost->primaryModel() ? 'unknown model' : $cost->primaryModel()),
-            '{{cost}}' => $this->escape(number_format($cost->estimatedCostUsd(), 4, '.', '')),
-            '{{costRateLabel}}' => $this->escape($cost->hasPublishedPricing() ? 'published rates' : 'no published pricing, or a self-hosted model'),
+            '{{costLine}}' => $this->escape(CostLine::of($cost, $this->subscription, $this->billedSubscriptionHolder->billedSubscription())),
             '{{riskLevel}}' => $this->escape($riskLevel),
             '{{riskLevelClass}}' => $this->escape(strtolower($riskLevel)),
             '{{riskDetail}}' => $this->escape(RiskHeadline::scoreDetail($auditReport, 'score')),
@@ -177,12 +178,8 @@ final readonly class HtmlReportRenderer implements ReportRendererInterface
     }
 
     /**
-     * Beyond markup, the escaped text carries no bidi override (a Trojan-Source
-     * spoof in a browser) and no raw ANSI escape byte (it reaches a terminal
-     * when the saved report is printed): {@see TerminalTextSanitizer} strips
-     * both and keeps the line breaks and tabs a code snippet needs, after
-     * `mb_scrub()` so an invalid UTF-8 byte cannot make its `/u` regex return
-     * `null`.
+     * Escapes markup and strips bidirectional overrides and ANSI escapes,
+     * keeping the line breaks and tabs a code snippet needs.
      */
     private function escape(string $value): string
     {

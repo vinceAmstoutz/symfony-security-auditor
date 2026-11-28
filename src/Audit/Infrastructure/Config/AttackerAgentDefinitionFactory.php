@@ -23,19 +23,18 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\AttackerCacheInterfac
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\AttackerPromptBuilderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\CodeSlicerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ProgressReporterInterface;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\StaticPreScannerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistryFactoryInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\MemoizedStaticPreScanner;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 /**
- * The single source of `AttackerAgent`'s constructor argument shape, shared by
- * the primary and escalation (cheap-model) service definitions so they cannot
- * drift out of sync with each other or with the constructor itself.
+ * The single source of `AttackerAgent`'s constructor arguments, shared by its
+ * primary and escalation service definitions.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class AttackerAgentDefinitionFactory
 {
@@ -54,7 +53,7 @@ final readonly class AttackerAgentDefinitionFactory
             ]),
             inline_service(AttackerScanCollaborators::class)->args([
                 service($attackerCacheServiceId),
-                service(StaticPreScannerInterface::class),
+                service(MemoizedStaticPreScanner::class),
                 service(ProgressReporterInterface::class),
                 service(FileChunker::class),
                 service(ToolRegistryFactoryInterface::class),

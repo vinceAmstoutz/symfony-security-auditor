@@ -19,18 +19,13 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\TokenUsageSnapshot;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 
 /**
- * One tool-using conversation's position: its message bag and platform
- * options, the token counters accumulated across rounds, whether a tool has
- * already run (a conversation that ran one cannot be restarted from scratch),
- * the finalized response once it has one, the running estimate the rate
- * limiter reserves against, how many rounds it has left, the one in flight
- * included, and whether the model ever called a tool that does not record (a
- * conversation that only recorded lost nothing to the round limit).
+ * The state of one tool conversation. `$roundsLeft` counts the round in
+ * flight; `$askedToRead` tells whether the model called a tool that does not
+ * record; `$capRaised` whether `$options` carry the output cap raised for a
+ * cut tool call, which no later round raises again. `$bag` is appended in
+ * place; every other change returns a new instance.
  *
- * Updates are copy-on-write — `$bag` is a mutable collaborator whose contents
- * are appended in place, but every scalar transition returns a new instance.
- *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class ConversationState
 {
@@ -49,6 +44,7 @@ final readonly class ConversationState
         public int $estimatedInputTokens,
         public int $roundsLeft = 0,
         public bool $askedToRead = false,
+        public bool $capRaised = false,
     ) {}
 
     /**
@@ -60,9 +56,6 @@ final readonly class ConversationState
     }
 
     /**
-     * Whether every conversation of a window has its answer, so another round
-     * would dispatch nothing.
-     *
      * @param array<int, self> $states
      */
     public static function allAnswered(array $states): bool
@@ -108,6 +101,7 @@ final readonly class ConversationState
             $this->estimatedInputTokens,
             $this->roundsLeft,
             $this->askedToRead,
+            $this->capRaised,
         );
     }
 
@@ -125,6 +119,7 @@ final readonly class ConversationState
             $this->estimatedInputTokens,
             $this->roundsLeft,
             $this->askedToRead,
+            $this->capRaised,
         );
     }
 
@@ -142,6 +137,28 @@ final readonly class ConversationState
             $this->estimatedInputTokens + $estimatedToolResultTokens,
             $this->roundsLeft,
             $this->askedToRead || $askedToRead,
+            $this->capRaised,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $raisedOptions
+     */
+    public function withRaisedCap(array $raisedOptions): self
+    {
+        return new self(
+            $this->bag,
+            $raisedOptions,
+            $this->input,
+            $this->output,
+            $this->cacheRead,
+            $this->cacheCreation,
+            $this->toolsRan,
+            $this->response,
+            $this->estimatedInputTokens,
+            $this->roundsLeft,
+            $this->askedToRead,
+            true,
         );
     }
 
@@ -159,6 +176,7 @@ final readonly class ConversationState
             $this->estimatedInputTokens,
             $roundsLeft,
             $this->askedToRead,
+            $this->capRaised,
         );
     }
 }

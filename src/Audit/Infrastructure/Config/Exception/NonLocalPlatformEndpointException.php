@@ -15,7 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Excep
 
 use RuntimeException;
 
-/** @internal not part of the BC promise — see docs/versioning.md */
+/** @internal not part of the BC promise, see docs/versioning.md */
 final class NonLocalPlatformEndpointException extends RuntimeException
 {
     public static function forProvider(string $provider, string $endpoint): self
@@ -32,6 +32,14 @@ final class NonLocalPlatformEndpointException extends RuntimeException
         return new self(\sprintf(
             'privacy.offline_only is enabled, but the "%s" platform is a hosted provider with no local endpoint configured, so every prompt would leave this machine. Configure a local platform (e.g. Ollama on http://localhost:11434) or disable privacy.offline_only.',
             $provider,
+        ));
+    }
+
+    public static function forCliAgent(string $cliAgent): self
+    {
+        return new self(\sprintf(
+            'privacy.offline_only is enabled, but "%s" runs a coding agent\'s CLI, which sends every prompt to its vendor\'s cloud service. Configure a local platform (e.g. Ollama on http://localhost:11434) or disable privacy.offline_only.',
+            $cliAgent,
         ));
     }
 }

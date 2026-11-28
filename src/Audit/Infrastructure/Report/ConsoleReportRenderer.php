@@ -20,11 +20,13 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilitySeverit
 
 use function Symfony\Component\String\u;
 
-/** @internal not part of the BC promise — see docs/versioning.md */
+/** @internal not part of the BC promise, see docs/versioning.md */
 final readonly class ConsoleReportRenderer implements ReportRendererInterface
 {
     public function __construct(
         private TemplateLoader $templateLoader = new TemplateLoader(),
+        private ?string $subscription = null,
+        private BilledSubscriptionHolder $billedSubscriptionHolder = new BilledSubscriptionHolder(),
     ) {}
 
     #[Override]
@@ -48,8 +50,7 @@ final readonly class ConsoleReportRenderer implements ReportRendererInterface
             '{{filesScanned}}' => $auditReport->filesScanned(),
             '{{tokens}}' => \sprintf('%s in / %s out', number_format($cost->inputTokens()), number_format($cost->outputTokens())),
             '{{primaryModel}}' => '' === $cost->primaryModel() ? 'unknown model' : $cost->primaryModel(),
-            '{{cost}}' => number_format($cost->estimatedCostUsd(), 4, '.', ''),
-            '{{costRateLabel}}' => $cost->hasPublishedPricing() ? 'published rates' : 'no published pricing, or a self-hosted model',
+            '{{costLine}}' => CostLine::of($cost, $this->subscription, $this->billedSubscriptionHolder->billedSubscription()),
             '{{riskLevel}}' => RiskHeadline::riskLevel($auditReport),
             '{{riskDetail}}' => RiskHeadline::scoreDetail($auditReport, 'Score:'),
             '{{body}}' => $this->body($auditReport),
@@ -140,9 +141,8 @@ final readonly class ConsoleReportRenderer implements ReportRendererInterface
     }
 
     /**
-     * Unlike {@see self::indentChunks()}, this does not word-wrap: `proof` is
-     * often a literal command or request that would be corrupted by
-     * mid-line wrapping, so every existing line is simply prefixed as-is.
+     * Indents each line without wrapping it, so a literal command or request
+     * stays intact.
      */
     private function indentLines(string $text): string
     {
@@ -153,11 +153,8 @@ final readonly class ConsoleReportRenderer implements ReportRendererInterface
     }
 
     /**
-     * `title`/`filePath` render on a single template line, unlike
-     * `description`/`attackVector`/`proof`/`remediation`, which are
-     * legitimately multi-line and rendered inside their own indented block —
-     * an embedded newline here would let a crafted finding forge a fake
-     * `[ID] SEVERITY` finding block as unguarded top-level output.
+     * Collapses the text to one line, so a title or a path cannot forge a
+     * finding block below it.
      */
     private function sanitizeSingleLineField(string $text): string
     {

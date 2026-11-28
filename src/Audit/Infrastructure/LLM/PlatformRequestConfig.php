@@ -17,11 +17,10 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\TokenEstimatorInterfa
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\TokenEstimator\ResolvingTokenEstimator;
 
 /**
- * How each request body is shaped: sampling temperature, provider JSON mode,
- * the token estimator used for rate-limit accounting, and the `symfony/ai`
- * platform that serves the requests, when the composition root knows it.
+ * How each request is shaped. `$servingPlatform` is null when the
+ * composition root does not know it.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class PlatformRequestConfig
 {
@@ -30,5 +29,7 @@ final readonly class PlatformRequestConfig
         public bool $providerJsonMode = SymfonyAiLLMClient::DEFAULT_PROVIDER_JSON_MODE,
         public TokenEstimatorInterface $tokenEstimator = new ResolvingTokenEstimator(),
         public ?string $servingPlatform = null,
+        public bool $streaming = false,
+        public bool $capsEveryModel = false,
     ) {}
 }

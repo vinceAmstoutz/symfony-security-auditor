@@ -21,9 +21,12 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommandInput;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\ConflictingCommandOptionsException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\WorkingDirectoryUnavailableException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\OutputFormat;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 
 final class AuditCommandInputTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     public function test_is_machine_readable_to_stdout_true_when_no_output_file_and_json_format(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -196,7 +199,7 @@ final class AuditCommandInputTest extends TestCase
         $auditCommandInput = new AuditCommandInput();
 
         $this->expectException(WorkingDirectoryUnavailableException::class);
-        $this->expectExceptionMessage('Failed to determine current working directory');
+        $this->expectExceptionMessageContaining('Failed to determine current working directory');
 
         $auditCommandInput->resolvedProjectPath(static fn (): false => false);
     }
@@ -425,6 +428,56 @@ final class AuditCommandInputTest extends TestCase
         self::assertSame(OutputFormat::Console, $auditCommandInput->format);
     }
 
+    public function test_an_output_file_ending_in_html_writes_an_html_report_when_no_format_is_chosen(): void
+    {
+        $auditCommandInput = new AuditCommandInput();
+        $auditCommandInput->output = 'var/report.html';
+
+        $auditCommandInput->applyDefaults(new AuditCommandDefaults());
+
+        self::assertSame(OutputFormat::Html, $auditCommandInput->format);
+    }
+
+    #[DataProvider('outputFilesAndTheFormatTheyName')]
+    public function test_the_extension_of_the_output_file_names_the_format_when_none_is_chosen(string $outputFile, OutputFormat $outputFormat): void
+    {
+        $auditCommandInput = new AuditCommandInput();
+        $auditCommandInput->output = $outputFile;
+
+        $auditCommandInput->applyDefaults(new AuditCommandDefaults());
+
+        self::assertSame($outputFormat, $auditCommandInput->format);
+    }
+
+    /**
+     * @return iterable<string, array{string, OutputFormat}>
+     */
+    public static function outputFilesAndTheFormatTheyName(): iterable
+    {
+        yield 'json' => ['report.json', OutputFormat::Json];
+        yield 'sarif' => ['report.sarif', OutputFormat::Sarif];
+        yield 'sarif named as the json it is' => ['results.sarif.json', OutputFormat::Sarif];
+        yield 'sarif named as json in upper case' => ['RESULTS.SARIF.JSON', OutputFormat::Sarif];
+        yield 'json whose name only ends in sarif' => ['notsarif.json', OutputFormat::Json];
+        yield 'json under a folder named in Latin-1, a byte that is not UTF-8' => ["r\xe9sultats/report.json", OutputFormat::Json];
+        yield 'sarif named as json under such a folder, in mixed case' => ["r\xe9sultats/Results.Sarif.Json", OutputFormat::Sarif];
+        yield 'markdown' => ['report.md', OutputFormat::Markdown];
+        yield 'junit' => ['junit.xml', OutputFormat::Junit];
+        yield 'htm' => ['report.htm', OutputFormat::Html];
+        yield 'upper case' => ['REPORT.HTML', OutputFormat::Html];
+        yield 'text' => ['report.txt', OutputFormat::Console];
+    }
+
+    public function test_a_configured_format_wins_over_the_extension_of_the_output_file(): void
+    {
+        $auditCommandInput = new AuditCommandInput();
+        $auditCommandInput->output = 'var/report.html';
+
+        $auditCommandInput->applyDefaults(new AuditCommandDefaults(format: OutputFormat::Json));
+
+        self::assertSame(OutputFormat::Json, $auditCommandInput->format);
+    }
+
     public function test_an_unset_fail_on_incomplete_does_not_fail_the_run_when_nothing_configures_it(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -490,7 +543,7 @@ final class AuditCommandInputTest extends TestCase
         $auditCommandInput->dryRun = true;
 
         $this->expectException(ConflictingCommandOptionsException::class);
-        $this->expectExceptionMessage('--generate-baseline requires a real audit run and cannot be combined with --dry-run, which exits before the LLM is ever invoked.');
+        $this->expectExceptionMessageContaining('--generate-baseline requires a real audit run and cannot be combined with --dry-run, which exits before the LLM is ever invoked.');
 
         $auditCommandInput->assertNoConflictingOptions();
     }
@@ -505,7 +558,7 @@ final class AuditCommandInputTest extends TestCase
         $auditCommandInput->showScanned = true;
 
         $this->expectException(ConflictingCommandOptionsException::class);
-        $this->expectExceptionMessage('--generate-baseline requires a real audit run and cannot be combined with --show-scanned, which exits before the LLM is ever invoked.');
+        $this->expectExceptionMessageContaining('--generate-baseline requires a real audit run and cannot be combined with --show-scanned, which exits before the LLM is ever invoked.');
 
         $auditCommandInput->assertNoConflictingOptions();
     }
@@ -638,6 +691,30 @@ final class AuditCommandInputTest extends TestCase
         self::assertTrue($auditCommandInput->noOutput);
     }
 
+    #[DataProvider('outputFilesAndWhetherTheyLackAFormat')]
+    public function test_an_output_file_lacks_a_format_only_when_it_has_no_extension_and_no_format_is_chosen(?string $outputFile, ?OutputFormat $givenFormat, OutputFormat $configuredFormat, ?string $outputFileLackingAFormat): void
+    {
+        $auditCommandInput = new AuditCommandInput();
+        $auditCommandInput->output = $outputFile;
+        $auditCommandInput->givenFormat = $givenFormat;
+        $auditCommandInput->applyDefaults(new AuditCommandDefaults(format: $configuredFormat));
+
+        self::assertSame($outputFileLackingAFormat, $auditCommandInput->outputFileLackingAFormat());
+    }
+
+    /**
+     * @return iterable<string, array{?string, ?OutputFormat, OutputFormat, ?string}>
+     */
+    public static function outputFilesAndWhetherTheyLackAFormat(): iterable
+    {
+        yield 'no extension, no format' => ['csv', null, OutputFormat::Console, 'csv'];
+        yield 'no extension, a format on the command line' => ['csv', OutputFormat::Console, OutputFormat::Console, null];
+        yield 'no extension, a configured format' => ['csv', null, OutputFormat::Json, null];
+        yield 'a character device' => ['/dev/null', null, OutputFormat::Console, null];
+        yield 'an extension' => ['report.txt', null, OutputFormat::Console, null];
+        yield 'no output file' => [null, null, OutputFormat::Console, null];
+    }
+
     /**
      * @throws ConflictingCommandOptionsException
      */
@@ -648,7 +725,7 @@ final class AuditCommandInputTest extends TestCase
         $auditCommandInput->noOutput = true;
 
         $this->expectException(ConflictingCommandOptionsException::class);
-        $this->expectExceptionMessage('--output and --no-output cannot be combined: one writes the report to a file, the other prints it.');
+        $this->expectExceptionMessageContaining('--output and --no-output cannot be combined: one writes the report to a file, the other prints it.');
 
         $auditCommandInput->assertNoConflictingOptions();
     }

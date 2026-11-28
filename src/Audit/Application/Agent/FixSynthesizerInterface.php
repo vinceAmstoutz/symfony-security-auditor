@@ -15,13 +15,12 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent;
 
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 
-/** @internal not part of the BC promise — see docs/versioning.md */
+/** @internal not part of the BC promise, see docs/versioning.md */
 interface FixSynthesizerInterface
 {
     /**
-     * Returns the validated findings with a `suggestedFix` populated for the
-     * ones that warranted a patch. Findings that did not (low severity,
-     * synthesizer failure, nothing safely patchable) are returned unchanged.
+     * Returns the findings with a `suggestedFix` on those that warranted a
+     * patch, the others unchanged.
      *
      * @param list<Vulnerability> $vulnerabilities
      *

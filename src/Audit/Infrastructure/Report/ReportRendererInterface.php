@@ -15,13 +15,11 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report;
 
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditReport;
 
-/** @internal one implementation per output format — see docs/versioning.md */
+/** @internal one implementation per output format, see docs/versioning.md */
 interface ReportRendererInterface
 {
     /**
-     * Wire-format identifier matching the `OutputFormat` enum value
-     * (`console`, `json`, `sarif`, `html`, `markdown`, `junit`, `github`); the
-     * Command layer selects the renderer by this key.
+     * Returns the `OutputFormat` value that selects this renderer.
      */
     public function format(): string;
 

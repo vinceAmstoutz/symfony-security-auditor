@@ -29,17 +29,13 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolBatchCapableLLMClientInterface;
 
 /**
- * Resolves every single-finding review in concurrency windows via the
- * tool-batch-capable client, each verdict arriving through its own
- * schema-enforced `record_review` tool. Pending findings are dispatched one
- * `maxConcurrent`-sized window at a time — never as a single oversized batch —
- * so a budget/provider failure in a later window cannot discard an earlier
- * window's already-applied verdicts; the failing window and every window not
- * yet dispatched are marked `aborted`/`errored` before the exception
- * propagates. Cached verdicts are served first; only the misses are
- * dispatched.
+ * Reviews the cache-miss findings one by one through the tool-batch-capable
+ * client, each verdict through its own `record_review` tool, one
+ * `maxConcurrent`-sized window at a time. A budget or provider failure keeps
+ * the verdicts of earlier windows and marks the failing window and the ones
+ * after it `aborted` or `errored` before propagating.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class ConcurrentStructuredReviewAnalyzer
 {
@@ -71,7 +67,6 @@ final readonly class ConcurrentStructuredReviewAnalyzer
         $codeContexts = [];
         $sessions = [];
         $pendingIndexes = [];
-        $requests = [];
         foreach ($vulnerabilities as $index => $vulnerability) {
             $codeContext = CodeContextResolver::resolve($vulnerability->filePath(), $projectFiles);
             $codeContexts[$index] = $codeContext;
@@ -83,14 +78,12 @@ final readonly class ConcurrentStructuredReviewAnalyzer
                 continue;
             }
 
-            $structuredReviewCollectionSession = StructuredReviewCollectionSession::begin($this->recordReviewToolFactory, $this->logger);
-            $sessions[$index] = $structuredReviewCollectionSession;
+            $sessions[$index] = StructuredReviewCollectionSession::begin($this->recordReviewToolFactory, $this->logger);
             $pendingIndexes[] = $index;
-            $requests[] = $this->buildRequest($vulnerability, $codeContext, $structuredReviewCollectionSession);
         }
 
-        if ([] !== $requests) {
-            $concurrentReviewBatch = new ConcurrentReviewBatch($requests, $pendingIndexes, $sessions, $vulnerabilities, $codeContexts, $bypassCache);
+        if ([] !== $pendingIndexes) {
+            $concurrentReviewBatch = new ConcurrentReviewBatch([], $pendingIndexes, $sessions, $vulnerabilities, $codeContexts, $bypassCache);
             $reviewed = $this->dispatchInWindows($concurrentReviewBatch, $coverageRecorder, $reviewed);
         }
 
@@ -102,20 +95,18 @@ final readonly class ConcurrentStructuredReviewAnalyzer
     /**
      * @return array{system: string, user: string, tools: ToolRegistry}
      */
-    private function buildRequest(Vulnerability $vulnerability, string $codeContext, StructuredReviewCollectionSession $structuredReviewCollectionSession): array
+    private function buildRequest(int $index, ConcurrentReviewBatch $concurrentReviewBatch): array
     {
         return [
             'system' => $this->reviewerPromptBuilder->buildSystemPrompt(),
-            'user' => $this->reviewerPromptBuilder->buildUserMessage($vulnerability, $codeContext),
-            'tools' => $structuredReviewCollectionSession->toolRegistry,
+            'user' => $this->reviewerPromptBuilder->buildUserMessage($concurrentReviewBatch->vulnerabilities[$index], $concurrentReviewBatch->codeContexts[$index]),
+            'tools' => $concurrentReviewBatch->sessions[$index]->toolRegistry,
         ];
     }
 
     /**
-     * Dispatches pending findings one `maxConcurrent`-sized window at a time.
-     * Each window is finalized (verdicts applied) as soon as it completes,
-     * before the next window is attempted, so a failure partway through never
-     * discards an earlier window's completed work.
+     * Builds and applies each window's requests before dispatching the next,
+     * so only one window's prompts are held at a time.
      *
      * @param array<int, Vulnerability> $reviewed
      *
@@ -126,12 +117,11 @@ final readonly class ConcurrentStructuredReviewAnalyzer
      */
     private function dispatchInWindows(ConcurrentReviewBatch $concurrentReviewBatch, CoverageRecorderInterface $coverageRecorder, array $reviewed): array
     {
-        $windowSize = max(1, $this->maxConcurrent);
-        $requestWindows = array_chunk($concurrentReviewBatch->requests, $windowSize);
-        $indexWindows = array_chunk($concurrentReviewBatch->pendingIndexes, $windowSize);
+        $indexWindows = array_chunk($concurrentReviewBatch->pendingIndexes, max(1, $this->maxConcurrent));
 
-        foreach ($requestWindows as $windowNumber => $requestWindow) {
-            $windowBatch = new ConcurrentReviewBatch($requestWindow, $indexWindows[$windowNumber], $concurrentReviewBatch->sessions, $concurrentReviewBatch->vulnerabilities, $concurrentReviewBatch->codeContexts, $concurrentReviewBatch->bypassCache);
+        foreach ($indexWindows as $windowNumber => $indexWindow) {
+            $requestWindow = array_map(fn (int $index): array => $this->buildRequest($index, $concurrentReviewBatch), $indexWindow);
+            $windowBatch = new ConcurrentReviewBatch($requestWindow, $indexWindow, $concurrentReviewBatch->sessions, $concurrentReviewBatch->vulnerabilities, $concurrentReviewBatch->codeContexts, $concurrentReviewBatch->bypassCache);
 
             try {
                 $reviewed = $this->dispatchPending($windowBatch, $coverageRecorder, $reviewed);
@@ -150,11 +140,9 @@ final readonly class ConcurrentStructuredReviewAnalyzer
     }
 
     /**
-     * Marks every finding in the window that just failed, plus every window
-     * not yet attempted, as failed — without touching windows that already
-     * finalized successfully. A finding whose `record_review` tool call
-     * already landed in an earlier round of the same failed window's batch
-     * call keeps its verdict instead of being marked unreached.
+     * Marks the findings of the failed window and of every later window as
+     * `$status`, except a finding whose verdict was recorded before the
+     * failure, which keeps it.
      *
      * @param list<list<int>> $indexWindows
      */
@@ -209,8 +197,8 @@ final readonly class ConcurrentStructuredReviewAnalyzer
     }
 
     /**
-     * A client that offered the recording tool for one request of the window
-     * offered it for all of them, though it may have built the schemas once.
+     * A client that offered the recording tool to one request of the window
+     * offered it to all of them, though it may have built the schemas once.
      */
     private function noteRecordingToolReach(ConcurrentReviewBatch $concurrentReviewBatch): void
     {
@@ -229,12 +217,10 @@ final readonly class ConcurrentStructuredReviewAnalyzer
     }
 
     /**
-     * A conversation cut short (tool-loop cap, token limit, content filter,
-     * no content) that recorded no verdict is an error, not a rejection: the
-     * finding is recorded as errored and left out of the cache. A verdict the
-     * model did record before the cut-off is genuine and applied as usual. A
-     * client that never offered the tool has its answer read as the JSON path
-     * reads it.
+     * Records a finding errored and uncached, never rejected, when a degraded
+     * answer holds no verdict for it. Applies a verdict recorded before the
+     * cut-off. Reads the JSON answer when the client never offered the
+     * tool.
      */
     private function recordPendingVerdict(int $index, LLMResponse $llmResponse, ConcurrentReviewBatch $concurrentReviewBatch, CoverageRecorderInterface $coverageRecorder): Vulnerability
     {
@@ -257,12 +243,8 @@ final readonly class ConcurrentStructuredReviewAnalyzer
     }
 
     /**
-     * A finding whose `record_review` tool call already landed in an earlier
-     * round of this same window's batch call keeps its verdict instead of
-     * being overwritten as errored — mirrors the recovery
-     * `failRemainingWindows()` already applies for a Budget/LLMProviderException
-     * abort, extended to every other `Throwable` this window's dispatch can
-     * throw.
+     * Marks the window's findings errored, except a finding whose verdict was
+     * recorded before the failure, which keeps it.
      *
      * @param array<int, Vulnerability> $reviewed
      *

@@ -16,13 +16,13 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\Exception\BridgeInstallationFailedException;
 
 /**
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 interface BridgeInstallerInterface
 {
     /**
-     * Installs the bridge of `$provider` together with those of
-     * `$moreProviders`, which a platform may need beside its own.
+     * Installs the bridges a platform needs: its own and those of
+     * `$moreProviders`.
      *
      * @throws BridgeInstallationFailedException
      */

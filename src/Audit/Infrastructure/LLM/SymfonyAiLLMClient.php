@@ -37,12 +37,9 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonT
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\TransientLLMFailureException;
 
 /**
- * Implements the Domain LLM ports on top of the symfony/ai platform. The
- * single-call paths live here; retry, batching, the tool wavefront, the
- * sequential tool loop, and platform result/option/tool mapping live in
- * dedicated collaborators built at construction time.
+ * Implements the Domain LLM ports on the symfony/ai platform.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class SymfonyAiLLMClient implements ToolBatchCapableLLMClientInterface, UsageBookingLLMClientInterface
 {
@@ -84,6 +81,7 @@ final readonly class SymfonyAiLLMClient implements ToolBatchCapableLLMClientInte
         PlatformResilienceConfig $platformResilienceConfig = new PlatformResilienceConfig(),
         PlatformAccountingConfig $platformAccountingConfig = new PlatformAccountingConfig(),
     ) {
+        $platformBinding = StreamingPlatform::bind($platformBinding, $platformRequestConfig);
         $this->model = $platformBinding->model;
         $this->logger = $platformBinding->logger;
         $this->temperature = $platformRequestConfig->temperature;
@@ -91,7 +89,7 @@ final readonly class SymfonyAiLLMClient implements ToolBatchCapableLLMClientInte
         $this->rateLimiter = $platformResilienceConfig->rateLimiter;
         $this->promptTokenEstimator = new PromptTokenEstimator($platformRequestConfig->tokenEstimator, $platformBinding->model);
         $this->platformResultExtractor = new PlatformResultExtractor($platformAccountingConfig->tokenUsageRecorder, $platformBinding->logger);
-        $platformOptionsFactory = new PlatformOptionsFactory($platformBinding->model, $platformRequestConfig->temperature, $platformRequestConfig->providerJsonMode, $platformBinding->maxOutputTokens, $platformRequestConfig->servingPlatform);
+        $platformOptionsFactory = new PlatformOptionsFactory($platformBinding->model, $platformRequestConfig->temperature, $platformRequestConfig->providerJsonMode, $platformBinding->maxOutputTokens, $platformRequestConfig->servingPlatform, $platformRequestConfig->capsEveryModel);
         $this->platformOptionsFactory = $platformOptionsFactory;
 
         $conversionFailureExplainer = new ConversionFailureExplainer();
@@ -226,7 +224,7 @@ final readonly class SymfonyAiLLMClient implements ToolBatchCapableLLMClientInte
         $llmResponse = LLMResponse::of(
             $content,
             $this->model,
-            $this->platformResultExtractor->extractStopReason($deferredResult) ?? 'end_turn',
+            $this->platformResultExtractor->extractStopReason($deferredResult),
             $tokenUsageSnapshot,
         )->withReportedModel($this->platformResultExtractor->extractReportedModel($deferredResult));
         $this->budgetTracker?->recordCall($llmResponse, $this->platformResultExtractor->extractOneHourCacheCreationTokens($deferredResult, $cacheCreationTokens));
@@ -262,9 +260,8 @@ final readonly class SymfonyAiLLMClient implements ToolBatchCapableLLMClientInte
     }
 
     /**
-     * A conversation that fails before any tool ran is restarted through
-     * `completeWithTools()`, reached as the `LLMClientInterface` port, whose
-     * failures PHPStan cannot see; the three it lets through are listed last.
+     * The last three exceptions come from restarting a failed conversation
+     * through completeWithTools().
      *
      * @throws MissingAiPlatformException
      * @throws BudgetExceededException

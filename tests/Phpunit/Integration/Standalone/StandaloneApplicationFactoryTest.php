@@ -27,7 +27,11 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\BridgeInstallerInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ComposerPhar;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\EmbeddedComposer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\Exception\StaleBridgeTreeException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\SelfInvocation;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CredentialIdentity;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneConfigLoader;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfigResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPathResolver;
@@ -36,7 +40,9 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\ModelsD
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\NullPricingCatalogRefresher;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Mcp\McpServeCommand;
+use VinceAmstoutz\SymfonySecurityAuditor\Standalone\FederatedAnthropicAccess;
 use VinceAmstoutz\SymfonySecurityAuditor\Standalone\StandaloneApplicationFactory;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\Command\Fixture\RecordingBridgeInstaller;
 
 final class StandaloneApplicationFactoryTest extends TestCase
 {
@@ -75,6 +81,21 @@ final class StandaloneApplicationFactoryTest extends TestCase
 
         self::assertTrue($standaloneApplication->has('audit:run'));
         self::assertTrue($standaloneApplication->has('audit'));
+    }
+
+    public function test_init_installs_the_bridge_with_the_installer_it_is_given(): void
+    {
+        $recordingBridgeInstaller = new RecordingBridgeInstaller();
+        $dataHome = $this->cacheHome.'/data';
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment([
+            'XDG_CONFIG_HOME' => $this->cacheHome.'/config',
+            'XDG_CACHE_HOME' => $this->cacheHome,
+            'XDG_DATA_HOME' => $dataHome,
+        ], bridgeInstaller: $recordingBridgeInstaller)->create();
+
+        (new CommandTester($standaloneApplication->find('init')))->execute(['--provider' => 'anthropic', '--model' => 'claude-opus-5-5', '--env-var' => 'ANTHROPIC_API_KEY'], ['interactive' => false]);
+
+        self::assertSame([['anthropic', $dataHome.'/symfony-security-auditor']], $recordingBridgeInstaller->installations);
     }
 
     public function test_it_registers_the_audit_command_without_reading_a_config_file(): void
@@ -139,6 +160,7 @@ final class StandaloneApplicationFactoryTest extends TestCase
         yield 'set' => ['auth:set'];
         yield 'status' => ['auth:status'];
         yield 'remove' => ['auth:remove'];
+        yield 'test' => ['auth:test'];
     }
 
     #[DataProvider('reportCommandNames')]
@@ -160,6 +182,16 @@ final class StandaloneApplicationFactoryTest extends TestCase
         yield 'diff' => ['audit:diff'];
         yield 'trend' => ['audit:trend'];
         yield 'baseline' => ['audit:baseline'];
+    }
+
+    public function test_it_offers_no_audit_fix_command(): void
+    {
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment([
+            'XDG_CONFIG_HOME' => sys_get_temp_dir().'/ssa-absent-'.bin2hex(random_bytes(6)),
+            'XDG_CACHE_HOME' => $this->cacheHome,
+        ])->create();
+
+        self::assertFalse($standaloneApplication->has('audit:fix'));
     }
 
     public function test_the_report_commands_run_without_any_configuration(): void
@@ -418,6 +450,32 @@ final class StandaloneApplicationFactoryTest extends TestCase
         return new XdgConfigPathResolver($this->configHome, $this->cacheHome, null);
     }
 
+    /**
+     * @return array<string, string>
+     */
+    private function federatedEnvironment(): array
+    {
+        return [
+            ...$this->federatedEnvironmentWithoutAnIdentityToken(),
+            'ACTIONS_ID_TOKEN_REQUEST_URL' => 'https://token.actions.example/request',
+            'ACTIONS_ID_TOKEN_REQUEST_TOKEN' => 'runner-token',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function federatedEnvironmentWithoutAnIdentityToken(): array
+    {
+        return [
+            'XDG_CONFIG_HOME' => $this->configHome,
+            'XDG_CACHE_HOME' => $this->cacheHome,
+            'SSA_NO_UPDATE_CHECK' => '1',
+            'ANTHROPIC_FEDERATION_RULE_ID' => 'fdrl_rule',
+            'ANTHROPIC_ORGANIZATION_ID' => 'org-uuid',
+        ];
+    }
+
     private function writeConfig(string $yaml): void
     {
         (new Filesystem())->dumpFile($this->configHome.'/symfony-security-auditor/config.yaml', $yaml);
@@ -580,6 +638,7 @@ final class StandaloneApplicationFactoryTest extends TestCase
     }
 
     #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
     public function test_a_malformed_config_of_the_working_directory_stops_the_run_before_the_one_of_the_project_it_names_is_read(): void
     {
         $workingDirectory = $this->configHome.'/working';
@@ -716,6 +775,133 @@ final class StandaloneApplicationFactoryTest extends TestCase
         );
     }
 
+    public function test_auth_status_reports_workload_identity_federation_as_the_credential_an_audit_uses(): void
+    {
+        $this->writeConfig("platform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\nmodel: claude-opus-5-5\n");
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment($this->federatedEnvironment())->create();
+        $standaloneApplication->setAutoExit(false);
+
+        $applicationTester = new ApplicationTester($standaloneApplication);
+
+        $statusCode = $applicationTester->run(['command' => 'auth:status']);
+        $display = (string) preg_replace('/\s+/', ' ', $applicationTester->getDisplay());
+
+        self::assertSame(Command::SUCCESS, $statusCode, $display);
+        self::assertStringContainsString('Billing per call, through workload identity federation (rule fdrl_rule)', $display);
+        self::assertStringContainsString('[OK] An audit uses no API key: it signs in through workload identity federation (rule fdrl_rule).', $display);
+    }
+
+    public function test_auth_status_fails_under_workload_identity_federation_in_a_job_that_cannot_get_an_identity_token(): void
+    {
+        $this->writeConfig("platform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\nmodel: claude-opus-5-5\n");
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment($this->federatedEnvironmentWithoutAnIdentityToken())->create();
+        $standaloneApplication->setAutoExit(false);
+
+        $applicationTester = new ApplicationTester($standaloneApplication);
+
+        $statusCode = $applicationTester->run(['command' => 'auth:status']);
+        $display = (string) preg_replace('/\s+/', ' ', $applicationTester->getDisplay());
+
+        self::assertSame(Command::FAILURE, $statusCode, $display);
+        self::assertStringContainsString('[ERROR] Workload identity federation reads the identity token from GitHub Actions: run in a job with the "id-token: write" permission, or set ANTHROPIC_API_KEY.', $display);
+    }
+
+    public function test_doctor_fails_its_api_key_check_under_workload_identity_federation_in_a_job_that_cannot_get_an_identity_token(): void
+    {
+        $this->writeConfig("platform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\nmodel: claude-opus-5-5\n");
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment($this->federatedEnvironmentWithoutAnIdentityToken())->create();
+        $standaloneApplication->setAutoExit(false);
+
+        $applicationTester = new ApplicationTester($standaloneApplication);
+
+        $applicationTester->run(['command' => 'doctor']);
+
+        self::assertStringContainsString('[ERROR] API key: Workload identity federation reads the identity token from GitHub Actions: run in a job with the "id-token: write" permission, or set ANTHROPIC_API_KEY.', (string) preg_replace('/\s+/', ' ', $applicationTester->getDisplay()));
+    }
+
+    public function test_doctor_names_the_workload_identity_federation_an_audit_signs_in_with_and_no_api_key(): void
+    {
+        $this->writeConfig("platform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\nmodel: claude-opus-5-5\n");
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment($this->federatedEnvironment())->create();
+        $standaloneApplication->setAutoExit(false);
+
+        $applicationTester = new ApplicationTester($standaloneApplication);
+
+        $applicationTester->run(['command' => 'doctor']);
+
+        $display = (string) preg_replace('/\s+/', ' ', $applicationTester->getDisplay());
+
+        self::assertStringContainsString('[OK] Configuration: Config resolves and an audit signs in through workload identity federation (rule fdrl_rule), with no API key.', $display);
+        self::assertStringContainsString('Billing: per call, through workload identity federation (rule fdrl_rule).', $display);
+        self::assertStringNotContainsString(CredentialIdentity::of(FederatedAnthropicAccess::API_KEY_PLACEHOLDER)->fingerprint, $display);
+    }
+
+    public function test_doctor_reports_the_missing_anthropic_key_of_several_platforms_none_selects_under_workload_identity_federation_as_without_it(): void
+    {
+        $this->writeConfig("platform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\n    openai:\n        api_key: 'sk-proj-0123456789abcdefghij'\nmodel: claude-opus-5-5\n");
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment($this->federatedEnvironment())->create();
+        $standaloneApplication->setAutoExit(false);
+
+        $applicationTester = new ApplicationTester($standaloneApplication);
+
+        $applicationTester->run(['command' => 'doctor']);
+
+        $display = (string) preg_replace('/\s+/', ' ', $applicationTester->getDisplay());
+
+        self::assertStringContainsString('[ERROR] API key: No API key available. Your config reads it from "ANTHROPIC_API_KEY"', $display);
+        self::assertStringNotContainsString(CredentialIdentity::of(FederatedAnthropicAccess::API_KEY_PLACEHOLDER)->fingerprint, $display);
+        self::assertStringNotContainsString(CredentialIdentity::of(FederatedAnthropicAccess::API_KEY_PLACEHOLDER)->maskedPreview, $display);
+    }
+
+    public function test_auth_status_names_no_placeholder_key_for_several_platforms_none_selects_under_workload_identity_federation(): void
+    {
+        $this->writeConfig("platform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\n    openai:\n        api_key: 'sk-proj-0123456789abcdefghij'\nmodel: claude-opus-5-5\n");
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment($this->federatedEnvironment())->create();
+        $standaloneApplication->setAutoExit(false);
+
+        $applicationTester = new ApplicationTester($standaloneApplication);
+
+        $applicationTester->run(['command' => 'auth:status']);
+
+        $display = (string) preg_replace('/\s+/', ' ', $applicationTester->getDisplay());
+
+        self::assertStringNotContainsString(CredentialIdentity::of(FederatedAnthropicAccess::API_KEY_PLACEHOLDER)->fingerprint, $display);
+        self::assertStringNotContainsString(CredentialIdentity::of(FederatedAnthropicAccess::API_KEY_PLACEHOLDER)->maskedPreview, $display);
+    }
+
+    public function test_doctor_reports_the_missing_key_of_another_platform_reading_anthropic_api_key_under_workload_identity_federation_as_without_it(): void
+    {
+        $this->writeConfig("provider: generic.gw\nplatform:\n    generic:\n        gw:\n            base_url: 'https://gateway.example'\n            api_key: '%env(ANTHROPIC_API_KEY)%'\nmodel: claude-opus-5-5\n");
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment($this->federatedEnvironment())->create();
+        $standaloneApplication->setAutoExit(false);
+
+        $applicationTester = new ApplicationTester($standaloneApplication);
+
+        $applicationTester->run(['command' => 'doctor']);
+
+        self::assertStringContainsString(
+            '[ERROR] API key: No API key available. Your config reads it from "ANTHROPIC_API_KEY"',
+            (string) preg_replace('/\s+/', ' ', $applicationTester->getDisplay()),
+        );
+    }
+
+    public function test_doctor_probes_the_composer_the_binary_bundles(): void
+    {
+        $xdgConfigPathResolver = new XdgConfigPathResolver($this->configHome, $this->cacheHome, null, $this->cacheHome.'/data');
+        $standaloneApplication = (new StandaloneApplicationFactory(
+            new StandaloneConfigLoader($xdgConfigPathResolver, new StandalonePlatformConfigResolver([])),
+            $xdgConfigPathResolver,
+            self::createStub(BridgeInstallerInterface::class),
+            embeddedComposer: new EmbeddedComposer(new SelfInvocation('/opt/symfony-security-auditor'), new ComposerPhar('/nonexistent/composer.phar')),
+        ))->create();
+        $standaloneApplication->setAutoExit(false);
+
+        $applicationTester = new ApplicationTester($standaloneApplication);
+        $applicationTester->run(['command' => 'doctor']);
+
+        self::assertStringContainsString('"/nonexistent/composer.phar" does not exist', (string) preg_replace('/\s+/', ' ', $applicationTester->getDisplay()));
+    }
+
     /**
      * @return iterable<string, array{string}>
      */
@@ -826,9 +1012,9 @@ final class StandaloneApplicationFactoryTest extends TestCase
         yield 'mcp:serve -h' => [['command' => McpServeCommand::NAME, '-h' => true], McpServeCommand::DESCRIPTION];
         yield 'help mcp:serve' => [['command' => 'help', 'command_name' => McpServeCommand::NAME], McpServeCommand::DESCRIPTION];
         yield 'audit --help' => [['command' => AuditCommand::ALIAS, '--help' => true], '--dry-run'];
-        yield 'help audit' => [['command' => 'help', 'command_name' => AuditCommand::ALIAS], 'runs a multi-agent LLM security audit against a Symfony project'];
+        yield 'help audit' => [['command' => 'help', 'command_name' => AuditCommand::ALIAS], 'command audits the project in the current directory'];
         yield 'list --format=json' => [['command' => 'list', '--format' => 'json'], '"name":"mcp:serve"'];
-        yield 'an abbreviated help audit' => [['command' => 'hel', 'command_name' => AuditCommand::ALIAS], 'runs a multi-agent LLM security audit against a Symfony project'];
+        yield 'an abbreviated help audit' => [['command' => 'hel', 'command_name' => AuditCommand::ALIAS], 'command audits the project in the current directory'];
         yield 'an abbreviated list --format=json' => [['command' => 'li', '--format' => 'json'], '"name":"mcp:serve"'];
         yield 'an abbreviated list in capitals' => [['command' => 'LI', '--format' => 'json'], '"name":"mcp:serve"'];
         yield 'the default command as json' => [['--format' => 'json'], '"name":"audit:run"'];
@@ -844,7 +1030,7 @@ final class StandaloneApplicationFactoryTest extends TestCase
         $display = (string) preg_replace('/\s+/', ' ', $applicationTester->getDisplay());
         self::assertSame(
             [true, false, false],
-            [str_contains($display, '.symfony-security-auditor.yaml in the folder you run from'), str_contains($display, 'config/packages/'), str_contains($display, '[default: "console"]')],
+            [str_contains($display, 'or a .symfony-security-auditor.yaml in the folder you run from or in the project'), str_contains($display, 'config/packages/'), str_contains($display, '[default: "console"]')],
             $display,
         );
     }

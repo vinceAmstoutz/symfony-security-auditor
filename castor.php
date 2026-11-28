@@ -33,42 +33,22 @@ function down(): void
     run('docker compose down --remove-orphans');
 }
 
+#[AsTask(name: 'release:prepare', description: 'Promote the Unreleased changelog section to X.Y.Z Codename, add its link reference, bump every version pin, then run release:check')]
+function releasePrepare(string $version, string $codename): void
+{
+    run(['sh', '.github/scripts/release.sh', 'prepare', $version, $codename]);
+}
+
+#[AsTask(name: 'release:check', description: 'Check that the changelog releases X.Y.Z with every pull request link and that every version pin points at it')]
+function releaseCheck(string $version): void
+{
+    run(['sh', '.github/scripts/release.sh', 'check', $version]);
+}
+
 #[AsTask(name: 'release:bump', description: 'Rewrite every release version pin (schema $id, GitHub Action uses: examples) to the given X.Y.Z tag')]
 function releaseBump(string $version): void
 {
-    if (1 !== preg_match('/^\\d+\\.\\d+\\.\\d+$/', $version)) {
-        io()->error(sprintf('"%s" is not a X.Y.Z version.', $version));
-
-        exit(1);
-    }
-
-    $pinnedFiles = [
-        'resources/schema.json' => '#(symfony-security-auditor/)\\d+\\.\\d+\\.\\d+(/resources/schema\\.json)#',
-        'README.md' => '#(uses: vinceamstoutz/symfony-security-auditor@)\\d+\\.\\d+\\.\\d+#',
-        'docs/ci.md' => '#(uses: vinceamstoutz/symfony-security-auditor@)\\d+\\.\\d+\\.\\d+#',
-        'docs/versioning.md' => '#(uses: vinceamstoutz/symfony-security-auditor@)\\d+\\.\\d+\\.\\d+#',
-    ];
-
-    foreach ($pinnedFiles as $file => $pattern) {
-        $content = file_get_contents($file);
-        if (false === $content) {
-            io()->error(sprintf('Could not read %s.', $file));
-
-            exit(1);
-        }
-
-        $rewritten = preg_replace($pattern, '${1}'.$version.'${2}', $content, -1, $count);
-        if (null === $rewritten || 0 === $count) {
-            io()->error(sprintf('No version pin matched in %s — the pin list in castor.php is stale.', $file));
-
-            exit(1);
-        }
-
-        file_put_contents($file, $rewritten);
-        io()->writeln(sprintf('  <info>OK</info> %s (%d pin%s)', $file, $count, 1 === $count ? '' : 's'));
-    }
-
-    io()->success(sprintf('All version pins now point at %s.', $version));
+    run(['sh', '.github/scripts/release.sh', 'bump', $version]);
 }
 
 #[AsTask(name: 'compat:record', description: 'Record the compatibility fixtures from a release tag, or from a checkout of one that has its vendor/ installed')]
@@ -149,7 +129,7 @@ function evaluate(
     io()->success('Detection quality meets the configured thresholds.');
 }
 
-/** Castor loads no Composer autoloader, and the Docker setup keeps vendor/ inside the container. */
+/** Castor loads no Composer autoloader and the Docker setup keeps vendor/ inside the container. */
 function registerProjectAutoloader(): void
 {
     spl_autoload_register(static function (string $class): void {
@@ -214,7 +194,7 @@ function fix(): void
     runCodeQualityTools(fixMode: true);
 }
 
-#[AsTask(name: 'lint:docs', description: 'Check Markdown formatting only (fast pre-push check)')]
+#[AsTask(name: 'lint:docs', description: 'Check Markdown formatting and the prose of Markdown and comments (fast pre-push check)')]
 function lintDocs(): void
 {
     $userFlag = sprintf('--user %d:%d', posix_getuid(), posix_getgid());
@@ -233,7 +213,16 @@ function lintDocs(): void
         getcwd(),
     ));
 
+    checkProse();
+
     io()->success('Markdown looks good.');
+}
+
+function checkProse(): void
+{
+    io()->section('Prose check');
+    run('sh tests/Shell/prose_check_test.sh');
+    run('sh .github/scripts/check-prose.sh');
 }
 
 function runCodeQualityTools(bool $fixMode = false): void
@@ -281,9 +270,23 @@ function runCodeQualityTools(bool $fixMode = false): void
     io()->section('Pull request check tests');
     run('sh tests/Shell/pull_request_check_test.sh');
 
+    io()->section('Review suggestion tests');
+    run('sh tests/Shell/review_suggestions_test.sh');
+
+    io()->section('Binary build plan tests');
+    run('sh tests/Shell/plan_binary_build_test.sh');
+
+    io()->section('Release script tests');
+    run('sh tests/Shell/release_script_test.sh');
+
+    io()->section('Claude hook tests');
+    run('sh tests/Shell/claude_hooks_test.sh');
+
     io()->section('Changelog check');
     run('sh tests/Shell/changelog_check_test.sh');
     run('sh .github/scripts/check-changelog.sh CHANGELOG.md');
+
+    checkProse();
 
     io()->section('PHPUnit');
     run('docker compose exec php vendor/bin/phpunit --coverage-clover=build/coverage/clover.xml --coverage-xml=build/coverage/coverage-xml --log-junit=build/coverage/junit.xml');

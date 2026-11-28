@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Command\Mcp;
 
-use Mcp\Exception\ToolCallException;
+use Mcp\Server\Exception\ToolCallException;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\Filesystem\Path;
@@ -36,12 +36,13 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineFilePathsHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineProcessorInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\AuditWithoutVerdictException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\InvalidProjectPathException;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\RunRefusedException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\ScanPathOutsideProjectException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\FindingTypeFilterInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ScanPathResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuardInterface;
 
-/** @internal not part of the BC promise — the MCP tool *name* (`audit`) is public, but the PHP class itself is for internal use only. */
+/** @internal not part of the BC promise: the MCP tool *name* (`audit`) is public, but the PHP class itself is for internal use only. */
 final readonly class AuditTool
 {
     private const string FAILURE_WITH_PARTIAL_REPORT = "%s\n\nPartial report of the run that stopped early:\n%s";
@@ -60,13 +61,9 @@ final readonly class AuditTool
     ) {}
 
     /**
-     * `mcp/sdk` answers a tool that throws anything but its own
-     * `ToolCallException` with a bare "Error while executing tool", so every
-     * failure — a relative path, an exhausted budget, a refused credential, a
-     * run with no verdict — is rethrown as one, and its reason reaches the
-     * client that asked. A run a budget cap or a provider failure stopped
-     * keeps the findings it had validated: its reason is followed by the
-     * partial report, as `audit:run` still writes it.
+     * Rethrows every failure as a `ToolCallException`, the only one whose
+     * reason `mcp/sdk` passes to the client. A run a budget cap or a provider
+     * failure stopped adds its partial report after the reason.
      *
      * @throws ToolCallException
      */
@@ -109,13 +106,11 @@ final readonly class AuditTool
     }
 
     /**
-     * Runs the audit as `audit:run` does without options: the configured
-     * baseline's reasons reach the reviewer and the findings it accepts skip
-     * the reviewer and leave the report, the muted finding types leave it too,
-     * and a run with no verdict returns no report. A budgeted run on a model
-     * with no published price still runs, as it always did, and the log says
-     * the cap cannot be enforced; `audit:run` refuses it under
-     * `--no-interaction`.
+     * Runs the audit as `audit:run` does without options, the configured
+     * baseline and muted types included. A budgeted run on an unpriced model
+     * still runs and logs that the cap cannot be enforced. A subscription's
+     * CLI that is logged out, or would bill an API key in place of the
+     * subscription, refuses the run as `audit:run` refuses it.
      *
      * @throws AuditAbortedByBudgetException
      * @throws AuditAbortedByProviderException
@@ -124,12 +119,13 @@ final readonly class AuditTool
      * @throws InvalidAuditCostException
      * @throws InvalidTokenUsageException
      * @throws ScanPathOutsideProjectException
+     * @throws RunRefusedException
      */
     private function auditReport(AuditTarget $auditTarget): AuditReport
     {
         $projectPath = $auditTarget->projectPath;
         $this->auditedProjectPathHolder->set($projectPath);
-        $this->unpricedModelBudgetGuard->warnWhenBudgetCannotBeEnforced($this->logger);
+        $this->unpricedModelBudgetGuard->assertUnattendedRunPermitted($this->logger);
         $this->reviewerFeedbackHolder->set($this->baselineProcessor->feedback(null));
         $this->baselineFilePathsHolder->set($projectPath, $this->baselineProcessor->filePaths(null));
 
@@ -142,9 +138,8 @@ final readonly class AuditTool
     }
 
     /**
-     * `audit:run` fails a run whose scan found no file, or that analyzed none
-     * of its files and found nothing: a SAFE report there vouches for code
-     * nobody read. A run that holds a finding returns its incomplete report.
+     * Refuses a run with no verdict, as `audit:run` fails it. An incomplete run
+     * that holds a finding passes.
      *
      * @throws AuditWithoutVerdictException
      */

@@ -24,8 +24,9 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CredentialI
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CredentialStoreInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\UnreadableCredentialFileException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\UnreadableCredentialStoreException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\CliAgentAccountProbeInterface;
 
-/** @internal not part of the BC promise — the command *name* (`auth:status`) is public, but the PHP class itself is for internal use only. */
+/** @internal not part of the BC promise: the command *name* (`auth:status`) is public, but the PHP class itself is for internal use only. */
 #[AsCommand(name: self::NAME, description: self::DESCRIPTION)]
 final readonly class AuthStatusCommand
 {
@@ -39,12 +40,15 @@ final readonly class AuthStatusCommand
 
     /**
      * @param array<string, string> $environment
+     * @param ?string               $federatedSignInRefusal why an audit cannot sign in through workload identity federation here
      */
     public function __construct(
         private CredentialStoreInterface $credentialStore,
         private ConfiguredCredentialVariable $configuredCredentialVariable,
         private array $environment = [],
         private Filesystem $filesystem = new Filesystem(),
+        private ?CliAgentAccountProbeInterface $cliAgentAccountProbe = null,
+        private ?string $federatedSignInRefusal = null,
     ) {}
 
     /**
@@ -59,12 +63,16 @@ final readonly class AuthStatusCommand
             return Command::FAILURE;
         }
 
+        $providerSetup = (new ProviderSetupReader($this->configuredCredentialVariable, $this->cliAgentAccountProbe))->report($symfonyStyle);
+        $federatedOutcome = $this->reportFederatedCredential($symfonyStyle, $providerSetup, $envVar);
+        if (null !== $federatedOutcome) {
+            return $federatedOutcome;
+        }
+
         $placeholder = $this->configuredCredentialVariable->placeholder();
         $variableName = $envVar ?? $placeholder?->variableName;
         if (null === $variableName) {
-            $symfonyStyle->error('No API-key variable is configured yet. Run "init" to create a configuration, or name one explicitly with --env-var.');
-
-            return Command::INVALID;
+            return $this->reportWithoutVariable($symfonyStyle, $providerSetup);
         }
 
         if (EnvironmentVariableRefusal::reported($symfonyStyle, $variableName)) {
@@ -84,9 +92,46 @@ final readonly class AuthStatusCommand
     }
 
     /**
-     * The exported variable wins, so a store that cannot be read changes
-     * nothing about the key an audit would use — it is worth a warning, not a
-     * failure.
+     * Reports the federated credential an audit signs in with, or why it
+     * cannot. Returns the exit code, null when no federated credential
+     * applies or a variable is named on the command line.
+     */
+    private function reportFederatedCredential(SymfonyStyle $symfonyStyle, ?ProviderSetup $providerSetup, ?string $envVar): ?int
+    {
+        $federatedCredential = null === $envVar ? $providerSetup?->federatedCredential() : null;
+        if (null === $federatedCredential) {
+            return null;
+        }
+
+        if (null !== $this->federatedSignInRefusal) {
+            $symfonyStyle->error($this->federatedSignInRefusal);
+
+            return Command::FAILURE;
+        }
+
+        $symfonyStyle->success(\sprintf('An audit uses no API key: it signs in through %s.', $federatedCredential));
+
+        return Command::SUCCESS;
+    }
+
+    private function reportWithoutVariable(SymfonyStyle $symfonyStyle, ?ProviderSetup $providerSetup): int
+    {
+        if ($this->configuredCredentialVariable->platformNeedsNoApiKey()) {
+            $symfonyStyle->success(true === $providerSetup?->runsOnACli()
+                ? 'The auditor stores no API key for this provider: its CLI bills the account under Billing.'
+                : 'The configured platform needs no API key, so an audit uses none.');
+
+            return Command::SUCCESS;
+        }
+
+        $symfonyStyle->error('No API-key variable is configured yet. Run "init" to create a configuration, or name one explicitly with --env-var.');
+
+        return Command::INVALID;
+    }
+
+    /**
+     * Warns about a store that cannot be read and returns false: the exported
+     * variable wins over it anyway.
      */
     private function holdsStoredCredential(SymfonyStyle $symfonyStyle, string $variableName): bool
     {
@@ -100,9 +145,8 @@ final readonly class AuthStatusCommand
     }
 
     /**
-     * A configuration reading the key through `%env(file:VAR)%` exports the
-     * file's path, not the key, so the key an audit would use is the file's
-     * content — and a file that cannot be read means no key resolves at all.
+     * Reports the key held by the file a `%env(file:VAR)%` variable names. A
+     * file that cannot be read or is blank resolves no key.
      */
     private function reportFromFile(SymfonyStyle $symfonyStyle, string $variableName, string $path, bool $shadowsStoredCredential): int
     {
@@ -141,6 +185,8 @@ final readonly class AuthStatusCommand
             ['Fingerprint' => $credentialIdentity->fingerprint],
             ['Credential file' => $this->credentialStore->location() ?? 'nowhere — no per-user configuration directory could be resolved'],
         );
+
+        $symfonyStyle->text(\sprintf('Run "%s" to check that this key works. It sends one short test request, which a paid API bills, usually well under a cent.', AuthTestCommand::NAME));
 
         if ($shadowsStoredCredential) {
             $symfonyStyle->note(\sprintf('A key is also stored on this machine, but the exported %s wins. Unset it to go back to the stored one.', $variableName));

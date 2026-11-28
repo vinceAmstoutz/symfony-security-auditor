@@ -38,8 +38,6 @@ final class ProjectFileTest extends TestCase
     }
 
     /**
-     * Lets core logic ask what a file *is* without naming a Symfony concept.
-     *
      * @throws InvalidProjectFileException
      */
     public function test_archetype_returns_the_neutral_shape_of_the_file_type(): void
@@ -993,7 +991,7 @@ final class ProjectFileTest extends TestCase
         $projectFile = ProjectFile::create(
             'src/Admin/StoreManager.php',
             '/app/src/Admin/StoreManager.php',
-            '<?php',
+            "<?php\nuse Sonata\\AdminBundle\\Admin\\AbstractAdmin;",
         );
 
         self::assertSame('sonata_admin', $projectFile->type());
@@ -1276,7 +1274,7 @@ final class ProjectFileTest extends TestCase
         $projectFile = ProjectFile::create(
             'src/Admin/FooAdmin.php',
             '/app/src/Admin/FooAdmin.php',
-            '<?php',
+            "<?php\nuse Sonata\\AdminBundle\\Admin\\AbstractAdmin;",
         );
 
         self::assertFalse($projectFile->isService());

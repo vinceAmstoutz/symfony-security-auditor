@@ -42,6 +42,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityType;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\AttackerPromptBuilderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\CodeSlicerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\NullCodeSlicer;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ProfileAwareAttackerPromptBuilderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\AttackerPromptBuilder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\Exception\InvalidCustomRiskPatternException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexStaticPreScanner;
@@ -76,11 +77,8 @@ final class ChunkContextFactoryTest extends TestCase
     }
 
     /**
-     * A chunk's persisted cache entry is keyed by file content and this
-     * context key, never by the mapping — so a `security.yaml` edit, a voter
-     * added or removed, or a form binding discovered elsewhere in the project
-     * would otherwise replay a verdict computed under the old mapping for a
-     * file whose own content never changed.
+     * A chunk's cache entry is keyed by file content and this context key, so
+     * a mapping change that left the key alone would replay an old verdict.
      *
      * @throws InvalidProjectFileException
      */
@@ -161,9 +159,23 @@ final class ChunkContextFactoryTest extends TestCase
     }
 
     /**
-     * Project scanning makes no ordering guarantee, so two scans of the same
-     * unchanged codebase must not produce different cache keys merely because
-     * the parsers visited the same form bindings in a different order.
+     * @throws InvalidProjectFileException
+     */
+    public function test_a_builder_that_fits_the_prompt_to_the_project_is_given_its_mapping(): void
+    {
+        $symfonyMapping = SymfonyMapping::of(ProjectFileInventory::fromGroups([]), new AccessControlMap());
+        $profileAwareAttackerPromptBuilder = self::createStub(ProfileAwareAttackerPromptBuilderInterface::class);
+        $profileAwareAttackerPromptBuilder->method('buildSystemPromptFor')->willReturnCallback(static fn (array $files, SymfonyMapping $given): string => $given === $symfonyMapping ? 'fitted to the project' : 'another mapping');
+        $chunkContextFactory = new ChunkContextFactory($profileAwareAttackerPromptBuilder, new NullCodeSlicer(), new AttackerContextPromptRenderer(), new ChunkContextKeyDeriver());
+        $chunk = [ProjectFile::create('src/Controller/A.php', '/app/src/Controller/A.php', '<?php class A {}')];
+
+        $chunkContext = $chunkContextFactory->create($chunk, new AttackerAnalysisRequest($chunk, $symfonyMapping), new RiskMarkerIndex([]), true);
+
+        self::assertSame('fitted to the project', $chunkContext->systemPrompt);
+    }
+
+    /**
+     * Project scanning guarantees no order.
      *
      * @throws InvalidProjectFileException
      */

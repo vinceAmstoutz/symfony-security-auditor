@@ -24,9 +24,12 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\TokenUsageSnapshot;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\CacheAwarePricingProviderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 
 final class BudgetTrackerTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     /**
      * @throws BudgetExceededException
      * @throws InvalidTokenUsageException
@@ -68,7 +71,7 @@ final class BudgetTrackerTest extends TestCase
         $budgetTracker->recordCall(LLMResponse::of('x', 'gpt-4o', 'end_turn', TokenUsageSnapshot::of(80, 30)));
 
         $this->expectException(BudgetExceededException::class);
-        $this->expectExceptionMessage('token budget exceeded (110 / 100 tokens)');
+        $this->expectExceptionMessageContaining('token budget exceeded (110 / 100 tokens)');
 
         $budgetTracker->assertWithinBudget();
     }
@@ -85,7 +88,7 @@ final class BudgetTrackerTest extends TestCase
         $budgetTracker->recordCall(LLMResponse::of('x', 'gpt-4o', 'end_turn', TokenUsageSnapshot::of(1_000, 0)));
 
         $this->expectException(BudgetExceededException::class);
-        $this->expectExceptionMessage('cost budget exceeded');
+        $this->expectExceptionMessageContaining('cost budget exceeded');
 
         $budgetTracker->assertWithinBudget();
     }
@@ -129,7 +132,7 @@ final class BudgetTrackerTest extends TestCase
         $budgetTracker->recordCall(LLMResponse::of('x', 'gpt-4o', 'end_turn', TokenUsageSnapshot::of(100, 0)));
 
         $this->expectException(BudgetExceededException::class);
-        $this->expectExceptionMessage('cost budget exceeded');
+        $this->expectExceptionMessageContaining('cost budget exceeded');
 
         $budgetTracker->assertWithinBudget();
     }
@@ -168,8 +171,6 @@ final class BudgetTrackerTest extends TestCase
      */
     public function test_cost_used_accumulates_across_multiple_calls(): void
     {
-        // Pins: `$this->costUsdUsed += ...` — if mutated to `=`, the second call
-        // would overwrite the first, and the total would be $5 (not $15).
         $budgetTracker = $this->budgetTracker(AuditBudget::unlimited(), inputPrice: 10.0);
 
         $budgetTracker->recordCall(LLMResponse::of('a', 'gpt-4o', 'end_turn', TokenUsageSnapshot::of(1_000_000, 0)));
@@ -350,10 +351,6 @@ final class BudgetTrackerTest extends TestCase
     }
 
     /**
-     * Cached prompt traffic accumulates the same way fresh input does: two
-     * calls to one model must report the sum of both, not the last one and
-     * not their difference.
-     *
      * @throws BudgetExceededException
      * @throws InvalidTokenUsageException
      */
@@ -425,6 +422,19 @@ final class BudgetTrackerTest extends TestCase
         $budgetTracker->recordCall(LLMResponse::of('x', 'ollama/llama3.2', 'end_turn', TokenUsageSnapshot::of(0, 0, 0, 1_000_000))->withReportedModel('claude-opus-5'), 1_000_000);
 
         self::assertSame(6.0, $budgetTracker->costUsdUsed());
+    }
+
+    public function test_it_counts_the_calls_cut_before_their_answer_ended_until_reset(): void
+    {
+        $budgetTracker = $this->budgetTracker(AuditBudget::unlimited());
+
+        $budgetTracker->recordInterruptedCall();
+        $budgetTracker->recordInterruptedCall();
+
+        $countedBeforeReset = $budgetTracker->interruptedCalls();
+        $budgetTracker->reset();
+
+        self::assertSame([2, 0], [$countedBeforeReset, $budgetTracker->interruptedCalls()]);
     }
 
     /** A tracker whose pricing provider knows `claude-opus-5` and prices everything else at zero, as an unlisted or self-hosted model does. */

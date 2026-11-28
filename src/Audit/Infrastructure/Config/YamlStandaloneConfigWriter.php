@@ -20,7 +20,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\S
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\UnsafeStandaloneConfigWriteException;
 
 /**
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class YamlStandaloneConfigWriter implements StandaloneConfigWriterInterface
 {
@@ -33,7 +33,7 @@ final readonly class YamlStandaloneConfigWriter implements StandaloneConfigWrite
      * @throws UnsafeStandaloneConfigWriteException
      */
     #[Override]
-    public function write(string $configFile, array $config): void
+    public function write(string $configFile, array $config, array $comments = []): void
     {
         $this->assertSafeToWrite($configFile);
 
@@ -44,7 +44,7 @@ final readonly class YamlStandaloneConfigWriter implements StandaloneConfigWrite
                 $this->filesystem->chmod($configFile, 0o600);
             }
 
-            $this->filesystem->dumpFile($configFile, RoundTripYaml::dump($config, 2, 4));
+            $this->filesystem->dumpFile($configFile, $this->commented(RoundTripYaml::dump($config, 2, 4), $comments));
             $this->filesystem->chmod($configFile, 0o600);
         } catch (IOException $ioException) {
             throw StandaloneConfigWriteException::fromIOException($configFile, $ioException);
@@ -52,11 +52,20 @@ final readonly class YamlStandaloneConfigWriter implements StandaloneConfigWrite
     }
 
     /**
-     * `Filesystem::dumpFile()` transparently writes through a pre-existing
-     * symlink at its destination, and `Filesystem::mkdir()` treats a
-     * symlinked directory as already existing — mirrors the same guard
-     * already applied to the filesystem attacker/reviewer caches and the
-     * advisory cache.
+     * @param array<string, string> $comments
+     */
+    private function commented(string $yaml, array $comments): string
+    {
+        foreach ($comments as $key => $comment) {
+            $yaml = (string) preg_replace(\sprintf('/^(?=%s:)/m', preg_quote($key, '/')), \sprintf("# %s\n", $comment), $yaml);
+        }
+
+        return $yaml;
+    }
+
+    /**
+     * Refuses a symlinked file or directory, which `dumpFile()` would write
+     * through.
      *
      * @throws UnsafeStandaloneConfigWriteException
      */

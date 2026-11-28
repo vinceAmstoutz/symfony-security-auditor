@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\Command\Mcp;
 
-use Mcp\Exception\ToolCallException;
+use Mcp\Server\Exception\ToolCallException;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -43,6 +43,9 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\PipelineInterface
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\AuditedProjectPathHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\ProjectFileScanner;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ClaudeCodeSubscriptionCli;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\CliAgentAccount;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\CliAgentAccountProbeInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\ReviewerFeedbackHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\JsonReportRenderer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportRendererInterface;
@@ -53,6 +56,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\AuditWithoutVerdictEx
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\InvalidProjectPathException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\FindingTypeFilter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Mcp\AuditTool;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\SubscriptionAccountGuard;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuard;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuardInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\Command\Fixture\PartlyFailedPipeline;
@@ -106,13 +110,7 @@ final class AuditToolTest extends TestCase
     }
 
     /**
-     * `ComposerAuditAdvisoryDatabase`, `SarifImportingPreScanner` and
-     * `FilesystemTriageMemoryStore` all resolve the audited project through
-     * `AuditedProjectPathHolder::path()`, which falls back to the bundle's own
-     * `kernel.project_dir` when never `set()`. `AuditCommand` sets it from the
-     * resolved CLI argument before running; the MCP entrypoint must do the
-     * same for its own `path` argument, or those collaborators silently
-     * resolve against the wrong project when the tool is invoked over MCP.
+     * Unset, the holder falls back to the bundle's own `kernel.project_dir`.
      *
      * @throws ToolCallException
      */
@@ -127,13 +125,7 @@ final class AuditToolTest extends TestCase
     }
 
     /**
-     * The MCP tool's own JSON schema documents `path` as "Absolute path to
-     * the Symfony project directory to audit" but nothing enforced that
-     * contract — unlike `AuditCommandInput::resolvedProjectPath()`, which
-     * resolves a relative CLI argument against a known working directory.
-     * An MCP tool call has no equivalent "current directory" concept to fall
-     * back to, so a relative `path` is rejected rather than silently
-     * resolved against the server process's own cwd.
+     * An MCP call has no working directory to resolve a relative `path` against.
      *
      * @throws ToolCallException
      */
@@ -151,12 +143,8 @@ final class AuditToolTest extends TestCase
     }
 
     /**
-     * `AuditCommandInput::resolvedProjectPath()` canonicalizes an absolute
-     * CLI argument via `Path::canonicalize()` before anything downstream
-     * sees it; `AuditTool` must do the same for its own `path` argument so a
-     * `..`-bearing MCP path resolves identically to the CLI path, keeping
-     * `AuditedProjectPathHolder::path()` a stable cache/lookup key regardless
-     * of entry point.
+     * A `..`-bearing path resolves as on the command line, keeping the holder a
+     * stable cache key.
      *
      * @throws ToolCallException
      */
@@ -239,6 +227,17 @@ final class AuditToolTest extends TestCase
         self::assertSame([$this->projectPath.'/packages/legacy', []], [$report['project'], $reads]);
     }
 
+    public function test_it_refuses_to_start_an_audit_that_would_bill_an_api_key_in_place_of_the_subscription(): void
+    {
+        $cliAgentAccountProbe = self::createStub(CliAgentAccountProbeInterface::class);
+        $cliAgentAccountProbe->method('probe')->willReturn(CliAgentAccount::apiKey('ANTHROPIC_API_KEY', 'Unset it.'));
+        $auditTool = $this->budgetedAuditTool(new SubscriptionAccountGuard($this->budgetGuard(), new ClaudeCodeSubscriptionCli(), null, $cliAgentAccountProbe));
+
+        $this->expectExceptionObject(new ToolCallException('The Claude Code CLI bills the API key in ANTHROPIC_API_KEY, not your Claude subscription. Unset it.'));
+
+        $auditTool->audit($this->projectPath);
+    }
+
     /**
      * @throws ToolCallException
      */
@@ -310,9 +309,7 @@ final class AuditToolTest extends TestCase
     }
 
     /**
-     * The `audit:run` command answers a run whose scan found no file with exit
-     * `1`: nothing was examined, so there is no verdict to return. The tool
-     * refuses it the same way instead of answering grade A.
+     * The tool refuses it as `audit:run` does, instead of answering grade A.
      */
     public function test_it_refuses_a_verdict_on_a_project_where_the_scan_found_no_file(): void
     {

@@ -16,10 +16,10 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ProviderKey;
 
 /**
- * Every symfony/ai platform that authenticates spells its credential
- * `api_key`, whichever provider it is, so one lookup serves them all.
+ * Finds the `api_key` every authenticating symfony/ai platform spells its
+ * credential with.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class PlatformApiKey
 {
@@ -46,25 +46,51 @@ final readonly class PlatformApiKey
     }
 
     /**
-     * The key of the platform `provider:` selects, so a configuration holding
-     * several platforms is described by the one the run authenticates with;
-     * with no selector the whole block is searched.
+     * Returns the key of the platform `provider:` selects, searching the whole
+     * block when no provider is set.
      *
      * @param array<array-key, mixed> $platform
      */
     public static function valueForProvider(array $platform, ?string $provider): ?string
     {
+        $block = self::blockForProvider($platform, $provider);
+
+        return null !== $block ? self::valueIn($block) : null;
+    }
+
+    /**
+     * Returns the block of the platform `provider:` selects, the whole block
+     * when no provider is set, or null when the selected one is not configured;
+     * a block written with no value is an empty one.
+     *
+     * @param array<array-key, mixed> $platform
+     *
+     * @return ?array<array-key, mixed>
+     */
+    public static function blockForProvider(array $platform, ?string $provider): ?array
+    {
         if (null === $provider) {
-            return self::valueIn($platform);
+            return $platform;
         }
 
         $providerKey = ProviderKey::of($provider);
-        $block = $platform[$providerKey->platform] ?? null;
+        $block = self::configuredBlock($platform, $providerKey->platform);
         if (\is_array($block) && null !== $providerKey->instance) {
-            $block = $block[$providerKey->instance] ?? null;
+            $block = self::configuredBlock($block, $providerKey->instance);
         }
 
-        return \is_array($block) ? self::valueIn($block) : null;
+        return \is_array($block) ? $block : null;
+    }
+
+    /**
+     * Reads a block written with no value (`claudecode:` or `claudecode: ~`)
+     * as an empty map.
+     *
+     * @param array<array-key, mixed> $map
+     */
+    private static function configuredBlock(array $map, string $key): mixed
+    {
+        return \array_key_exists($key, $map) ? $map[$key] ?? [] : null;
     }
 
     private static function valueAt(mixed $key, mixed $value): ?string

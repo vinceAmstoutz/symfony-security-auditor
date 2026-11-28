@@ -44,11 +44,15 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\UnsafeReportWriteExce
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\UnsupportedOutputFormatException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\OutputFormat;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportWriter;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\StandardOutputInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\WorkflowCommandNeutralizer;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Command\Fixture\DiscardDevice;
 
 final class ReportWriterTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private ReportWriter $reportWriter;
 
     private Filesystem $filesystem;
@@ -66,7 +70,7 @@ final class ReportWriterTest extends TestCase
             new HtmlReportRenderer(),
             new MarkdownReportRenderer(),
             new JunitReportRenderer(),
-        ], $this->filesystem);
+        ], $this->filesystem, standardOutput: $this->standardOutput(isTerminal: false));
         $this->tmpDir = sys_get_temp_dir().'/report_writer_test_'.uniqid('', true);
         $this->filesystem->mkdir($this->tmpDir);
     }
@@ -83,18 +87,100 @@ final class ReportWriterTest extends TestCase
      * @throws UnsafeReportWriteException
      * @throws ReportWriteFailedException
      */
-    public function test_writing_to_file_announces_save_path_via_success_message(): void
+    public function test_writing_to_file_announces_the_save_path_on_a_plain_line(): void
     {
         $bufferedOutput = new BufferedOutput();
-        $symfonyStyle = new SymfonyStyle(new StringInput(''), $bufferedOutput);
         $outputFile = $this->tmpDir.'/report.json';
 
-        $this->reportWriter->write($this->makeReport(), OutputFormat::Json, $outputFile, $symfonyStyle);
+        $this->reportWriter->write($this->makeReport(), OutputFormat::Json, $outputFile, new SymfonyStyle(new StringInput(''), $bufferedOutput));
 
-        $display = $bufferedOutput->fetch();
-        self::assertStringContainsString('[OK]', $display);
-        self::assertStringContainsString('Report saved to', $display);
-        self::assertStringContainsString($outputFile, $display);
+        self::assertSame(\sprintf(" Report saved to %s\n", $outputFile), $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_writing_under_a_folder_named_in_latin_1_saves_the_report_and_announces_it(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $outputFile = $this->tmpDir."/r\xe9sultats/report.json";
+        $this->filesystem->mkdir(\dirname($outputFile));
+
+        $this->reportWriter->write($this->makeReport(), OutputFormat::Json, $outputFile, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertSame([true, true], [is_file($outputFile), str_starts_with($bufferedOutput->fetch(), ' Report saved to ')]);
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_the_save_path_is_printed_literally_instead_of_as_console_markup(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $outputFile = $this->tmpDir.'/<error>report.json';
+
+        $this->reportWriter->write($this->makeReport(), OutputFormat::Json, $outputFile, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertStringContainsString('/<error>report.json', $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_the_save_path_links_to_the_report_file(): void
+    {
+        $bufferedOutput = new BufferedOutput(decorated: true);
+        $outputFile = $this->tmpDir.'/report.json';
+
+        $this->reportWriter->write($this->makeReport(), OutputFormat::Json, $outputFile, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertStringContainsString("\e]8;;file://".$outputFile."\e\\", $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_a_relative_save_path_links_to_the_report_file_under_the_working_directory(): void
+    {
+        $bufferedOutput = new BufferedOutput(decorated: true);
+        $workingDirectory = (string) getcwd();
+        chdir($this->tmpDir);
+
+        try {
+            $this->reportWriter->write($this->makeReport(), OutputFormat::Json, 'report.json', new SymfonyStyle(new StringInput(''), $bufferedOutput));
+        } finally {
+            chdir($workingDirectory);
+        }
+
+        self::assertStringContainsString("\e]8;;file://".$this->tmpDir."/report.json\e\\", $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_a_temporary_html_report_is_announced_on_one_plain_line(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $reportWriter = new ReportWriter([new HtmlReportRenderer()], $this->filesystem, temporaryDirectory: $this->tmpDir, standardOutput: $this->standardOutput(isTerminal: true));
+
+        $reportWriter->write($this->makeReport(), OutputFormat::Html, null, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertSame(\sprintf(" Report saved, open it in your browser: file://%s\n", $this->savedHtmlReports()[0]), $bufferedOutput->fetch());
     }
 
     /**
@@ -293,6 +379,91 @@ final class ReportWriterTest extends TestCase
      * @throws UnsafeReportWriteException
      * @throws ReportWriteFailedException
      */
+    public function test_the_link_to_a_temporary_html_report_encodes_a_space_in_its_path(): void
+    {
+        $temporaryDirectory = $this->tmpDir.'/with space';
+        $this->filesystem->mkdir($temporaryDirectory);
+        $bufferedOutput = new BufferedOutput(decorated: true);
+        $reportWriter = new ReportWriter([new HtmlReportRenderer()], $this->filesystem, temporaryDirectory: $temporaryDirectory, standardOutput: $this->standardOutput(isTerminal: true));
+
+        $reportWriter->write($this->makeReport(), OutputFormat::Html, null, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertStringContainsString('/with%20space/symfony-security-auditor-report-', $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_an_html_report_that_cannot_reach_a_temporary_file_is_printed(): void
+    {
+        $bufferedOutput = new BufferedOutput(decorated: true);
+        $reportWriter = new ReportWriter([new HtmlReportRenderer()], $this->filesystem, temporaryDirectory: $this->tmpDir.'/missing', standardOutput: $this->standardOutput(isTerminal: true));
+
+        $reportWriter->write($this->makeReport(), OutputFormat::Html, null, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertStringContainsString('<!doctype html>', $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_the_temporary_html_report_is_readable_by_its_owner_only(): void
+    {
+        $reportWriter = new ReportWriter([new HtmlReportRenderer()], $this->filesystem, temporaryDirectory: $this->tmpDir, standardOutput: $this->standardOutput(isTerminal: true));
+
+        $reportWriter->write($this->makeReport(), OutputFormat::Html, null, new SymfonyStyle(new StringInput(''), new BufferedOutput(decorated: true)));
+
+        $savedReports = $this->savedHtmlReports();
+        self::assertSame(0o600, fileperms($savedReports[0]) & 0o777);
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_an_html_report_for_a_terminal_without_colours_is_still_saved_to_a_temporary_file(): void
+    {
+        $bufferedOutput = new BufferedOutput(decorated: false);
+        $reportWriter = new ReportWriter([new HtmlReportRenderer()], $this->filesystem, temporaryDirectory: $this->tmpDir, standardOutput: $this->standardOutput(isTerminal: true));
+
+        $reportWriter->write($this->makeReport(), OutputFormat::Html, null, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertStringContainsString('file://', $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_an_html_report_for_a_terminal_is_saved_to_a_temporary_file_it_links_to(): void
+    {
+        $bufferedOutput = new BufferedOutput(decorated: true);
+        $reportWriter = new ReportWriter([new HtmlReportRenderer()], $this->filesystem, temporaryDirectory: $this->tmpDir, standardOutput: $this->standardOutput(isTerminal: true));
+
+        $reportWriter->write($this->makeReport(), OutputFormat::Html, null, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        $savedReports = $this->savedHtmlReports();
+        self::assertCount(1, $savedReports);
+        self::assertStringContainsString('<!doctype html>', (string) file_get_contents($savedReports[0]));
+        self::assertStringContainsString('file://'.$savedReports[0], $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
     public function test_writing_junit_format_streams_a_junit_xml_document(): void
     {
         $bufferedOutput = new BufferedOutput();
@@ -333,7 +504,7 @@ final class ReportWriterTest extends TestCase
         $symfonyStyle = new SymfonyStyle(new StringInput(''), new BufferedOutput());
 
         $this->expectException(UnsupportedOutputFormatException::class);
-        $this->expectExceptionMessage('No report renderer is registered for output format "sarif".');
+        $this->expectExceptionMessageContaining('No report renderer is registered for output format "sarif".');
 
         $reportWriter->write($this->makeReport(), OutputFormat::Sarif, null, $symfonyStyle);
     }
@@ -626,7 +797,7 @@ final class ReportWriterTest extends TestCase
         $this->filesystem->dumpFile($blockingFile, 'x');
 
         $this->expectException(ReportWriteFailedException::class);
-        $this->expectExceptionMessage('before the audit spends anything');
+        $this->expectExceptionMessageContaining('before the audit spends anything');
 
         $this->reportWriter->assertWritable($blockingFile.'/report.json', $this->tmpDir);
     }
@@ -639,7 +810,7 @@ final class ReportWriterTest extends TestCase
     public function test_assert_writable_refuses_a_path_that_names_a_directory(string $separator): void
     {
         $this->expectException(ReportWriteFailedException::class);
-        $this->expectExceptionMessage('names a directory');
+        $this->expectExceptionMessageContaining('names a directory');
 
         $this->reportWriter->assertWritable($this->tmpDir.'/reports'.$separator, $this->tmpDir);
     }
@@ -676,7 +847,7 @@ final class ReportWriterTest extends TestCase
         posix_mkfifo($pipe, 0o600);
 
         $this->expectException(ReportWriteFailedException::class);
-        $this->expectExceptionMessage('before the audit spends anything');
+        $this->expectExceptionMessageContaining('before the audit spends anything');
 
         $this->reportWriter->assertWritable($pipe, $this->tmpDir);
     }
@@ -720,5 +891,23 @@ final class ReportWriterTest extends TestCase
         $this->expectException(ReportWriteFailedException::class);
 
         $this->reportWriter->assertWritable($this->tmpDir, $this->tmpDir);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function savedHtmlReports(): array
+    {
+        $paths = glob($this->tmpDir.'/*.html');
+
+        return false === $paths ? [] : $paths;
+    }
+
+    private function standardOutput(bool $isTerminal): StandardOutputInterface
+    {
+        $standardOutput = self::createStub(StandardOutputInterface::class);
+        $standardOutput->method('isTerminal')->willReturn($isTerminal);
+
+        return $standardOutput;
     }
 }

@@ -14,22 +14,30 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd;
 
 use Ergebnis\PHPUnit\SlowTestDetector\Attribute\MaximumDuration;
-use Mcp\Exception\ToolCallException;
+use Mcp\Server\Exception\ToolCallException;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use RuntimeException;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Test\TestContainer;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\ExceptionInterface as ConsoleExceptionInterface;
+use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Output\StreamOutput;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpKernel\Kernel;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditContextException;
@@ -60,17 +68,15 @@ use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\ExploringAuditPl
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\FileReadingAuditPlatform;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\MalformedResponseAuditPlatform;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\NoticeIgnoringAuditPlatform;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\OneFileTooLargeAuditPlatform;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\ScriptedAuditPlatform;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\UnauthorizedAuditPlatform;
 
 /**
  * Boots the real bundle through a Symfony kernel and drives `audit:run` from
- * the compiled container — the exact object graph `config/services.php` wires
- * for users — with only the `symfony/ai` platform replaced by the deterministic
- * {@see ScriptedAuditPlatform}. Unlike the hand-wired {@see FullAuditEndToEndTest},
- * this exercises `SymfonyAiLLMClient`, its retry/tool-loop/structured-collection
- * collaborators, and the DI defaults end to end, so production wiring drift and
- * report-schema drift both surface here.
+ * the compiled container, with only the `symfony/ai` platform replaced by the
+ * deterministic {@see ScriptedAuditPlatform}, so `SymfonyAiLLMClient`, its
+ * collaborators and the DI defaults run end to end.
  */
 final class ContainerBackedAuditEndToEndTest extends TestCase
 {
@@ -79,6 +85,24 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
     private string $fixtureDir;
 
     private ?Kernel $bootedKernel = null;
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(8000)]
+    public function test_a_static_match_is_reported_once_static_findings_are_turned_on(): void
+    {
+        $report = $this->runAudit(['model' => 'gpt-4o', 'audit' => ['report_static_findings' => true]], 'json');
+
+        self::assertStringContainsString('Static analysis: unserialize call', $report);
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(8000)]
+    public function test_a_static_match_is_not_reported_by_default(): void
+    {
+        $report = $this->runAudit(['model' => 'gpt-4o'], 'json');
+
+        self::assertStringNotContainsString('Static analysis:', $report);
+    }
 
     #[RunInSeparateProcess]
     #[MaximumDuration(8000)]
@@ -141,6 +165,36 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
         self::assertStringContainsString('src/a :\\:error:\\:x.php', $display);
     }
 
+    /**
+     * @throws ConsoleExceptionInterface
+     * @throws InvalidAuditContextException
+     * @throws UnsupportedOutputFormatException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(8000)]
+    public function test_the_wired_report_writer_links_an_html_report_once_the_audit_command_printed_to_a_terminal(): void
+    {
+        $kernel = $this->boot(['model' => 'gpt-4o']);
+        $testContainer = $kernel->getContainer()->get('test.service_container');
+        self::assertInstanceOf(TestContainer::class, $testContainer);
+        $reportWriter = $testContainer->get(ReportWriterInterface::class);
+        self::assertInstanceOf(ReportWriterInterface::class, $reportWriter);
+        $terminal = fopen('/dev/ptmx', 'r+');
+        self::assertIsResource($terminal);
+        (new Command(null, $this->auditCommand($kernel)))->run(
+            new ArrayInput(['project-path' => $this->fixtureDir, '--show-scanned' => true]),
+            new StreamOutput($terminal, OutputInterface::VERBOSITY_QUIET),
+        );
+        $bufferedOutput = new BufferedOutput();
+
+        $reportWriter->write(AuditReport::fromContext(AuditContext::forProject($this->fixtureDir)), OutputFormat::Html, null, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertSame(1, preg_match('#Report saved, open it in your browser: file://(\S+\.html)#', $bufferedOutput->fetch(), $linked));
+        (new Filesystem())->remove($linked[1]);
+    }
+
     #[RunInSeparateProcess]
     #[MaximumDuration(8000)]
     public function test_default_config_run_matches_the_committed_sarif_report_snapshot(): void
@@ -154,10 +208,7 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
     }
 
     /**
-     * Golden-masters every remaining `--format` renderer (console, executive,
-     * html, markdown, junit, github, github-comment) written via `--output` — the clean
-     * renderer output, free of presenter chrome and streamed progress — so a
-     * change to any output format surfaces as a snapshot diff.
+     * Golden-masters each remaining `--format` renderer, written through `--output`.
      */
     #[DataProvider('textReportFormatCases')]
     #[RunInSeparateProcess]
@@ -214,10 +265,8 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
     }
 
     /**
-     * Each row swaps a different implementation behind the same public surface:
-     * lean pre-scan + concurrency (`fast`), PoC synthesis (`thorough`), the
-     * JSON-array collection fallback (attacker and reviewer), and batched
-     * reviews. All must still surface — and validate — the seeded finding.
+     * Each row swaps an implementation behind the same public surface; every one
+     * must surface and validate the seeded finding.
      *
      * @return iterable<string, array{array<string, mixed>}>
      */
@@ -349,6 +398,27 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
         yield 'sequential json attacker' => [['audit' => ['structured_collection' => false]]];
         yield 'concurrent structured attacker' => [['profile' => 'fast']];
         yield 'concurrent json attacker' => [['profile' => 'fast', 'audit' => ['structured_collection' => false]]];
+    }
+
+    #[DataProvider('fileTheModelCannotFitCases')]
+    #[RunInSeparateProcess]
+    #[MaximumDuration(8000)]
+    public function test_an_incomplete_run_names_the_file_the_model_could_not_fit_and_how_to_avoid_it(string $expected): void
+    {
+        (new Filesystem())->dumpFile($this->fixtureDir.'/src/Service/HugeImporter.php', \sprintf("<?php\nnamespace App\\Service;\nclass HugeImporter\n{\n    // %s\n%s}\n", OneFileTooLargeAuditPlatform::TOO_LARGE_MARKER, str_repeat("    public const string ROW = 'a generated mapping row that fills the file';\n", 3000)));
+
+        $display = $this->runAudit(['model' => 'gpt-4o'], 'console', OneFileTooLargeAuditPlatform::class);
+
+        self::assertStringContainsString($expected, (string) preg_replace('/\s+/', ' ', $display));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function fileTheModelCannotFitCases(): iterable
+    {
+        yield 'the incomplete-audit warning' => ['could not be fully analyzed: src/Service/HugeImporter.php. The absence of findings there proves nothing.'];
+        yield 'the failed chunk line' => ['src/Service/HugeImporter.php: the file is too large for the model input limit: turn on audit.code_slicing.enabled'];
     }
 
     #[RunInSeparateProcess]
@@ -889,9 +959,8 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
     }
 
     /**
-     * A price comes from the model catalog the run resolves, which moves with
-     * every release of it, so the golden master pins the token counts and
-     * leaves the amounts out.
+     * Drops the priced amounts, which move with the model catalog, keeping the
+     * token counts.
      *
      * @param array<array-key, mixed> $node
      *
@@ -937,10 +1006,8 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
     }
 
     /**
-     * Compares against the decoded snapshot rather than raw bytes, so the
-     * committed file stays free to be Prettier-formatted without breaking the
-     * assertion — the report's structure and values are what the golden master
-     * pins.
+     * Returns the decoded snapshot, so the committed file may be
+     * Prettier-formatted.
      *
      * @return array<array-key, mixed>
      */
@@ -986,8 +1053,7 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
     }
 
     /**
-     * Renders through `--output` so the returned string is the renderer's file
-     * output alone — no presenter header or streamed progress to strip.
+     * Returns the renderer's file output alone, written through `--output`.
      *
      * @param array<string, mixed> $config
      */
@@ -1053,6 +1119,18 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
             {
                 yield new FrameworkBundle();
                 yield new SymfonySecurityAuditorBundle();
+            }
+
+            #[Override]
+            protected function build(ContainerBuilder $container): void
+            {
+                $container->addCompilerPass(new class implements CompilerPassInterface {
+                    #[Override]
+                    public function process(ContainerBuilder $container): void
+                    {
+                        $container->setDefinition('logger', new Definition(NullLogger::class));
+                    }
+                });
             }
 
             #[Override]

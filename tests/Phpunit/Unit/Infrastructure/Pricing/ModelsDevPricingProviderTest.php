@@ -26,6 +26,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevP
 
 final class ModelsDevPricingProviderTest extends TestCase
 {
+    private static ?string $packagedCatalogUpdate = null;
+
     /** @var list<array{0: string, 1: array<array-key, mixed>}> */
     private array $loggedWarnings = [];
 
@@ -142,13 +144,9 @@ final class ModelsDevPricingProviderTest extends TestCase
     }
 
     /**
-     * `qualified/free-tier-collision` is priced at $0 by `302ai` (alphabetically
-     * first) and at $10/$20 by `zzz-collides-on-qualified-key` (alphabetically
-     * last) — an aggregator's stray free-tier listing must never win over a
-     * genuinely paid one for the same qualified id, since that would both
-     * under-report the real cost and, via `hasModel()` returning `true`,
-     * silently bypass `UnpricedModelBudgetGuard`'s "no published pricing"
-     * safety net.
+     * An aggregator's stray free-tier listing never wins over a paid one for
+     * the same qualified id: it would under-report the cost and slip past
+     * `UnpricedModelBudgetGuard`.
      */
     public function test_it_prefers_a_nonzero_price_over_an_alphabetically_earlier_zero_price_for_a_qualified_id(): void
     {
@@ -417,11 +415,7 @@ final class ModelsDevPricingProviderTest extends TestCase
     public function test_the_packaged_catalog_wins_only_when_it_is_strictly_newer_than_the_refreshed_one(string $offset, bool $packagedWins): void
     {
         $packagedCatalogPath = (new ModelsDevPricingProvider($this->warningCapturingLogger()))->packagedCatalogPath();
-        $packagedCatalog = ModelsDevCatalog::fromFile($packagedCatalogPath);
-        self::assertIsArray($packagedCatalog);
-        $packagedUpdate = ModelsDevCatalog::newestUpdate($packagedCatalog);
-        self::assertIsString($packagedUpdate);
-        $overridePath = $this->writeOverrideUpdatedOn((new DateTimeImmutable($packagedUpdate))->modify($offset)->format('Y-m-d'));
+        $overridePath = $this->writeOverrideUpdatedOn((new DateTimeImmutable($this->newestUpdateOf($packagedCatalogPath)))->modify($offset)->format('Y-m-d'));
 
         $modelsDevPricingProvider = new ModelsDevPricingProvider($this->warningCapturingLogger(), $overridePath);
 
@@ -468,8 +462,7 @@ final class ModelsDevPricingProviderTest extends TestCase
 
     /**
      * `InstalledVersions::getInstallPath()` answers relative to the Composer
-     * directory, so the raw join carries a `vendor/composer/../symfony/...`
-     * detour that `doctor` would print verbatim at the user.
+     * directory.
      */
     public function test_the_packaged_catalog_path_is_free_of_parent_directory_detours(): void
     {
@@ -616,6 +609,19 @@ final class ModelsDevPricingProviderTest extends TestCase
     private function providerForCatalog(string $fixture, string $package = 'vinceamstoutz/not-a-real-package'): ModelsDevPricingProvider
     {
         return new ModelsDevPricingProvider($this->warningCapturingLogger(), __DIR__.'/Fixture/'.$fixture, $package);
+    }
+
+    private function newestUpdateOf(?string $catalogPath): string
+    {
+        if (null === self::$packagedCatalogUpdate) {
+            $catalog = ModelsDevCatalog::fromFile($catalogPath);
+            self::assertIsArray($catalog);
+            $newestUpdate = ModelsDevCatalog::newestUpdate($catalog);
+            self::assertIsString($newestUpdate);
+            self::$packagedCatalogUpdate = $newestUpdate;
+        }
+
+        return self::$packagedCatalogUpdate;
     }
 
     private function warningCapturingLogger(): LoggerInterface

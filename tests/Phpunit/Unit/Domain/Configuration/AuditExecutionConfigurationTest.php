@@ -18,9 +18,12 @@ use PHPUnit\Framework\TestCase;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Configuration\AuditExecutionConfiguration;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Configuration\ToolsScope;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditExecutionConfigurationException;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 
 final class AuditExecutionConfigurationTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     /**
      * @throws InvalidAuditExecutionConfigurationException
      */
@@ -47,20 +50,15 @@ final class AuditExecutionConfigurationTest extends TestCase
     }
 
     /**
-     * A computed `min_confidence` (e.g. `fdiv($x, $y)` with `$y = 0`, a
-     * common "safe division" idiom in a PHP-format config file) can produce
-     * `NAN`, which is never `>=` any real confidence value —
-     * `AuditOrchestrator::passesConfidenceFloor()`'s `$confidence >=
-     * $minConfidence` check would then silently drop every finding on every
-     * run. `NAN` also bypasses the TreeBuilder's `min(0.0)`/`max(1.0)`
-     * bounds, since both comparisons are false against `NAN`.
+     * A computed `NAN` (`fdiv($x, 0)`) passes the TreeBuilder bounds and would
+     * drop every finding at the confidence floor.
      *
      * @throws InvalidAuditExecutionConfigurationException
      */
     public function test_it_rejects_a_nan_min_confidence(): void
     {
         $this->expectException(InvalidAuditExecutionConfigurationException::class);
-        $this->expectExceptionMessage('minConfidence must be finite and within 0.0-1.0, got NAN');
+        $this->expectExceptionMessageContaining('minConfidence must be finite and within 0.0-1.0, got NAN');
 
         new AuditExecutionConfiguration(
             maxIterations: 3,
@@ -72,17 +70,14 @@ final class AuditExecutionConfigurationTest extends TestCase
     }
 
     /**
-     * A positive-infinite `min_confidence` (e.g. `fdiv(1, 0)` in a computed
-     * config value) is non-finite, so it is rejected the same way `NAN` is,
-     * and rendered as an explicit `INF` literal rather than coerced from the
-     * raw float (which PHP 8.5 warns about).
+     * Rejected like `NAN` and rendered as an explicit `INF` literal.
      *
      * @throws InvalidAuditExecutionConfigurationException
      */
     public function test_it_rejects_a_positive_infinite_min_confidence(): void
     {
         $this->expectException(InvalidAuditExecutionConfigurationException::class);
-        $this->expectExceptionMessage('minConfidence must be finite and within 0.0-1.0, got INF');
+        $this->expectExceptionMessageContaining('minConfidence must be finite and within 0.0-1.0, got INF');
 
         new AuditExecutionConfiguration(
             maxIterations: 3,
@@ -99,7 +94,7 @@ final class AuditExecutionConfigurationTest extends TestCase
     public function test_it_rejects_a_negative_infinite_min_confidence(): void
     {
         $this->expectException(InvalidAuditExecutionConfigurationException::class);
-        $this->expectExceptionMessage('minConfidence must be finite and within 0.0-1.0, got -INF');
+        $this->expectExceptionMessageContaining('minConfidence must be finite and within 0.0-1.0, got -INF');
 
         new AuditExecutionConfiguration(
             maxIterations: 3,
@@ -144,7 +139,7 @@ final class AuditExecutionConfigurationTest extends TestCase
     public function test_it_rejects_a_min_confidence_above_one(): void
     {
         $this->expectException(InvalidAuditExecutionConfigurationException::class);
-        $this->expectExceptionMessage('minConfidence must be finite and within 0.0-1.0, got 1.5');
+        $this->expectExceptionMessageContaining('minConfidence must be finite and within 0.0-1.0, got 1.5');
 
         new AuditExecutionConfiguration(
             maxIterations: 3,
@@ -161,7 +156,7 @@ final class AuditExecutionConfigurationTest extends TestCase
     public function test_it_rejects_a_negative_min_confidence(): void
     {
         $this->expectException(InvalidAuditExecutionConfigurationException::class);
-        $this->expectExceptionMessage('minConfidence must be finite and within 0.0-1.0, got -0.1');
+        $this->expectExceptionMessageContaining('minConfidence must be finite and within 0.0-1.0, got -0.1');
 
         new AuditExecutionConfiguration(
             maxIterations: 3,

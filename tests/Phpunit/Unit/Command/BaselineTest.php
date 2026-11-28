@@ -24,10 +24,13 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineEntry;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\BaselineWriteFailedException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\MalformedBaselineFileException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\UnsafeBaselineWriteException;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Command\Fixture\DiscardDevice;
 
 final class BaselineTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private Filesystem $filesystem;
 
     private string $tmpDir;
@@ -89,12 +92,8 @@ final class BaselineTest extends TestCase
     }
 
     /**
-     * A hand-edited or merged baseline file could carry a redundant
-     * `attacker_fingerprint` equal to its own `fingerprint` — the tool's own
-     * writer never produces this (`BaselineProcessor::entryFor()` only sets
-     * `attacker_fingerprint` when it differs), but `load()` must not grant a
-     * count-aware budget of 2 credits for what is really just 1 accepted
-     * occurrence.
+     * A hand-edited baseline may carry an `attacker_fingerprint` equal to its
+     * own `fingerprint`: still one accepted occurrence.
      *
      * @throws MalformedBaselineFileException
      * @throws UnsafeBaselineWriteException
@@ -247,7 +246,7 @@ final class BaselineTest extends TestCase
         $this->filesystem->dumpFile($path, '['.str_repeat(' ', 33_554_431).']');
 
         $this->expectException(MalformedBaselineFileException::class);
-        $this->expectExceptionMessage(\sprintf('Baseline file "%1$s" could not be read or written: File "%1$s" holds more than 33554432 bytes, so it was not read.', $path));
+        $this->expectExceptionMessageContaining(\sprintf('Baseline file "%1$s" could not be read or written: File "%1$s" holds more than 33554432 bytes, so it was not read.', $path));
 
         (new Baseline($this->filesystem))->load($path);
     }
@@ -572,9 +571,8 @@ final class BaselineTest extends TestCase
     }
 
     /**
-     * A baseline file is part of the audited repository, so a pull request
-     * controls its reasons — and every reason reaches the reviewer's system
-     * prompt. It is capped the way the reviewer's own triage memory is.
+     * A pull request controls a baseline's reasons, which reach the reviewer's
+     * system prompt.
      *
      * @throws MalformedBaselineFileException
      */
@@ -592,10 +590,8 @@ final class BaselineTest extends TestCase
     }
 
     /**
-     * Every field of a baseline entry is free text a pull request controls, and
-     * every one reaches the reviewer's system prompt, so each is capped — by
-     * code points, which a run of combining marks cannot inflate the way it
-     * inflates a grapheme cluster.
+     * Every field of an entry reaches the reviewer's system prompt; code points,
+     * unlike grapheme clusters, cannot be inflated by combining marks.
      *
      * @throws MalformedBaselineFileException
      */
@@ -675,7 +671,7 @@ final class BaselineTest extends TestCase
     public function test_assert_writable_refuses_a_path_that_names_a_directory(string $separator): void
     {
         $this->expectException(BaselineWriteFailedException::class);
-        $this->expectExceptionMessage('names a directory');
+        $this->expectExceptionMessageContaining('names a directory');
 
         (new Baseline($this->filesystem))->assertWritable($this->tmpDir.'/baselines'.$separator, $this->tmpDir);
     }
@@ -711,7 +707,7 @@ final class BaselineTest extends TestCase
         $this->filesystem->dumpFile($this->tmpDir.'/blocking', 'x');
 
         $this->expectException(BaselineWriteFailedException::class);
-        $this->expectExceptionMessage('its directory could not be created');
+        $this->expectExceptionMessageContaining('its directory could not be created');
 
         (new Baseline($this->filesystem))->assertWritable($this->tmpDir.'/blocking/baseline.json', $this->tmpDir);
     }
@@ -726,7 +722,7 @@ final class BaselineTest extends TestCase
         posix_mkfifo($pipe, 0o600);
 
         $this->expectException(BaselineWriteFailedException::class);
-        $this->expectExceptionMessage('choose a --generate-baseline path that is a writable file');
+        $this->expectExceptionMessageContaining('choose a --generate-baseline path that is a writable file');
 
         (new Baseline($this->filesystem))->assertWritable($pipe, $this->tmpDir);
     }
@@ -764,7 +760,7 @@ final class BaselineTest extends TestCase
     public function test_assert_writable_refuses_a_directory_as_the_baseline_file(): void
     {
         $this->expectException(BaselineWriteFailedException::class);
-        $this->expectExceptionMessage('choose a --generate-baseline path that is a writable file');
+        $this->expectExceptionMessageContaining('choose a --generate-baseline path that is a writable file');
 
         (new Baseline($this->filesystem))->assertWritable($this->tmpDir, $this->tmpDir);
     }

@@ -18,23 +18,31 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditReport;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 
 /**
- * Renders an audit report as a pull-request comment body: the grade and
- * normalized score as a headline, then the most severe findings as one table
- * row each. Sized for a comment rather than a full report — {@see MARKER} lets
- * a workflow find its own previous comment and edit it in place, and the row cap
- * keeps a large report from hitting GitHub's comment length limit.
+ * Renders an audit report as a pull-request comment body: the grade, then
+ * the `MAX_ROWS` most severe findings and as many of their suggested fixes as
+ * keep the body under GitHub's comment length limit, naming those left out.
+ * `MARKER` lets a workflow find and edit its previous comment.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class GithubCommentReportRenderer implements ReportRendererInterface
 {
     /**
-     * An HTML comment, so it is invisible in the rendered body while still
-     * greppable in the raw one.
+     * Invisible in the rendered body, found in the raw one.
      */
     public const string MARKER = '<!-- symfony-security-auditor:pr-comment -->';
 
     public const int MAX_ROWS = 10;
+
+    private const int MAXIMUM_LENGTH = 65_535;
+
+    private const string SUGGESTED_FIXES_HEADING = '### Suggested fixes';
+
+    private const string LEFT_OUT_FIXES_NOTE = '_%d of %d suggested fixes are left out to keep this comment within the size GitHub accepts._';
+
+    public function __construct(
+        private ReportPathPrefix $reportPathPrefix = new ReportPathPrefix(),
+    ) {}
 
     #[Override]
     public function format(): string
@@ -45,14 +53,36 @@ final readonly class GithubCommentReportRenderer implements ReportRendererInterf
     #[Override]
     public function render(AuditReport $auditReport): string
     {
-        return implode("\n\n", [
-            self::MARKER,
-            $this->headline($auditReport),
-            $this->runSummary($auditReport),
-            ...$this->findings($auditReport),
-            '---',
-            $this->credit(),
-        ]);
+        $head = [self::MARKER, $this->headline($auditReport), $this->runSummary($auditReport), ...$this->findings($auditReport)];
+        $sections = array_map(
+            static fn (GithubSuggestion $githubSuggestion): string => $githubSuggestion->commentSection(),
+            $this->suggestionsOf(\array_slice($auditReport->vulnerabilities(), 0, self::MAX_ROWS)),
+        );
+        $tail = ['---', $this->credit()];
+        $reviewSuggestions = GithubReviewSuggestions::block(
+            $this->suggestionsOf($auditReport->vulnerabilities()),
+            $this->reportPathPrefix,
+            self::MAXIMUM_LENGTH - $this->lengthOf([...$head, ...$this->suggestedFixes($sections, 0), ...$tail, '']),
+        );
+        $tail = [...$tail, ...(null === $reviewSuggestions ? [] : [$reviewSuggestions])];
+
+        $parts = [];
+        foreach (range(\count($sections), 0) as $kept) {
+            $parts = [...$head, ...$this->suggestedFixes($sections, $kept), ...$tail];
+            if ($this->lengthOf($parts) <= self::MAXIMUM_LENGTH) {
+                break;
+            }
+        }
+
+        return implode("\n\n", $parts);
+    }
+
+    /**
+     * @param list<string> $parts
+     */
+    private function lengthOf(array $parts): int
+    {
+        return mb_strlen(implode("\n\n", $parts));
     }
 
     private function headline(AuditReport $auditReport): string
@@ -133,6 +163,32 @@ final readonly class GithubCommentReportRenderer implements ReportRendererInterf
         }
 
         return [\sprintf('_Showing the %d most severe of %d findings._', $shown, $total)];
+    }
+
+    /**
+     * @param list<string> $sections
+     *
+     * @return list<string>
+     */
+    private function suggestedFixes(array $sections, int $kept): array
+    {
+        if ([] === $sections) {
+            return [];
+        }
+
+        $leftOut = \count($sections) - $kept;
+
+        return [self::SUGGESTED_FIXES_HEADING, ...\array_slice($sections, 0, $kept), ...(0 === $leftOut ? [] : [\sprintf(self::LEFT_OUT_FIXES_NOTE, $leftOut, \count($sections))])];
+    }
+
+    /**
+     * @param list<Vulnerability> $vulnerabilities
+     *
+     * @return list<GithubSuggestion>
+     */
+    private function suggestionsOf(array $vulnerabilities): array
+    {
+        return array_values(array_filter(array_map(GithubSuggestion::of(...), $vulnerabilities), static fn (?GithubSuggestion $githubSuggestion): bool => $githubSuggestion instanceof GithubSuggestion));
     }
 
     private function credit(): string

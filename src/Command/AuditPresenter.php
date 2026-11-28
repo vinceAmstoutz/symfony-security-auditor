@@ -17,9 +17,9 @@ use InvalidArgumentException;
 use Override;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Formatter\OutputFormatter;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Throwable;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AgentRole;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditCost;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditReport;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFile;
@@ -28,7 +28,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterf
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\WorkflowCommandText;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\TerminalTextSanitizer;
 
-/** @internal not part of the BC promise — see docs/versioning.md */
+/** @internal not part of the BC promise, see docs/versioning.md */
 final readonly class AuditPresenter implements AuditPresenterInterface
 {
     private const string NO_FILE_FOUND_VERDICT = 'The scan found no file to audit, so the run has no verdict.';
@@ -37,6 +37,7 @@ final readonly class AuditPresenter implements AuditPresenterInterface
         private PricingProviderInterface $pricingProvider,
         private ConsoleBannerInterface $consoleBanner = new ConsoleBanner(),
         private WorkflowCommandNeutralizerInterface $workflowCommandNeutralizer = new WorkflowCommandNeutralizer(false),
+        private ?string $cliAgent = null,
     ) {}
 
     #[Override]
@@ -44,19 +45,18 @@ final readonly class AuditPresenter implements AuditPresenterInterface
     {
         $this->consoleBanner->render($symfonyStyle);
 
-        $symfonyStyle->text([
-            \sprintf('Project: <info>%s</info>', OutputFormatter::escape($projectPath)),
-            'Pipeline: Ingestion -> Mapping -> Audit (Attacker vs Reviewer)',
-            '',
-        ]);
+        $symfonyStyle->text(\sprintf('Project: <info>%s</info>', OutputFormatter::escape($projectPath)));
+        $symfonyStyle->writeln(' Pipeline: Ingestion -> Mapping -> Audit (Attacker vs Reviewer)', OutputInterface::VERBOSITY_VERBOSE);
+        $symfonyStyle->text('');
     }
 
     #[Override]
-    public function enclosingProject(SymfonyStyle $symfonyStyle, string $folder, string $projectPath, array $scanPaths): void
+    public function enclosingProject(SymfonyStyle $symfonyStyle, string $folder, array $scanPaths): void
     {
-        $paths = implode('', array_map(fn (string $scanPath): string => \sprintf(' --path %s', $this->sanitizeForWarning($scanPath)), $scanPaths));
-
-        $symfonyStyle->note(\sprintf('Auditing "%s"%s: "%s" is not a project root, it holds no composer.json.', $this->sanitizeForWarning($projectPath), $paths, $this->sanitizeForWarning($folder)));
+        $symfonyStyle->text(EnclosingProjectScope::line(
+            OutputFormatter::escape($this->sanitizeForWarning($folder)),
+            array_map($this->sanitizePathForListing(...), $scanPaths),
+        ));
     }
 
     #[Override]
@@ -90,14 +90,11 @@ final readonly class AuditPresenter implements AuditPresenterInterface
     {
         $unsupportedModels = $this->unsupportedModels($auditReport->cost());
 
-        if ([] === $unsupportedModels) {
+        if ([] === $unsupportedModels || null !== $this->cliAgent) {
             return;
         }
 
-        $symfonyStyle->getErrorStyle()->warning(\sprintf(
-            'No published pricing for the configured model(s): %s. The dry-run cost estimate shows $0.00 for these. If you are running a local or self-hosted model (e.g. Ollama, LM Studio), $0.00 is correct — you can ignore this notice. Otherwise the name is likely a typo or an unlisted model: check it in your symfony_security_auditor configuration against the models supported by your symfony/ai platform.',
-            implode(', ', $unsupportedModels),
-        ));
+        $symfonyStyle->getErrorStyle()->warning(UnpricedModelNotice::forEstimate($unsupportedModels));
     }
 
     #[Override]
@@ -141,80 +138,20 @@ final readonly class AuditPresenter implements AuditPresenterInterface
     #[Override]
     public function longRunNotice(SymfonyStyle $symfonyStyle): void
     {
-        $symfonyStyle->writeln([
-            ' <fg=gray>The audit makes many LLM calls — typically several minutes, 20+ minutes on large projects.</>',
-            ' <fg=gray>Live progress and findings stream below as they happen.</>',
-            '',
-        ]);
+        $symfonyStyle->comment('An audit takes minutes, 20+ on large projects. Progress streams below.');
     }
 
     #[Override]
     public function estimatingSection(SymfonyStyle $symfonyStyle): void
     {
-        $symfonyStyle->section('Estimating audit cost (dry run)...');
+        $symfonyStyle->section(null === $this->cliAgent ? 'Estimating audit cost (dry run)...' : 'Estimating audit size (dry run)...');
     }
 
     #[Override]
     public function dryRunResult(SymfonyStyle $symfonyStyle, AuditReport $auditReport): void
     {
-        $cost = $auditReport->cost();
-
-        if ('' !== $cost->primaryModel()) {
-            $lines = [];
-            $lines[] = \sprintf('Model : %s', OutputFormatter::escape($cost->primaryModel()));
-            $lines[] = \sprintf(
-                'Tokens: %s in / %s out (total: %s)',
-                number_format($cost->inputTokens()),
-                number_format($cost->outputTokens()),
-                number_format($cost->totalTokens()),
-            );
-            $lines[] = \sprintf('Cost  : $%s (estimate)', number_format($cost->estimatedCostUsd(), 4, '.', ''));
-
-            foreach ($cost->byRole() as $role => $entry) {
-                $lines[] = \sprintf(
-                    '  %-8s (%s): $%s — %s in / %s out',
-                    $role,
-                    OutputFormatter::escape($entry['model']),
-                    number_format($entry['estimated_cost_usd'], 4, '.', ''),
-                    number_format($entry['input_tokens']),
-                    number_format($entry['output_tokens']),
-                );
-            }
-
-            $symfonyStyle->listing($lines);
-
-            $reviewerRatioPercent = $this->reviewerRatioPercent($cost);
-            if (null !== $reviewerRatioPercent) {
-                $this->caveat($symfonyStyle, \sprintf(
-                    'Reviewer input is projected at ~%d%% of attacker input in this estimate — a flat pre-run heuristic, not a measurement; actual cost scales with real findings.',
-                    $reviewerRatioPercent,
-                ));
-            }
-        }
-
-        $this->caveat($symfonyStyle, 'Dry run — no LLM calls were made. This is a cost estimate only. It excludes provider prompt-cache discounts and warm attacker/reviewer caches, so a real run typically costs less than shown.');
-        $symfonyStyle->newLine();
+        (new DryRunEstimate(null !== $this->cliAgent))->render($symfonyStyle, $auditReport->cost());
         $this->lightConfirmation($symfonyStyle, 'Dry run complete.');
-    }
-
-    /**
-     * Derived from the cost breakdown itself rather than restating
-     * `EstimateAuditCostUseCase::DEFAULT_REVIEWER_INPUT_RATIO` as a fixed
-     * string — a caller constructing the use case with a different ratio, or
-     * a future change to the default, would otherwise silently drift from
-     * this caveat.
-     */
-    private function reviewerRatioPercent(AuditCost $auditCost): ?int
-    {
-        $byRole = $auditCost->byRole();
-        $attackerInputTokens = $byRole[AgentRole::Attacker->value]['input_tokens'] ?? 0;
-        $reviewerInputTokens = $byRole[AgentRole::Reviewer->value]['input_tokens'] ?? null;
-
-        if (null === $reviewerInputTokens || 0 === $attackerInputTokens) {
-            return null;
-        }
-
-        return (int) round($reviewerInputTokens / $attackerInputTokens * 100);
     }
 
     #[Override]
@@ -223,16 +160,16 @@ final readonly class AuditPresenter implements AuditPresenterInterface
         $project = $this->sanitizeForWarning($projectPath);
 
         if ([] === $scanPaths) {
-            $symfonyStyle->warning(\sprintf('No files matched under "%s". Check your included_paths configuration.', $project));
+            $symfonyStyle->warning($this->workflowCommandNeutralizer->message(\sprintf('No files matched under "%s". Check your included_paths configuration.', $project)));
 
             return;
         }
 
-        $symfonyStyle->warning(\sprintf(
+        $symfonyStyle->warning($this->workflowCommandNeutralizer->message(\sprintf(
             'No files matched under "%s" for --path %s. Check that each --path exists in the project, relative to its root, and holds PHP, Twig, YAML or XML files.',
             $project,
             implode(', ', array_map($this->sanitizeForWarning(...), $scanPaths)),
-        ));
+        )));
     }
 
     #[Override]
@@ -248,24 +185,6 @@ final readonly class AuditPresenter implements AuditPresenterInterface
         $this->lightConfirmation($symfonyStyle, \sprintf('%d file(s) in scope.', \count($projectFiles)));
     }
 
-    /**
-     * A lighter-weight replacement for `SymfonyStyle::success()` on
-     * intermediate confirmations — no boxed `[OK]` block, just a short line —
-     * but keeping its leading marker (gated on `isDecorated()`, since a
-     * redirected/CI log has no use for an emoji) and its trailing blank line,
-     * so it doesn't abut whatever prints next.
-     */
-    /**
-     * `SymfonyStyle::note()` frames a caveat in a full-width `[NOTE]` block
-     * with a `!` gutter down every wrapped line — weight this earns only for
-     * something the reader must act on. A dimmed line reads as the footnote
-     * it is, and matches the other estimate caveats printed alongside it.
-     */
-    private function caveat(SymfonyStyle $symfonyStyle, string $message): void
-    {
-        $symfonyStyle->text(\sprintf('<fg=gray>%s</>', $message));
-    }
-
     private function lightConfirmation(SymfonyStyle $symfonyStyle, string $message): void
     {
         $symfonyStyle->writeln(\sprintf($symfonyStyle->isDecorated() ? '  ✅ %s' : '  %s', $message));
@@ -275,25 +194,11 @@ final readonly class AuditPresenter implements AuditPresenterInterface
     #[Override]
     public function scannedFilesHint(SymfonyStyle $symfonyStyle, int $fileCount): void
     {
-        $symfonyStyle->writeln(\sprintf(
-            ' <fg=gray>Tip: run with --show-scanned to list the %d file(s) that would be audited.</>',
-            $fileCount,
-        ));
+        $symfonyStyle->comment(\sprintf('Tip: run with --show-scanned to list the %d file(s) that would be audited.', $fileCount));
     }
 
     /**
-     * A scanned file's relative path comes from the audited (untrusted) project,
-     * where a filename may legally contain a newline, ANSI escape or bidi
-     * override. `OutputFormatter::escape()` neutralises `<`/`>` markup but not
-     * those characters, so the path is first collapsed to a single line and
-     * stripped of control/bidi characters — a crafted filename cannot forge a
-     * fake listing entry or spoof the terminal — and a legacy `##[command]`
-     * in it is defused for a CI runner's log.
-     */
-    /**
-     * `SymfonyStyle::warning()` escapes console markup itself, so the text is
-     * only collapsed to one line, stripped of control characters and defused
-     * for a CI runner's log.
+     * `SymfonyStyle::warning()` escapes console markup itself.
      */
     private function sanitizeForWarning(string $text): string
     {
@@ -417,9 +322,7 @@ final readonly class AuditPresenter implements AuditPresenterInterface
     }
 
     /**
-     * A run with no verdict — no file found, or none analyzed and nothing
-     * found — states no risk level: a SAFE there would vouch for code nobody
-     * read.
+     * States no risk level for a run with no verdict.
      */
     private function incompleteSummary(AuditReport $auditReport): string
     {
@@ -436,8 +339,9 @@ final readonly class AuditPresenter implements AuditPresenterInterface
         }
 
         return \sprintf(
-            'Audit incomplete: %d file(s) could not be fully analyzed, so the absence of findings there proves nothing. Risk: %s | Vulnerabilities: %d.',
+            'Audit incomplete: %d file(s) could not be fully analyzed: %s. The absence of findings there proves nothing. Risk: %s | Vulnerabilities: %d.',
             \count($auditReport->unanalyzedFiles()),
+            $this->workflowCommandNeutralizer->message(NamedFiles::of(array_map($this->sanitizeForWarning(...), $auditReport->unanalyzedFiles()))),
             $auditReport->riskLevel(),
             $auditReport->totalVulnerabilities(),
         );

@@ -18,6 +18,7 @@ use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use Symfony\AI\Platform\Bridge\Ollama\Factory as OllamaFactory;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -26,7 +27,14 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\ComposerAuditRunnerInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\Exception\AdvisorySourceUnavailableException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ComposerPhar;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\EmbeddedComposer;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\SelfInvocation;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AuditedProjectConfig;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CliAgentPlatforms;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingEnvironmentVariableException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\NonLocalPlatformEndpointException;
@@ -37,15 +45,26 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PricingPlat
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfigResolver;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPathResolver;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\CliAgentPlatform;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\UnobtainableIdentityTokenException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelNotice;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditPresenter;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\CredentialConsoleBanner;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\NullConsoleBanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Standalone\Exception\AmbiguousPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Standalone\Exception\MissingBundleExtensionException;
 use VinceAmstoutz\SymfonySecurityAuditor\Standalone\Exception\ProviderBridgeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Standalone\Exception\UnknownPlatformProviderException;
+use VinceAmstoutz\SymfonySecurityAuditor\Standalone\FederatedAnthropicAccess;
 use VinceAmstoutz\SymfonySecurityAuditor\Standalone\StandaloneContainerFactory;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 
 final class StandaloneContainerFactoryTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private string $cacheDir;
 
     #[Override]
@@ -58,6 +77,65 @@ final class StandaloneContainerFactoryTest extends TestCase
     protected function tearDown(): void
     {
         (new Filesystem())->remove($this->cacheDir);
+    }
+
+    /**
+     * @param class-string $banner
+     *
+     * @throws AmbiguousPlatformException
+     * @throws MissingBundleExtensionException
+     * @throws UnknownPlatformProviderException
+     * @throws NonLocalPlatformEndpointException
+     * @throws ProviderBridgeException
+     * @throws UnobtainableIdentityTokenException
+     */
+    #[DataProvider('apiKeysUnderFederation')]
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_the_audit_header_names_no_api_key_when_federation_stands_in_for_it(string $apiKey, string $banner): void
+    {
+        $containerBuilder = (new StandaloneContainerFactory(federatedAnthropicAccess: FederatedAnthropicAccess::fromEnvironment([
+            'ANTHROPIC_FEDERATION_RULE_ID' => 'fdrl_rule',
+            'ANTHROPIC_ORGANIZATION_ID' => 'org-uuid',
+            'ACTIONS_ID_TOKEN_REQUEST_URL' => 'https://pipelines.actions.githubusercontent.com/abc/idtoken',
+            'ACTIONS_ID_TOKEN_REQUEST_TOKEN' => 'request-token',
+        ])))->create(
+            new StandaloneConfig([], new StandalonePlatformConfig(['generic' => ['default' => ['base_url' => 'http://localhost', 'api_key' => $apiKey]]])),
+            $this->cacheDir,
+        );
+
+        $auditPresenter = (new ReflectionProperty(AuditCommand::class, 'auditPresenter'))->getValue($containerBuilder->get(AuditCommand::class));
+        self::assertInstanceOf(AuditPresenter::class, $auditPresenter);
+
+        self::assertInstanceOf($banner, (new ReflectionProperty(AuditPresenter::class, 'consoleBanner'))->getValue($auditPresenter));
+    }
+
+    /**
+     * @return iterable<string, array{string, class-string}>
+     */
+    public static function apiKeysUnderFederation(): iterable
+    {
+        yield 'the federation placeholder' => [FederatedAnthropicAccess::API_KEY_PLACEHOLDER, NullConsoleBanner::class];
+        yield 'a real API key' => ['sk-ant-api03-real', CredentialConsoleBanner::class];
+    }
+
+    /**
+     * @throws AmbiguousPlatformException
+     * @throws MissingBundleExtensionException
+     * @throws UnknownPlatformProviderException
+     * @throws NonLocalPlatformEndpointException
+     * @throws ProviderBridgeException
+     * @throws UnobtainableIdentityTokenException
+     */
+    public function test_federation_configures_the_anthropic_platform_before_its_bridge_loads(): void
+    {
+        $this->expectException(UnobtainableIdentityTokenException::class);
+        $this->expectExceptionMessageContaining('run in a job with the "id-token: write" permission');
+
+        (new StandaloneContainerFactory(federatedAnthropicAccess: FederatedAnthropicAccess::fromEnvironment(['ANTHROPIC_FEDERATION_RULE_ID' => 'fdrl_rule', 'ANTHROPIC_ORGANIZATION_ID' => 'org-uuid'])))->create(
+            new StandaloneConfig([], new StandalonePlatformConfig(['anthropic' => ['api_key' => FederatedAnthropicAccess::API_KEY_PLACEHOLDER]])),
+            $this->cacheDir,
+        );
     }
 
     /**
@@ -77,6 +155,35 @@ final class StandaloneContainerFactoryTest extends TestCase
         );
 
         self::assertInstanceOf(AuditCommand::class, $containerBuilder->get(AuditCommand::class));
+    }
+
+    /**
+     * @throws AmbiguousPlatformException
+     * @throws MissingBundleExtensionException
+     * @throws UnknownPlatformProviderException
+     * @throws NonLocalPlatformEndpointException
+     * @throws ProviderBridgeException
+     * @throws AdvisorySourceUnavailableException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_the_advisory_lookup_audits_with_the_composer_the_binary_bundles(): void
+    {
+        $fixturePhar = __DIR__.'/../../../Fixture/Composer/composer.phar';
+        $embeddedComposer = new EmbeddedComposer(
+            new SelfInvocation(\dirname(__DIR__, 4).'/bin/symfony-security-auditor', 'cli', \PHP_BINARY),
+            new ComposerPhar($fixturePhar, (string) hash_file('sha256', $fixturePhar)),
+        );
+        (new Filesystem())->dumpFile($this->cacheDir.'/project/composer.lock', '{"packages": []}');
+
+        $containerBuilder = StandaloneContainerFactory::withEmbeddedComposer($embeddedComposer, new XdgConfigPathResolver(null, null, null, $this->cacheDir.'/data'))->create(
+            new StandaloneConfig(['cache' => ['enabled' => false]], new StandalonePlatformConfig(['generic' => ['default' => ['base_url' => 'http://localhost']]])),
+            $this->cacheDir,
+        );
+        $composerAuditRunner = $containerBuilder->get(ComposerAuditRunnerInterface::class);
+        self::assertInstanceOf(ComposerAuditRunnerInterface::class, $composerAuditRunner);
+
+        self::assertSame('fixture composer', $composerAuditRunner->run($this->cacheDir.'/project'));
     }
 
     /**
@@ -116,7 +223,7 @@ final class StandaloneContainerFactoryTest extends TestCase
     public function test_offline_only_refuses_to_boot_against_a_remote_platform(): void
     {
         $this->expectException(NonLocalPlatformEndpointException::class);
-        $this->expectExceptionMessage('"anthropic"');
+        $this->expectExceptionMessageContaining('"anthropic"');
 
         (new StandaloneContainerFactory())->create(
             new StandaloneConfig(
@@ -147,6 +254,25 @@ final class StandaloneContainerFactoryTest extends TestCase
         );
 
         self::assertInstanceOf(AuditCommand::class, $containerBuilder->get(AuditCommand::class));
+    }
+
+    /**
+     * @throws AmbiguousPlatformException
+     * @throws MissingBundleExtensionException
+     * @throws UnknownPlatformProviderException
+     * @throws NonLocalPlatformEndpointException
+     * @throws ProviderBridgeException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_it_hands_out_the_llm_client_the_connection_check_calls(): void
+    {
+        $containerBuilder = (new StandaloneContainerFactory())->create(
+            new StandaloneConfig(['model' => 'gpt-4'], new StandalonePlatformConfig(['generic' => ['default' => ['base_url' => 'http://localhost']]])),
+            $this->cacheDir,
+        );
+
+        self::assertInstanceOf(LLMClientInterface::class, $containerBuilder->get(LLMClientInterface::class));
     }
 
     /**
@@ -375,6 +501,44 @@ final class StandaloneContainerFactoryTest extends TestCase
             chdir(sys_get_temp_dir());
             (new Filesystem())->remove($workingDirectory);
         }
+    }
+
+    /**
+     * @throws AmbiguousPlatformException
+     * @throws MissingBundleExtensionException
+     * @throws UnknownPlatformProviderException
+     * @throws NonLocalPlatformEndpointException
+     * @throws ProviderBridgeException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_an_audit_on_ollama_names_the_configured_models_its_server_has_not_pulled(): void
+    {
+        $containerBuilder = (new StandaloneContainerFactory())->create(
+            new StandaloneConfig(['model' => 'qwen9'], new StandalonePlatformConfig(['ollama' => ['endpoint' => 'http://localhost:11434']], 'ollama')),
+            $this->cacheDir,
+        );
+
+        self::assertInstanceOf(PulledModelNotice::class, (new ReflectionProperty(AuditCommand::class, 'pulledModelNotice'))->getValue($containerBuilder->get(AuditCommand::class)));
+    }
+
+    /**
+     * @throws AmbiguousPlatformException
+     * @throws MissingBundleExtensionException
+     * @throws UnknownPlatformProviderException
+     * @throws NonLocalPlatformEndpointException
+     * @throws ProviderBridgeException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_an_audit_on_another_platform_asks_no_ollama_server(): void
+    {
+        $containerBuilder = (new StandaloneContainerFactory())->create(
+            new StandaloneConfig([], new StandalonePlatformConfig(['ollama' => ['endpoint' => 'http://localhost:11434'], 'generic' => ['gw' => ['base_url' => 'http://localhost:8080']]], 'generic.gw')),
+            $this->cacheDir,
+        );
+
+        self::assertNull((new ReflectionProperty(AuditCommand::class, 'pulledModelNotice'))->getValue($containerBuilder->get(AuditCommand::class)));
     }
 
     /**
@@ -625,12 +789,45 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws MissingEnvironmentVariableException
+     * @throws MissingPlatformException
+     * @throws UnreadableCredentialFileException
+     * @throws UnreadableCredentialStoreException
+     * @throws UnsupportedEnvPlaceholderException
+     */
+    #[DataProvider('cliAgents')]
+    #[RunInSeparateProcess]
+    public function test_a_lone_subscription_block_runs_the_audit_without_a_provider_as_a_lone_api_block_does(string $cliAgent): void
+    {
+        $containerBuilder = (new StandaloneContainerFactory())->create(
+            new StandaloneConfig([], (new StandalonePlatformConfigResolver())->resolve(['platform' => [$cliAgent => []]])),
+            $this->cacheDir,
+        );
+
+        self::assertInstanceOf(CliAgentPlatform::class, $containerBuilder->get(PlatformInterface::class));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function cliAgents(): iterable
+    {
+        yield 'Claude Code' => ['claudecode'];
+        yield 'Codex' => ['codex'];
+    }
+
+    /**
+     * @throws AmbiguousPlatformException
+     * @throws MissingBundleExtensionException
+     * @throws UnknownPlatformProviderException
+     * @throws NonLocalPlatformEndpointException
+     * @throws ProviderBridgeException
      */
     #[RunInSeparateProcess]
     public function test_it_rejects_a_selector_absent_from_the_platform_block(): void
     {
         $this->expectException(UnknownPlatformProviderException::class);
-        $this->expectExceptionMessage('The selected provider "mistral" is not present in the "platform:" block of your config.');
+        $this->expectExceptionMessageContaining('The selected provider "mistral" is not present in the "platform:" block of your config.');
 
         (new StandaloneContainerFactory())->create(
             new StandaloneConfig([], new StandalonePlatformConfig(['generic' => ['default' => ['base_url' => 'http://a']]], 'mistral')),
@@ -649,7 +846,7 @@ final class StandaloneContainerFactoryTest extends TestCase
     public function test_it_does_not_offer_instances_for_a_platform_configured_without_one(): void
     {
         $this->expectException(UnknownPlatformProviderException::class);
-        $this->expectExceptionMessage('The selected provider "ollama.typo" is not present in the "platform:" block of your config.');
+        $this->expectExceptionMessageContaining('The selected provider "ollama.typo" is not present in the "platform:" block of your config.');
 
         (new StandaloneContainerFactory())->create(
             new StandaloneConfig([], new StandalonePlatformConfig(
@@ -671,7 +868,7 @@ final class StandaloneContainerFactoryTest extends TestCase
     public function test_it_names_the_configured_instances_when_the_selected_one_does_not_exist(): void
     {
         $this->expectException(UnknownPlatformProviderException::class);
-        $this->expectExceptionMessage('The "generic" platform has no "typo" instance. Configured instances: primary.');
+        $this->expectExceptionMessageContaining('The "generic" platform has no "typo" instance. Configured instances: primary.');
 
         (new StandaloneContainerFactory())->create(
             new StandaloneConfig([], new StandalonePlatformConfig(
@@ -693,7 +890,7 @@ final class StandaloneContainerFactoryTest extends TestCase
     public function test_it_names_the_configured_instances_when_an_instance_keyed_platform_is_selected_without_one(): void
     {
         $this->expectException(UnknownPlatformProviderException::class);
-        $this->expectExceptionMessage('The "generic" platform is configured per instance, so "provider: generic" does not select one. Use "generic.<instance>" instead. Configured instances: primary, secondary.');
+        $this->expectExceptionMessageContaining('The "generic" platform is configured per instance, so "provider: generic" does not select one. Use "generic.<instance>" instead. Configured instances: primary, secondary.');
 
         (new StandaloneContainerFactory())->create(
             new StandaloneConfig([], new StandalonePlatformConfig(
@@ -759,7 +956,7 @@ final class StandaloneContainerFactoryTest extends TestCase
     public function test_a_platform_whose_bridge_is_not_installed_is_answered_with_the_init_command(): void
     {
         $this->expectException(ProviderBridgeException::class);
-        $this->expectExceptionMessage('Run "symfony-security-auditor init --provider=anthropic" to download it');
+        $this->expectExceptionMessageContaining('Run "symfony-security-auditor init --provider=anthropic" to download it');
 
         (new StandaloneContainerFactory())->create(
             new StandaloneConfig([], new StandalonePlatformConfig(['anthropic' => ['api_key' => 'sk-test']])),
@@ -777,12 +974,42 @@ final class StandaloneContainerFactoryTest extends TestCase
     public function test_the_init_advice_names_the_platform_whose_bridge_is_missing_not_the_selected_provider(): void
     {
         $this->expectException(ProviderBridgeException::class);
-        $this->expectExceptionMessage('init --provider=anthropic"');
+        $this->expectExceptionMessageContaining('init --provider=anthropic"');
 
         (new StandaloneContainerFactory())->create(
             new StandaloneConfig([], new StandalonePlatformConfig(['generic' => ['default' => ['base_url' => 'http://localhost']], 'anthropic' => ['api_key' => 'sk-test']], 'generic.default')),
             $this->cacheDir,
         );
+    }
+
+    /**
+     * @param key-of<CliAgentPlatforms::FACTORIES> $cliAgent
+     *
+     * @throws AmbiguousPlatformException
+     * @throws MissingBundleExtensionException
+     * @throws UnknownPlatformProviderException
+     * @throws NonLocalPlatformEndpointException
+     * @throws ProviderBridgeException
+     */
+    #[DataProvider('cliAgentBridges')]
+    public function test_a_cli_agent_whose_bridge_is_not_installed_is_answered_with_the_init_command(string $cliAgent, string $package): void
+    {
+        $this->expectException(ProviderBridgeException::class);
+        $this->expectExceptionMessageContaining(\sprintf('The "%1$s" provider bridge (%2$s) is not installed under the standalone data directory. Run "symfony-security-auditor init --provider=%1$s" to download it;', $cliAgent, $package));
+
+        (new StandaloneContainerFactory(cliAgentFactories: [$cliAgent => 'Missing\\CliAgent\\Factory']))->create(
+            new StandaloneConfig([], new StandalonePlatformConfig([$cliAgent => []], $cliAgent)),
+            $this->cacheDir,
+        );
+    }
+
+    /**
+     * @return iterable<string, array{key-of<CliAgentPlatforms::FACTORIES>, string}>
+     */
+    public static function cliAgentBridges(): iterable
+    {
+        yield 'Claude Code' => ['claudecode', 'symfony/ai-claude-code-platform'];
+        yield 'Codex' => ['codex', 'symfony/ai-codex-platform'];
     }
 
     /**

@@ -41,6 +41,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\AttackerCacheInterfac
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\CodeSlicerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMClientInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\NullCodeSlicer;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\NullPricingProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\NullStaticPreScanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\NullTriageMemoryRecorder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
@@ -66,23 +67,34 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\NullReviewer
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AttackerAgentDefinitionFactory;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AuditConfigurationDefinition;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CheapAttackerClientNoticePass;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CliAgentPlatforms;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\ConfiguredOutputCaps;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\ContainerParameterRegistrar;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingCliAgentBridgeException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\NonLocalPlatformEndpointException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\TypedNodeEnvPlaceholderException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\OfflineOnlyPlatformGuard;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PricingPlatformPass;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PulledModelNoticePass;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\TypedNodeEnvPlaceholderFinder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\UnselectedPlatformsPass;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\GitTrackedIgnoredFiles;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\NullSecretScrubber;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\RegexSecretScrubber;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Delay\SleeperInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\LlmClientRole;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ModelSetting;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformAccountingConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformBinding;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformRequestConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformResilienceConfig;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ProcessCliAgentAccountProbe;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RateLimit\NullRateLimiter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RateLimit\RetryAfterHeaderParser;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RateLimit\TokenBucketRateLimiter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RetryPolicy;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SubscriptionCliInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SubscriptionClis;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SymfonyAiLLMClient;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\TokenEstimator\ProviderTokenEstimatorInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\TransientFailureClassifier;
@@ -91,9 +103,17 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\UsageBookingCl
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\CompositeReviewerFeedbackProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\ReviewerFeedbackHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\ConfiguredAttackerSkill;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\BilledSubscriptionHolder;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ConsoleReportRenderer;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\HtmlReportRenderer;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\MarkdownReportRenderer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexCodeSlicer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexStaticPreScanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\SarifImportingPreScanner;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditPresenter;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\SubscriptionAccountGuard;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuard;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuardInterface;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -110,6 +130,7 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         $container->addCompilerPass(new PricingPlatformPass(PlatformInterface::class));
         $container->addCompilerPass(new UnselectedPlatformsPass(PlatformInterface::class));
         $container->addCompilerPass(new CheapAttackerClientNoticePass());
+        $container->addCompilerPass(new PulledModelNoticePass());
     }
 
     #[Override]
@@ -125,6 +146,8 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
      * @throws JsonException
      * @throws InvalidAuditExecutionConfigurationException
      * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws NonLocalPlatformEndpointException
      * @throws TypedNodeEnvPlaceholderException
      */
     #[Override]
@@ -135,19 +158,43 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         $this->registerForAutoconfiguration($builder);
         $container->import('../config/services.php');
 
+        $cliAgent = CliAgentPlatforms::agentIn($config);
+        if (null !== $cliAgent) {
+            $config = CliAgentPlatforms::withToolFreeAudit($config);
+            CliAgentPlatforms::register($builder, [$cliAgent => $config['cli_agent']]);
+        }
+
+        $platformServiceId = null === $cliAgent ? PlatformInterface::class : CliAgentPlatforms::serviceIdOf($cliAgent);
+        $builder->setParameter(PulledModelNoticePass::PLATFORM_SERVICE_PARAMETER, $platformServiceId);
+
         /** @var BundleConfigArray $config */
         $bundleConfiguration = BundleConfiguration::fromArray($config);
+        $this->assertCliAgentAllowed($bundleConfiguration, $cliAgent);
+        $reviewerModelSetting = ModelSetting::ReviewerModel->ifSet($config['reviewer_model']);
 
         $this->registerParameters($builder, $bundleConfiguration);
 
         $services = $container->services();
+        $this->registerSubscriptionPricing($services, $cliAgent);
+        $this->registerSubscriptionAccountGuard($services, $cliAgent, CliAgentPlatforms::cliBinaryIn($config));
         $this->registerBudget($services, $bundleConfiguration);
         $this->registerRateLimiter($services, $bundleConfiguration);
-        $this->registerLlmClients($services, $bundleConfiguration);
+        $configuredOutputCaps = ConfiguredOutputCaps::in($config);
+        $this->registerLlmClients($services, $bundleConfiguration, $platformServiceId, new LlmClientRole(ModelSetting::AttackerModel->ifSet($config['attacker_model']), $configuredOutputCaps->attacker), new LlmClientRole($reviewerModelSetting, $configuredOutputCaps->reviewer));
         $this->registerImplementationAliases($services, $bundleConfiguration);
         $this->registerTrackedIgnoredFiles($services, $bundleConfiguration);
         $this->registerCustomSkills($services, $bundleConfiguration);
-        $this->registerEscalation($services, $bundleConfiguration);
+        $this->registerEscalation($services, $bundleConfiguration, $platformServiceId, new LlmClientRole(ModelSetting::CheapModel->ifSet($bundleConfiguration->audit->escalationCheapModel, $reviewerModelSetting), $configuredOutputCaps->attacker));
+    }
+
+    /**
+     * @throws NonLocalPlatformEndpointException
+     */
+    private function assertCliAgentAllowed(BundleConfiguration $bundleConfiguration, ?string $cliAgent): void
+    {
+        if (null !== $cliAgent && $bundleConfiguration->privacy->offlineOnly) {
+            (new OfflineOnlyPlatformGuard())->assertIsNoCliAgent($cliAgent);
+        }
     }
 
     /**
@@ -165,9 +212,8 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
     }
 
     /**
-     * Every autoconfigured service implementing an extension point joins the
-     * tagged iterator that collects it, the application's own services
-     * included, not only the ones `config/services.php` defines.
+     * Every autoconfigured service implementing an extension point joins its
+     * tagged iterator, the application's own services included.
      */
     private function registerForAutoconfiguration(ContainerBuilder $containerBuilder): void
     {
@@ -178,10 +224,9 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
     }
 
     /**
-     * The scan lists the files git tracks although a `.gitignore` pattern
-     * matches them only when `scan.include_tracked_ignored` asks for it under
-     * `scan.respect_gitignore`; otherwise no such service exists, the scanner
-     * is handed none, and no git process runs.
+     * Lists the files git tracks although a `.gitignore` pattern matches them
+     * only when `scan.include_tracked_ignored` and `scan.respect_gitignore` are
+     * both on; otherwise no git process runs.
      */
     private function registerTrackedIgnoredFiles(ServicesConfigurator $servicesConfigurator, BundleConfiguration $bundleConfiguration): void
     {
@@ -195,9 +240,8 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
     }
 
     /**
-     * Each configured `audit.custom_skills` entry becomes a tagged
-     * `ConfiguredAttackerSkill`, so `AttackerSkillRegistry`'s tagged iterator
-     * collects it beside the built-in skills with no registry change.
+     * Tags each `audit.custom_skills` entry as a `ConfiguredAttackerSkill`,
+     * which `AttackerSkillRegistry` collects beside the built-in skills.
      */
     private function registerCustomSkills(ServicesConfigurator $servicesConfigurator, BundleConfiguration $bundleConfiguration): void
     {
@@ -213,6 +257,33 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
                     ]),
                 ])
                 ->tag('symfony_security_auditor.attacker_skill');
+        }
+    }
+
+    private function registerSubscriptionAccountGuard(ServicesConfigurator $servicesConfigurator, ?string $cliAgent, ?string $cliBinary): void
+    {
+        $subscriptionCli = null === $cliAgent ? null : SubscriptionClis::bundled()->of($cliAgent);
+        if (!$subscriptionCli instanceof SubscriptionCliInterface) {
+            return;
+        }
+
+        $servicesConfigurator->set(SubscriptionAccountGuard::class)
+            ->decorate(UnpricedModelBudgetGuardInterface::class)
+            ->args([service('.inner'), inline_service($subscriptionCli::class), $cliBinary, inline_service(ProcessCliAgentAccountProbe::class), service(BilledSubscriptionHolder::class)]);
+    }
+
+    private function registerSubscriptionPricing(ServicesConfigurator $servicesConfigurator, ?string $cliAgent): void
+    {
+        if (null === $cliAgent) {
+            return;
+        }
+
+        $servicesConfigurator->set(NullPricingProvider::class);
+        $servicesConfigurator->alias(PricingProviderInterface::class, NullPricingProvider::class);
+        $servicesConfigurator->get(UnpricedModelBudgetGuard::class)->arg('$cliAgent', $cliAgent);
+        $servicesConfigurator->get(AuditPresenter::class)->arg('$cliAgent', $cliAgent);
+        foreach ([ConsoleReportRenderer::class, MarkdownReportRenderer::class, HtmlReportRenderer::class] as $renderer) {
+            $servicesConfigurator->get($renderer)->arg('$subscription', SubscriptionClis::bundled()->of($cliAgent)?->subscription());
         }
     }
 
@@ -268,7 +339,7 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         $servicesConfigurator->alias(RateLimiterInterface::class, TokenBucketRateLimiter::class);
     }
 
-    private function registerLlmClients(ServicesConfigurator $servicesConfigurator, BundleConfiguration $bundleConfiguration): void
+    private function registerLlmClients(ServicesConfigurator $servicesConfigurator, BundleConfiguration $bundleConfiguration, string $platformServiceId, LlmClientRole $attacker, LlmClientRole $reviewer): void
     {
         $servicesConfigurator->set(RetryAfterHeaderParser::class)->private();
 
@@ -278,6 +349,8 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
                 $bundleConfiguration,
                 $bundleConfiguration->llm->attackerModel(),
                 $bundleConfiguration->llm->attackerMaxOutputTokens(),
+                $platformServiceId,
+                $attacker,
             ));
 
         $servicesConfigurator->set('security_auditor.reviewer_client', SymfonyAiLLMClient::class)
@@ -286,6 +359,8 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
                 $bundleConfiguration,
                 $bundleConfiguration->llm->reviewerModel(),
                 $bundleConfiguration->llm->reviewerMaxOutputTokens(),
+                $platformServiceId,
+                $reviewer,
             ));
 
         $servicesConfigurator->alias(LLMClientInterface::class, 'security_auditor.attacker_client');
@@ -294,9 +369,8 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
     }
 
     /**
-     * An application may wire its own client in place of either one; its
-     * decorator wraps the client the id ends up naming before any decorator of
-     * the application's own does, so the usage is booked once.
+     * Books the usage of a client the application wires in place of either one
+     * exactly once: this decorator wraps it before any of the application's.
      */
     private function bookUsageOfReplacedClients(ServicesConfigurator $servicesConfigurator): void
     {
@@ -358,11 +432,10 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
     }
 
     /**
-     * With `audit.triage_memory` enabled, the reviewer's own rejections
-     * persist across runs and merge with any baseline-sourced feedback via
-     * {@see CompositeReviewerFeedbackProvider}; disabled (the default), the
-     * feedback seam is exactly the baseline-only behaviour of earlier
-     * releases.
+     * With `audit.triage_memory` on, the reviewer's rejections persist across
+     * runs and merge with the baseline feedback through
+     * {@see CompositeReviewerFeedbackProvider}; off, the default, only the
+     * baseline feeds the reviewer.
      */
     private function registerTriageMemory(ServicesConfigurator $servicesConfigurator, BundleConfiguration $bundleConfiguration): void
     {
@@ -379,9 +452,9 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
     }
 
     /**
-     * With `scan.import_sarif` configured, the effective pre-scanner is the
-     * SARIF importer decorating whichever scanner `audit.static_prescan`
-     * selected — imports work even with the regex pre-scan disabled.
+     * With `scan.import_sarif` set, the SARIF importer decorates whichever
+     * pre-scanner `audit.static_prescan` selected, so imports work even with
+     * the regex pre-scan off.
      */
     private function registerStaticPreScanner(ServicesConfigurator $servicesConfigurator, BundleConfiguration $bundleConfiguration): void
     {
@@ -406,7 +479,7 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         $servicesConfigurator->alias(StaticPreScannerInterface::class, SarifImportingPreScanner::class);
     }
 
-    private function registerEscalation(ServicesConfigurator $servicesConfigurator, BundleConfiguration $bundleConfiguration): void
+    private function registerEscalation(ServicesConfigurator $servicesConfigurator, BundleConfiguration $bundleConfiguration, string $platformServiceId, LlmClientRole $cheapAttacker): void
     {
         if (!$bundleConfiguration->audit->escalationEnabled) {
             return;
@@ -420,6 +493,8 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
                 $bundleConfiguration,
                 $cheapModel,
                 $bundleConfiguration->llm->attackerMaxOutputTokens(),
+                $platformServiceId,
+                $cheapAttacker,
             ));
         $this->bookUsageOf($servicesConfigurator, 'security_auditor.cheap_attacker_client');
 
@@ -444,10 +519,9 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
     }
 
     /**
-     * The cheap attacker must never share cache entries with the primary
-     * attacker: both would otherwise read and write the same keys, and a
-     * cheap-model "no findings" result cached during an escalation run would
-     * later be served to the full-price attacker as its own analysis.
+     * The cheap attacker never shares cache entries with the primary one,
+     * which would otherwise be served a cheap model's empty result as its own
+     * analysis.
      */
     private function registerCheapAttackerCache(ServicesConfigurator $servicesConfigurator, BundleConfiguration $bundleConfiguration): void
     {
@@ -468,23 +542,35 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
     }
 
     /**
+     * Streams only the calls to the application's own platform: a coding
+     * agent's CLI answers in one piece.
+     */
+    private function streamsCalls(string $platformServiceId): bool
+    {
+        return PlatformInterface::class === $platformServiceId;
+    }
+
+    /**
      * @return list<mixed>
      */
-    private function llmClientArguments(BundleConfiguration $bundleConfiguration, string $model, ?int $maxOutputTokens): array
+    private function llmClientArguments(BundleConfiguration $bundleConfiguration, string $model, ?int $maxOutputTokens, string $platformServiceId, LlmClientRole $llmClientRole): array
     {
         return [
             inline_service(PlatformBinding::class)->args([
-                service(PlatformInterface::class)->nullOnInvalid(),
+                service($platformServiceId)->nullOnInvalid(),
                 $model,
                 service('logger'),
                 $maxOutputTokens,
                 param(UnselectedPlatformsPass::PARAMETER),
+                $llmClientRole->modelSetting,
             ]),
             inline_service(PlatformRequestConfig::class)->args([
                 SymfonyAiLLMClient::DEFAULT_TEMPERATURE,
                 $bundleConfiguration->llm->providerJsonMode,
                 service(TokenEstimatorInterface::class),
                 param(PricingPlatformPass::PARAMETER),
+                $this->streamsCalls($platformServiceId),
+                $llmClientRole->capsEveryModel,
             ]),
             inline_service(PlatformResilienceConfig::class)->args([
                 service(RetryPolicy::class),

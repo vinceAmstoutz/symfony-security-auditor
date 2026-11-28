@@ -14,11 +14,14 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Command;
 
 use Override;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Filesystem\Path;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditReport;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\PrivateFileWriter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\SymlinkGuard;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\BaselineSuppressingReportRendererInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportRendererInterface;
@@ -26,9 +29,11 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\ReportWriteFailedExce
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\UnsafeReportWriteException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\UnsupportedOutputFormatException;
 
-/** @internal not part of the BC promise — see docs/versioning.md */
+/** @internal not part of the BC promise, see docs/versioning.md */
 final readonly class ReportWriter implements ReportWriterInterface
 {
+    private const string TEMPORARY_REPORT_PREFIX = 'symfony-security-auditor-report-';
+
     /** @var array<string, ReportRendererInterface> */
     private array $renderers;
 
@@ -37,6 +42,8 @@ final readonly class ReportWriter implements ReportWriterInterface
         iterable $renderers,
         private Filesystem $filesystem,
         private WorkflowCommandNeutralizerInterface $workflowCommandNeutralizer = new WorkflowCommandNeutralizer(false),
+        private ?string $temporaryDirectory = null,
+        private StandardOutputInterface $standardOutput = new CommandOutputHolder(),
     ) {
         $indexed = [];
         foreach ($renderers as $renderer) {
@@ -58,6 +65,12 @@ final readonly class ReportWriter implements ReportWriterInterface
     {
         $content = $this->renderContent($outputFormat, $auditReport, $baselinedFingerprints);
 
+        if (null === $outputFile && OutputFormat::Html === $outputFormat && $this->standardOutput->isTerminal()) {
+            $this->linkFromATemporaryFile($symfonyStyle, $content);
+
+            return;
+        }
+
         if (null === $outputFile) {
             $this->keepOnConsole($symfonyStyle, $outputFormat, $content);
 
@@ -77,7 +90,7 @@ final readonly class ReportWriter implements ReportWriterInterface
             throw ReportWriteFailedException::fromIOException($outputFile, $ioException);
         }
 
-        $symfonyStyle->success(\sprintf('Report saved to %s', $outputFile));
+        $symfonyStyle->writeln(\sprintf(' Report saved to <href=%s>%s</>', FileUrl::of($this->absolute($outputFile)), OutputFormatter::escape($outputFile)));
     }
 
     /**
@@ -108,25 +121,38 @@ final readonly class ReportWriter implements ReportWriterInterface
         }
     }
 
+    private function absolute(string $path): string
+    {
+        return Path::isAbsolute($path) ? $path : Path::join((string) getcwd(), $path);
+    }
+
+    private function linkFromATemporaryFile(SymfonyStyle $symfonyStyle, string $content): void
+    {
+        try {
+            $path = $this->filesystem->tempnam($this->temporaryDirectory ?? sys_get_temp_dir(), self::TEMPORARY_REPORT_PREFIX, '.html');
+            PrivateFileWriter::write($this->filesystem, $path, $content);
+        } catch (IOException) {
+            $this->keepOnConsole($symfonyStyle, OutputFormat::Html, $content);
+
+            return;
+        }
+
+        $symfonyStyle->writeln(\sprintf(' Report saved, open it in your browser: <href=%1$s>%1$s</>', FileUrl::of($path)));
+    }
+
     /**
-     * A report reaches the console when no `--output` was given, and also
-     * when its file cannot be written: the audit already ran and paid for
-     * it, so it goes to the console instead of vanishing with the exception.
+     * Prints the report without `--output` or when its file cannot be written.
      */
     private function keepOnConsole(SymfonyStyle $symfonyStyle, OutputFormat $outputFormat, string $content): void
     {
-        // OUTPUT_RAW: no renderer emits real Symfony tags, so a finding's own `<...>` text must never reach the console formatter.
+        // OUTPUT_RAW keeps a finding's own `<...>` text out of the console formatter.
         $symfonyStyle->writeln($this->workflowCommandNeutralizer->report($outputFormat, $content), OutputInterface::OUTPUT_RAW);
     }
 
     /**
-     * `Filesystem::dumpFile()` transparently writes through a pre-existing
-     * symlink at its destination — a predictable, documented `--output` path
-     * (e.g. `report.sarif`, `gl-sast-report.sarif`) committed as a symlink by
-     * a malicious PR would let the audit overwrite an arbitrary file the CI
-     * runner can reach. Mirrors the guard already applied to the filesystem
-     * attacker/reviewer/advisory caches and the standalone config writer, and
-     * walks the audited project below its root as well.
+     * Refuses a path through a symlink below the working directory or the
+     * project root, which `dumpFile()` would follow to any file the runner can
+     * reach.
      *
      * @throws UnsafeReportWriteException
      */

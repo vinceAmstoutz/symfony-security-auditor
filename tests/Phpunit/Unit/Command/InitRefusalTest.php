@@ -24,9 +24,8 @@ final class InitRefusalTest extends TestCase
     private const string CONFIG_FILE = '/home/you/.config/symfony-security-auditor/config.yaml';
 
     /**
-     * Each case pairs a provider that breaks two rules at once with the rule
-     * the user should hear about, so a reordering that sends someone into a
-     * second refusal fails here rather than in a support thread.
+     * Each case pairs a provider breaking two rules with the rule the user
+     * should hear about first.
      */
     #[DataProvider('competingRefusalCases')]
     public function test_it_names_the_refusal_that_leaves_the_user_somewhere_to_go(string $provider, InitCommandInput $initCommandInput, string $expected): void
@@ -92,8 +91,8 @@ final class InitRefusalTest extends TestCase
      */
     public static function handWrittenCases(): iterable
     {
-        yield 'the field the platform wants' => ['azure', '"azure" needs a "deployment" name beside the api_key, which "init" does not ask for'];
-        yield 'the file the block goes into' => ['azure.prod', \sprintf('so %s was not written', self::CONFIG_FILE)];
+        yield 'the field the platform wants' => ['higgsfield', '"higgsfield" needs an "api_secret" beside the api_key, which "init" does not ask for'];
+        yield 'the file the block goes into' => ['higgsfield', \sprintf('so %s was not written', self::CONFIG_FILE)];
         yield 'a platform wrapping others, which no block can make boot' => ['failover.prod', null];
         yield 'a platform init can write' => ['anthropic', null];
     }

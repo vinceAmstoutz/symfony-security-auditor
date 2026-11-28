@@ -24,6 +24,7 @@ use Symfony\AI\Platform\Exception\InvalidArgumentException as PlatformInvalidArg
 use Symfony\AI\Platform\Exception\MalformedToolCallException;
 use Symfony\AI\Platform\Exception\MaxOutputTokensException;
 use Symfony\AI\Platform\Exception\RateLimitExceededException;
+use Symfony\AI\Platform\Exception\RetryableExceptionInterface;
 use Symfony\AI\Platform\Exception\RuntimeException as PlatformRuntimeException;
 use Symfony\AI\Platform\Exception\ServerException;
 use Symfony\Component\HttpClient\Exception\TransportException;
@@ -44,6 +45,7 @@ final class TransientFailureClassifierTest extends TestCase
     public static function transientCases(): iterable
     {
         yield 'typed_server_exception_without_transient_hints' => [new ServerException(null, 'provider hiccup')];
+        yield 'retryable_typed_failure_beneath_a_wrapper_without_transient_hints' => [new RuntimeException('call failed', previous: new class('provider hiccup') extends RuntimeException implements RetryableExceptionInterface {})];
         yield 'malformed_tool_call_is_a_sampling_glitch' => [new MalformedToolCallException('Invalid JSON in tool arguments: HTTP 400')];
         yield 'wrapped_malformed_tool_call' => [new RuntimeException('HTTP 400 Bad Request', previous: new MalformedToolCallException('bad arguments'))];
         yield 'http_429' => [new RuntimeException('HTTP 429 Too Many Requests')];
@@ -127,6 +129,22 @@ final class TransientFailureClassifierTest extends TestCase
     public function test_it_recognizes_non_transient_failures(Throwable $throwable): void
     {
         self::assertFalse((new TransientFailureClassifier())->isTransient($throwable));
+    }
+
+    #[DataProvider('failuresNamingNoUnknownModel')]
+    public function test_it_tells_no_unknown_model_in_a_failure_that_names_none(Throwable $throwable): void
+    {
+        self::assertFalse((new TransientFailureClassifier())->isUnknownModel($throwable));
+    }
+
+    /** @return iterable<string, array{Throwable}> */
+    public static function failuresNamingNoUnknownModel(): iterable
+    {
+        yield 'a route the gateway does not serve' => [new RuntimeException('HTTP 404 Not Found: /v1/chat/completions')];
+        yield 'a model word inside another word' => [new RuntimeException('remodeling: resource not found')];
+        yield 'a model found on another line' => [new RuntimeException("model qwen9\nresource not found")];
+        yield 'a path Anthropic does not serve' => [new RuntimeException('HTTP 404: {"type":"error","error":{"type":"not_found_error","message":"Not Found"}}')];
+        yield 'a not_found_error about a modeling job' => [new RuntimeException('not_found_error: modeling job 7')];
     }
 
     #[DataProvider('hyphenatedIdentifierCases')]

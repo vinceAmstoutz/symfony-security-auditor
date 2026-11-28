@@ -31,23 +31,19 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\U
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneConfigLoader;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPathResolver;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\WorkloadIdentity\WorkloadIdentityFederation;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricingProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportPackage;
 
 use function Symfony\Component\String\b;
 
 /**
- * Preflight for the standalone binary: confirms the configuration resolves
- * (file present, valid, provider selected, API-key variable set), the provider
- * bridge is installed *and actually boots the audit for the configured
- * provider* (a leftover bridge from a previously configured provider passes a
- * file-existence check but not a boot, and a tree built for another
- * `symfony/ai-platform` is not even loaded), and `composer` is reachable — the
- * prerequisites for a successful audit run. The boot probe is skipped while
- * the configuration check fails, so a config problem is reported once, by the
- * check that owns it.
+ * Preflight for the standalone binary: the configuration resolves, the
+ * provider bridge is installed and boots the audit for the configured
+ * provider, `composer` is reachable and the pricing catalog is found. The boot
+ * probe is skipped while the configuration check fails.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
 {
@@ -58,7 +54,9 @@ final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
     private const string BRIDGE_CHECK = 'Provider bridge';
 
     /**
-     * @param ?string $bundledAiPlatformVersion the `symfony/ai-platform` release the binary bundles, which the bridge tree must hold too
+     * @param ?string                     $bundledAiPlatformVersion   the `symfony/ai-platform` release the binary bundles, which the bridge tree must hold too
+     * @param ?WorkloadIdentityFederation $workloadIdentityFederation what an `anthropic` audit signs in with in place of an API key
+     * @param ?string                     $federatedSignInRefusal     why that audit cannot sign in through it here
      */
     public function __construct(
         private StandaloneConfigLoader $standaloneConfigLoader,
@@ -68,6 +66,9 @@ final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
         private ModelsDevPricingProvider $modelsDevPricingProvider,
         private string $pricingCatalogPackage = ModelsDevPricingProvider::CATALOG_PACKAGE,
         private ?string $bundledAiPlatformVersion = null,
+        private ?ConfiguredModelCheck $configuredModelCheck = null,
+        private ?WorkloadIdentityFederation $workloadIdentityFederation = null,
+        private ?string $federatedSignInRefusal = null,
     ) {}
 
     /**
@@ -76,17 +77,27 @@ final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
     #[Override]
     public function diagnose(): array
     {
-        $doctorCheckResult = $this->configurationCheck();
+        $configuration = $this->loadedConfiguration();
+        $doctorCheckResult = $configuration instanceof DoctorCheckResult ? $configuration : $this->resolvedConfiguration($configuration);
 
         return [
             $doctorCheckResult,
+            ...$this->modelChecks($configuration),
             $this->bridgeCheck(DoctorCheckStatus::Ok === $doctorCheckResult->status),
             $this->composerCheck(),
             $this->pricingCatalogCheck(),
         ];
     }
 
-    private function configurationCheck(): DoctorCheckResult
+    /**
+     * @return list<DoctorCheckResult>
+     */
+    private function modelChecks(StandaloneConfig|DoctorCheckResult $configuration): array
+    {
+        return $configuration instanceof StandaloneConfig ? $this->configuredModelCheck?->check($configuration) ?? [] : [];
+    }
+
+    private function loadedConfiguration(): StandaloneConfig|DoctorCheckResult
     {
         try {
             $standaloneConfig = $this->standaloneConfigLoader->load();
@@ -102,20 +113,34 @@ final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
             return new DoctorCheckResult(self::CONFIGURATION_CHECK, DoctorCheckStatus::Failure, $unresolvableConfigPathException->getMessage());
         }
 
-        return new DoctorCheckResult(self::CONFIGURATION_CHECK, DoctorCheckStatus::Ok, $this->resolvedConfigurationDetail($standaloneConfig));
+        return $standaloneConfig;
     }
 
     /**
-     * Naming the key that resolved is what turns "it works" into an answer:
-     * a machine with a stale export and a freshly stored key looks identical
-     * otherwise, right up to the provider rejecting the run.
+     * Fails the API key check when an `anthropic` audit signs in through
+     * workload identity federation and cannot here.
+     */
+    private function resolvedConfiguration(StandaloneConfig $standaloneConfig): DoctorCheckResult
+    {
+        return null !== $this->federatedSignInRefusal && $standaloneConfig->platform->runsOn(WorkloadIdentityFederation::PLATFORM)
+            ? new DoctorCheckResult(self::API_KEY_CHECK, DoctorCheckStatus::Failure, $this->federatedSignInRefusal)
+            : new DoctorCheckResult(self::CONFIGURATION_CHECK, DoctorCheckStatus::Ok, $this->resolvedConfigurationDetail($standaloneConfig));
+    }
+
+    /**
+     * Names the API key that resolved by its masked preview and fingerprint,
+     * or the workload identity federation an `anthropic` audit signs in with.
      */
     private function resolvedConfigurationDetail(StandaloneConfig $standaloneConfig): string
     {
+        if ($this->workloadIdentityFederation instanceof WorkloadIdentityFederation && $standaloneConfig->platform->runsOn(WorkloadIdentityFederation::PLATFORM)) {
+            return \sprintf('Config resolves and an audit signs in through %s, with no API key.', $this->workloadIdentityFederation->credentialName());
+        }
+
         $credentialIdentity = $standaloneConfig->platform->credentialIdentity();
 
         return $credentialIdentity instanceof CredentialIdentity
-            ? \sprintf('Config resolves and an API key is available: %s (%s).', $credentialIdentity->maskedPreview, $credentialIdentity->fingerprint)
+            ? \sprintf('Config resolves and an API key is available: %s (%s). Run "%s" to see where it comes from.', $credentialIdentity->maskedPreview, $credentialIdentity->fingerprint, AuthStatusCommand::NAME)
             : 'Config resolves; the configured platform needs no API key.';
     }
 
@@ -135,8 +160,8 @@ final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
     }
 
     /**
-     * Reported whether or not the configuration resolves: the binary leaves
-     * such a tree unloaded, so no configuration fix would make it boot.
+     * Runs whether or not the configuration resolves: the binary never loads a
+     * stale tree.
      */
     private function staleBridgeTreeCheck(BridgeTree $bridgeTree): ?DoctorCheckResult
     {
@@ -163,9 +188,8 @@ final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
     }
 
     /**
-     * The reason is an arbitrary `Throwable` message from the boot probe and
-     * may contain non-UTF-8 bytes (paths, quoted file contents), so it is
-     * handled byte-safely — `u()` would throw on it and mask the diagnosis.
+     * Reads the reason as bytes: it may hold invalid UTF-8, on which `u()`
+     * throws.
      */
     private function bootFailureDetail(string $failureReason): string
     {
@@ -182,14 +206,12 @@ final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
 
         return $composerProbe->isAvailable
             ? new DoctorCheckResult('Composer', DoctorCheckStatus::Ok, 'Available.')
-            : new DoctorCheckResult('Composer', DoctorCheckStatus::Warning, \sprintf('Not usable (%s) — needed only to run "init" or switch providers, not to audit. "init" lists how to install it.', OutputFormatter::escape($composerProbe->failure)));
+            : new DoctorCheckResult('Composer', DoctorCheckStatus::Warning, \sprintf('Not usable (%s) — the lookup_advisory tool then audits without advisory data; "init" does not need it.', OutputFormatter::escape($composerProbe->failure)));
     }
 
     /**
-     * Names the catalog file actually in use rather than only the packaged
-     * version: once `self-update` has refreshed the catalog, the run reads an
-     * override and reporting the package version alone would describe a file
-     * the audit is not pricing from.
+     * Names the catalog file in use, the refreshed one once `self-update` has
+     * written it.
      */
     private function pricingCatalogCheck(): DoctorCheckResult
     {
@@ -203,10 +225,8 @@ final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
     }
 
     /**
-     * The package version describes the packaged catalog and nothing else. A
-     * `self-update` refresh writes an override whose contents come from
-     * upstream `main` at refresh time, so stamping the bundled version onto it
-     * would assert a version that file does not have.
+     * Gives a refreshed catalog no package version, which describes only the
+     * packaged one.
      */
     private function pricingCatalogDetail(string $catalogPath): string
     {

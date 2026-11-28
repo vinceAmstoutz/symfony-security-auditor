@@ -26,6 +26,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityClassif
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityNarrative;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilitySeverity;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityType;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\BilledSubscriptionHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ConsoleReportRenderer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportPackage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportRendererInterface;
@@ -647,12 +648,50 @@ final class ConsoleReportRendererTest extends AbstractReportRendererTestCase
      * @throws InvalidAuditCostException
      * @throws InvalidAuditContextException
      */
+    public function test_render_states_the_cost_is_a_minimum_when_calls_were_cut_before_their_answer_ended(): void
+    {
+        $auditReport = $this->makeReportWithCost(AuditCost::of(1_000, 500, 0.0123, 'claude-sonnet-4-5')->withInterruptedCalls(2));
+        $output = $this->renderer->render($auditReport);
+
+        self::assertStringContainsString('$0.0123 (published rates; at least: 2 calls were cut before their answer ended and may be billed more)', $output);
+    }
+
+    /**
+     * @throws InvalidAuditCostException
+     * @throws InvalidAuditContextException
+     */
     public function test_render_caveats_zero_cost_when_tokens_were_spent_but_the_model_has_no_published_pricing(): void
     {
         $auditReport = $this->makeReportWithCost(AuditCost::of(100, 50, 0.0, 'ollama/llama3.2'));
         $output = $this->renderer->render($auditReport);
 
         self::assertStringContainsString('$0.0000 (no published pricing, or a self-hosted model)', $output);
+    }
+
+    /**
+     * @throws InvalidAuditCostException
+     * @throws InvalidAuditContextException
+     */
+    public function test_render_says_a_run_on_a_subscription_is_not_priced_per_call(): void
+    {
+        $auditReport = $this->makeReportWithCost(AuditCost::of(100, 50, 0.0, 'claude-opus-5-5'));
+        $output = (new ConsoleReportRenderer(subscription: 'your Claude subscription'))->render($auditReport);
+
+        self::assertStringContainsString('$0.0000 (not priced per call: billed to your Claude subscription, or to an API key the CLI uses in its place)', $output);
+    }
+
+    /**
+     * @throws InvalidAuditCostException
+     * @throws InvalidAuditContextException
+     */
+    public function test_render_names_only_the_subscription_the_run_was_billed_to_once_it_is_known(): void
+    {
+        $billedSubscriptionHolder = new BilledSubscriptionHolder();
+        $billedSubscriptionHolder->set('your Claude subscription (team plan)');
+
+        $output = (new ConsoleReportRenderer(subscription: 'your Claude subscription', billedSubscriptionHolder: $billedSubscriptionHolder))->render($this->makeReportWithCost(AuditCost::of(100, 50, 0.0, 'claude-opus-5-5')));
+
+        self::assertStringContainsString("Cost    : billed to your Claude subscription (team plan)\n", $output);
     }
 
     /**

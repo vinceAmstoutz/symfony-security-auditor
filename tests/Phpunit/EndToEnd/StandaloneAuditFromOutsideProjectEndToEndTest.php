@@ -22,12 +22,10 @@ use Symfony\Component\Process\Process;
 
 /**
  * Runs the real `bin/symfony-security-auditor` entry script in a process of
- * its own, from a folder that is not the audited project, against a Symfony
- * project laid out like `symfony/demo` — the way a person types
- * `symfony-security-auditor audit <project> --path src/Command` — so the
- * working directory, the project argument and the `--path` option are
- * resolved by the shipped application and not by a hand-built command.
- * `--show-scanned` and `--dry-run` make no LLM call.
+ * its own, from a folder that is not the audited project, against a project
+ * laid out like `symfony/demo`, so the shipped application resolves the
+ * working directory, the project argument and `--path`. `--show-scanned` and
+ * `--dry-run` make no LLM call.
  */
 final class StandaloneAuditFromOutsideProjectEndToEndTest extends TestCase
 {
@@ -402,7 +400,7 @@ final class StandaloneAuditFromOutsideProjectEndToEndTest extends TestCase
         self::assertSame(0, $process->getExitCode());
         $this->assertListsExactly([...self::COMMAND_FILES, 'src/Controller/BlogController.php', 'src/Entity/User.php', 'src/Kernel.php'], $this->displayOf($process));
         self::assertStringContainsString($this->withoutWhitespace(\sprintf('Project: %s', $this->project)), $display);
-        self::assertStringContainsString($this->withoutWhitespace(\sprintf('Auditing "%1$s" --path src: "%1$s/src" is not a project root, it holds no composer.json.', $this->project)), $display);
+        self::assertStringContainsString($this->withoutWhitespace('Scope: src (no composer.json in the folder named: auditing its enclosing project)'), $display);
     }
 
     #[MaximumDuration(4000)]

@@ -14,12 +14,12 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config;
 
 /**
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 interface StandaloneConfigFactoryInterface
 {
     /**
      * @return array<string, mixed>
      */
-    public function create(string $provider, string $model, ?string $apiKeyEnvironmentVariable, ?string $baseUrl = null, ?string $endpoint = null): array;
+    public function create(string $provider, string $model, ?string $apiKeyEnvironmentVariable, PlatformConnection $platformConnection = new PlatformConnection(), ?string $reviewerModel = null): array;
 }

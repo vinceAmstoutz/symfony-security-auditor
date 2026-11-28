@@ -37,12 +37,14 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\VulnerabilityFa
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Budget\BudgetTracker;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Budget\CostCalculator;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\AuditPipeline;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\CandidateFindingSource;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\AuditStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\DependencyExpansionStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\FixSynthesisStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\IngestionStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\MappingStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\PoCSynthesisStage;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\ProjectProfileStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Telemetry\TokenUsageRecorder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\UseCase\EstimateAuditCostUseCase;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\UseCase\ListScannedFilesUseCase;
@@ -59,6 +61,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\AttackerSkillPromptRe
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ControllerAccessControlParserInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\FormBindingParserInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\GitChangedFilesResolverInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\InstalledPackagesReaderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\NullCodeSlicer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\NullProgressReporter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\NullStaticPreScanner;
@@ -72,6 +75,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ReviewerFeedbackSnaps
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ReviewerPromptBuilderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\SecretScrubberInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\SecurityConfigParserInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\StaticPreScannerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\TokenEstimatorInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistryFactoryInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\TriageMemoryRecorderInterface;
@@ -83,6 +87,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\InMemoryA
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\IsolatedComposerAuditRunner;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\LockfileHashedAdvisoryCache;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\LockfileHasher;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\LockfileInstalledPackagesReader;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\SymfonyProcessComposerAuditRunner;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\FilesystemAttackerCache;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\FilesystemReviewerCache;
@@ -91,6 +96,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\NullAttacker
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\NullReviewerCache;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AttackerAgentDefinitionFactory;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PricingPlatformPass;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PulledModelNoticePass;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\UnselectedPlatformsPass;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Diff\ProcessGitChangedFilesResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\GitTrackedIgnoredFiles;
@@ -147,8 +153,10 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\Sonat
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\TemplateAttackerSkill;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\TrustBoundaryAttackerSkill;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\TwigExtensionAttackerSkill;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\UseCaseAttackerSkill;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\VoterAttackerSkill;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\WebhookConsumerAttackerSkill;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\BilledSubscriptionHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ConsoleReportRenderer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ExecutiveSummaryReportRenderer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\GithubAnnotationsReportRenderer;
@@ -161,6 +169,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportPacka
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportPathPrefix;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportRendererInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\SarifReportRenderer;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\MemoizedStaticPreScanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\NestingDepthGuard;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\PhpParserControllerAccessControlParser;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\PhpParserFormBindingParser;
@@ -185,6 +194,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineMerger;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineMergerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineProcessor;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineProcessorInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\CommandOutputHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ConsoleBanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ConsoleBannerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\DiffCommand;
@@ -207,6 +217,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportTrendAnalyzer;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportTrendAnalyzerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportWriter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportWriterInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\StandardOutputInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\TrendCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\TrendHtmlRenderer;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\TrendHtmlRendererInterface;
@@ -254,8 +265,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $defaultsConfigurator->set(CostCalculator::class)
         ->args([service(PricingProviderInterface::class)]);
 
-    // `AuditBudget` is built in SymfonySecurityAuditorBundle::loadExtension() so the
-    // factory selection (unlimited/forTokens/forCost/forBoth) is explicit per config.
+    // `AuditBudget` is defined in SymfonySecurityAuditorBundle::loadExtension().
     $defaultsConfigurator->set(BudgetTracker::class)
         ->args([
             service(AuditBudget::class),
@@ -291,8 +301,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $defaultsConfigurator->set(NullSecretScrubber::class);
 
-    // `SecretScrubberInterface` alias is set in SymfonySecurityAuditorBundle::loadExtension()
-    // based on `scan.secret_scrubbing.enabled`.
+    // SymfonySecurityAuditorBundle::loadExtension() aliases `SecretScrubberInterface` from `scan.secret_scrubbing.enabled`.
     $defaultsConfigurator->set(RegexSecretScrubber::class)
         ->args([
             param('symfony_security_auditor.scan.secret_scrubbing.additional_patterns'),
@@ -342,6 +351,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $defaultsConfigurator->set(TemplateAttackerSkill::class);
     $defaultsConfigurator->set(TrustBoundaryAttackerSkill::class);
     $defaultsConfigurator->set(TwigExtensionAttackerSkill::class);
+    $defaultsConfigurator->set(UseCaseAttackerSkill::class);
     $defaultsConfigurator->set(VoterAttackerSkill::class);
     $defaultsConfigurator->set(WebhookConsumerAttackerSkill::class);
     $defaultsConfigurator->set(AttackerSkillRegistry::class)
@@ -391,6 +401,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $defaultsConfigurator->set(ReportPathPrefix::class)
         ->args([param('symfony_security_auditor.audit.report_path_prefix')]);
 
+    $defaultsConfigurator->set(BilledSubscriptionHolder::class);
     $defaultsConfigurator->set(ConsoleReportRenderer::class);
     $defaultsConfigurator->set(JsonReportRenderer::class);
     $defaultsConfigurator->set(SarifReportRenderer::class);
@@ -405,6 +416,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->factory([WorkflowCommandNeutralizer::class, 'fromEnvironment']);
     $defaultsConfigurator->alias(WorkflowCommandNeutralizerInterface::class, WorkflowCommandNeutralizer::class);
 
+    $defaultsConfigurator->set(CommandOutputHolder::class);
+    $defaultsConfigurator->alias(StandardOutputInterface::class, CommandOutputHolder::class);
     $defaultsConfigurator->set(ReportWriter::class)
         ->args([tagged_iterator('symfony_security_auditor.report_renderer')]);
     $defaultsConfigurator->alias(ReportWriterInterface::class, ReportWriter::class);
@@ -477,6 +490,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ProjectFileScannerInterface::class),
             service('logger'),
             service(GitChangedFilesResolverInterface::class),
+            service(CandidateFindingSource::class),
+            service(ProgressReporterInterface::class),
+        ]);
+
+    $defaultsConfigurator->set(CandidateFindingSource::class)
+        ->args([
+            service(MemoizedStaticPreScanner::class),
+            param('symfony_security_auditor.audit.report_static_findings'),
         ]);
 
     $defaultsConfigurator->set(NestingDepthGuard::class)
@@ -504,10 +525,19 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SecurityConfigParserInterface::class),
         ]);
 
+    $defaultsConfigurator->set(LockfileInstalledPackagesReader::class)
+        ->args([service(Filesystem::class), service('logger')]);
+    $defaultsConfigurator->alias(InstalledPackagesReaderInterface::class, LockfileInstalledPackagesReader::class);
+
+    $defaultsConfigurator->set(ProjectProfileStage::class)
+        ->args([service(InstalledPackagesReaderInterface::class)]);
+
     $defaultsConfigurator->set(DependencyExpansionStage::class)
         ->args([
             service('logger'),
             param('symfony_security_auditor.audit.since_closure'),
+            service(CandidateFindingSource::class),
+            service(ProgressReporterInterface::class),
         ]);
 
     $defaultsConfigurator->set(SinceClosurePreview::class)
@@ -646,6 +676,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $defaultsConfigurator->alias(ToolRegistryFactoryInterface::class, SymfonyToolRegistryFactory::class);
 
     $defaultsConfigurator->set(NullStaticPreScanner::class);
+    $defaultsConfigurator->set(MemoizedStaticPreScanner::class)
+        ->args([service(StaticPreScannerInterface::class)]);
     $defaultsConfigurator->set(RegexStaticPreScanner::class)
         ->args([param('symfony_security_auditor.scan.custom_risk_patterns'), service('logger')]);
 
@@ -715,6 +747,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AttackerPromptBuilderInterface::class),
             service(MappingStage::class),
             service(SinceClosurePreview::class),
+            service(CandidateFindingSource::class),
         ]);
 
     $defaultsConfigurator->set(ListScannedFilesUseCase::class)
@@ -773,6 +806,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 param('symfony_security_auditor.audit.output'),
             ]),
             service(BaselineFilePathsHolder::class),
+            service(PulledModelNoticePass::SERVICE)->nullOnInvalid(),
+            service(CommandOutputHolder::class),
         ])
         ->tag('console.command');
 

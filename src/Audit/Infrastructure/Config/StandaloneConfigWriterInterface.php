@@ -14,12 +14,13 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config;
 
 /**
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 interface StandaloneConfigWriterInterface
 {
     /**
-     * @param array<string, mixed> $config
+     * @param array<string, mixed>  $config
+     * @param array<string, string> $comments a one-line comment to write above each top-level key named
      */
-    public function write(string $configFile, array $config): void;
+    public function write(string $configFile, array $config, array $comments = []): void;
 }

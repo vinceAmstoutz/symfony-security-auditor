@@ -19,7 +19,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
 
-/** @internal not part of the BC promise — see docs/versioning.md */
+/** @internal not part of the BC promise, see docs/versioning.md */
 final readonly class UnpricedModelBudgetGuard implements UnpricedModelBudgetGuardInterface
 {
     /** @param list<string> $models */
@@ -27,21 +27,22 @@ final readonly class UnpricedModelBudgetGuard implements UnpricedModelBudgetGuar
         private PricingProviderInterface $pricingProvider,
         private array $models,
         private ?float $maxCostUsd = null,
+        private ?string $cliAgent = null,
     ) {}
 
+    /**
+     * @throws void
+     */
     #[Override]
     public function permitsRun(InputInterface $input, SymfonyStyle $symfonyStyle): bool
     {
         $unpricedModels = $this->unpricedModels();
-        if ([] === $unpricedModels) {
+        if ([] === $unpricedModels || $this->subscriptionWithoutBudget()) {
             return true;
         }
 
         $errorStyle = $symfonyStyle->getErrorStyle();
-        $errorStyle->warning(\sprintf(
-            'No published pricing for the configured model(s): %s. Cost reporting will show $0.00 for these — correct for local or self-hosted models (e.g. Ollama, LM Studio); otherwise the name is likely a typo or an unlisted model.',
-            implode(', ', $unpricedModels),
-        ));
+        $errorStyle->warning(UnpricedModelNotice::forRun($unpricedModels, $this->cliAgent));
 
         if (null === $this->maxCostUsd) {
             return true;
@@ -56,13 +57,21 @@ final readonly class UnpricedModelBudgetGuard implements UnpricedModelBudgetGuar
             return $errorStyle->confirm('Continue anyway, knowing the cost budget will not be enforced?', false);
         }
 
-        $errorStyle->error('Refusing to start a budgeted audit with an unpriceable model in non-interactive mode. Configure a model with published pricing, or remove audit.budget.max_cost_usd.');
+        $errorStyle->error(UnpricedModelNotice::forBudgetRefusal($this->cliAgent));
 
         return false;
     }
 
+    private function subscriptionWithoutBudget(): bool
+    {
+        return null !== $this->cliAgent && null === $this->maxCostUsd;
+    }
+
+    /**
+     * @throws void
+     */
     #[Override]
-    public function warnWhenBudgetCannotBeEnforced(LoggerInterface $logger): void
+    public function assertUnattendedRunPermitted(LoggerInterface $logger): void
     {
         $unpricedModels = $this->unpricedModels();
         if (null === $this->maxCostUsd || [] === $unpricedModels) {

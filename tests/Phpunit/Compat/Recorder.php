@@ -25,7 +25,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat\Scenario\ScenarioCatalog;
 /**
  * What `tools/Compat/record.php` does for the checkout it autoloads: records
  * scenarios into `Fixture/<release>/`, refuses the ones it cannot record
- * there, and writes and seals `environment.json`.
+ * there and writes and seals `environment.json`.
  */
 final readonly class Recorder
 {
@@ -45,7 +45,7 @@ final readonly class Recorder
     ) {}
 
     /**
-     * Records each scenario, or notes why it cannot, and seals the result.
+     * Records each scenario (or notes why it cannot) and seals the result.
      *
      * @param list<string> $names
      *
@@ -83,11 +83,9 @@ final readonly class Recorder
     }
 
     /**
-     * Why this checkout cannot record the scenario here, if it cannot: a
-     * release that saves a report through a temporary file and a rename
-     * replaces the discard device it writes to, so a scenario writing to it is
-     * recorded only by a process that cannot write `/dev`, or from a release
-     * that writes a device in place.
+     * Returns why this checkout cannot record the scenario here, or null. A
+     * scenario writing to the discard device is recorded only by a process
+     * that cannot write `/dev` or from a release that writes a device in place.
      */
     public function refusal(Scenario $scenario): ?string
     {

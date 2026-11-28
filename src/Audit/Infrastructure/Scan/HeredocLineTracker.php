@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan;
 
 /**
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  *
  * Detects a heredoc/nowdoc opener and its closing identifier, so the caller
  * retains the whole body verbatim instead of line-classifying it.
@@ -51,7 +51,7 @@ final readonly class HeredocLineTracker
         return [null, $openParenDepth, $openStringDelimiter];
     }
 
-    // Matched at line start, not column 0: PHP's flexible heredoc syntax (7.3+) allows an indented closing identifier.
+    // Matched at line start, not column 0: PHP allows an indented closing identifier.
     private function closeTrailer(string $line, string $identifier): ?string
     {
         if (1 !== preg_match(\sprintf('/^\s*%s(?<trailer>%s)$/', $identifier, self::VALID_CLOSING_TRAILER), $line, $matches)) {

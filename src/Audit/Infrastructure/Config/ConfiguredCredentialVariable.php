@@ -15,25 +15,25 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config;
 
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MalformedProjectConfigException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\UnresolvableConfigPathException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\WorkloadIdentity\WorkloadIdentityFederation;
 
 /**
- * Which environment variable the user's configuration reads the API key from,
- * so the credential commands default to the same name the audit will look up
- * instead of asking the user to repeat it. A configuration that is missing,
- * unreadable or not yet written simply has no answer.
+ * Which environment variable the user's configuration reads the API key from;
+ * none for a configuration that is missing or unreadable.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class ConfiguredCredentialVariable
 {
     public function __construct(
         private XdgConfigPathResolver $xdgConfigPathResolver,
         private StandaloneConfigFileReader $standaloneConfigFileReader = new StandaloneConfigFileReader(),
+        private ?WorkloadIdentityFederation $workloadIdentityFederation = null,
     ) {}
 
     /**
-     * Why the directory the configuration lives under cannot be used — a
-     * relative `SYMFONY_SECURITY_AUDITOR_HOME` — or null when it can.
+     * Returns why the configuration's directory cannot be used (a relative
+     * `SYMFONY_SECURITY_AUDITOR_HOME`), or null when it can.
      */
     public function applicationHomeRefusal(): ?string
     {
@@ -46,9 +46,8 @@ final readonly class ConfiguredCredentialVariable
     }
 
     /**
-     * The placeholder the configuration reads the key through — the key of the
-     * platform `provider:` selects when several are configured — or null for
-     * a literal key, a platform needing none, or no configuration at all.
+     * Returns the placeholder the configuration reads the key of the platform
+     * `provider:` selects through, else null.
      */
     public function placeholder(): ?EnvPlaceholder
     {
@@ -61,6 +60,46 @@ final readonly class ConfiguredCredentialVariable
         $apiKey = PlatformApiKey::valueForProvider($platform, $this->activeProvider($parsed));
 
         return null !== $apiKey ? EnvPlaceholder::in($apiKey) : null;
+    }
+
+    public function platformNeedsNoApiKey(): bool
+    {
+        $parsed = $this->parsedConfig();
+        $platform = $parsed['platform'] ?? null;
+
+        if (!\is_array($platform) || [] === $platform) {
+            return false;
+        }
+
+        $block = PlatformApiKey::blockForProvider($platform, $this->activeProvider($parsed));
+
+        return null !== $block && null === PlatformApiKey::valueIn($block);
+    }
+
+    /**
+     * Returns the provider `provider:` selects, else the only platform the
+     * configuration declares, else null. An `anthropic` provider names the
+     * workload identity federation it signs in with, when one is given.
+     */
+    public function provider(): ?ConfiguredProvider
+    {
+        $parsed = $this->parsedConfig();
+        $platform = $parsed['platform'] ?? null;
+        if (!\is_array($platform)) {
+            return null;
+        }
+
+        $name = $this->activeProvider($parsed) ?? (1 === \count($platform) ? (string) array_key_first($platform) : null);
+        if (null === $name) {
+            return null;
+        }
+
+        return ConfiguredProvider::of(
+            $name,
+            $parsed,
+            PlatformApiKey::blockForProvider($platform, $name) ?? [],
+            WorkloadIdentityFederation::PLATFORM === $name ? $this->workloadIdentityFederation?->credentialName() : null,
+        );
     }
 
     /**

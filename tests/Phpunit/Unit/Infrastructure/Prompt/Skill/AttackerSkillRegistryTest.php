@@ -42,6 +42,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\Sonat
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\TemplateAttackerSkill;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\TrustBoundaryAttackerSkill;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\TwigExtensionAttackerSkill;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\UseCaseAttackerSkill;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\VoterAttackerSkill;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\WebhookConsumerAttackerSkill;
 
@@ -78,6 +79,7 @@ final class AttackerSkillRegistryTest extends TestCase
         yield 'sonata_admin' => [new SonataAdminAttackerSkill(), ProjectFileType::SONATA_ADMIN, 45, 'sonata_admin'];
         yield 'voter' => [new VoterAttackerSkill(), ProjectFileType::VOTER, 50, 'voter'];
         yield 'webhook_consumer' => [new WebhookConsumerAttackerSkill(), ProjectFileType::WEBHOOK_CONSUMER, 60, 'webhook_consumer'];
+        yield 'use_case' => [new UseCaseAttackerSkill(), ProjectFileType::USE_CASE, 65, 'use_case'];
         yield 'messenger_handler' => [new MessengerHandlerAttackerSkill(), ProjectFileType::MESSENGER_HANDLER, 70, 'messenger_handler'];
         yield 'event_subscriber' => [new EventSubscriberAttackerSkill(), ProjectFileType::EVENT_SUBSCRIBER, 80, 'event_subscriber'];
         yield 'normalizer' => [new NormalizerAttackerSkill(), ProjectFileType::NORMALIZER, 90, 'normalizer'];
@@ -111,7 +113,7 @@ final class AttackerSkillRegistryTest extends TestCase
 
         $output = $attackerSkillRegistry->render([], emitAll: true);
 
-        self::assertSame(25, substr_count($output, '<skills role="'));
+        self::assertSame(26, substr_count($output, '<skills role="'));
     }
 
     public function test_it_emits_blocks_in_attack_surface_priority_order(): void
@@ -134,6 +136,7 @@ final class AttackerSkillRegistryTest extends TestCase
             'sonata_admin',
             'voter',
             'webhook_consumer',
+            'use_case',
             'messenger_handler',
             'event_subscriber',
             'normalizer',
@@ -181,6 +184,7 @@ final class AttackerSkillRegistryTest extends TestCase
         yield 'easyadmin_crud' => [ProjectFileType::EASYADMIN_CRUD, ['controller_easyadmin']];
         yield 'voter' => [ProjectFileType::VOTER, ['voter']];
         yield 'webhook_consumer' => [ProjectFileType::WEBHOOK_CONSUMER, ['webhook_consumer']];
+        yield 'use_case' => [ProjectFileType::USE_CASE, ['use_case']];
         yield 'messenger_handler' => [ProjectFileType::MESSENGER_HANDLER, ['messenger_handler']];
         yield 'event_subscriber' => [ProjectFileType::EVENT_SUBSCRIBER, ['event_subscriber']];
         yield 'normalizer' => [ProjectFileType::NORMALIZER, ['normalizer']];
@@ -282,14 +286,9 @@ final class AttackerSkillRegistryTest extends TestCase
     }
 
     /**
-     * Symfony Messenger's real default serializer (when `serializer` is
-     * omitted, the overwhelmingly common case) is native PHP
-     * `serialize()`/`unserialize()` via `messenger.transport.native_php_serializer`
-     * — `messenger.transport.symfony_serializer` is an explicit, safer
-     * opt-in, never the default. Confirmed against
-     * `vendor/symfony/framework-bundle/DependencyInjection/FrameworkExtension.php`'s
-     * `default_serializer` config node, whose default value is literally
-     * `messenger.transport.native_php_serializer`.
+     * Messenger's default serializer is native PHP `serialize()`
+     * (`messenger.transport.native_php_serializer`);
+     * `messenger.transport.symfony_serializer` is an opt-in.
      */
     public function test_config_skill_does_not_claim_the_symfony_serializer_is_messengers_default(): void
     {
@@ -308,13 +307,9 @@ final class AttackerSkillRegistryTest extends TestCase
     }
 
     /**
-     * `Email::subject()` RFC-2047-encodes an embedded newline into the
-     * header body, and `Email::from()`/`addBcc()` either strip control
-     * characters or throw `InvalidArgumentException` for them — verified
-     * directly against a real `symfony/mime` `Email` instance. Unconditionally
-     * flagging these calls as header injection is a broad false positive for
-     * one of the most common real-world Mailer patterns (a dynamic subject
-     * or reply-to on a transactional email).
+     * `Email::subject()` encodes an embedded newline and `Email::from()` or
+     * `addBcc()` strip or refuse control characters, so these calls are no
+     * header injection by themselves.
      */
     public function test_php_skill_does_not_unconditionally_flag_symfony_mailer_header_fields(): void
     {
@@ -324,10 +319,7 @@ final class AttackerSkillRegistryTest extends TestCase
     }
 
     /**
-     * EasyAdminBundle's real field/action permission method is `setPermission()`
-     * (`Field::new('x')->setPermission('ROLE_ADMIN')`,
-     * `$actions->setPermission(Action::DELETE, 'ROLE_SUPER_ADMIN')`) — confirmed
-     * against the bundle's published security documentation.
+     * EasyAdminBundle's field and action permission method is `setPermission()`.
      */
     public function test_easyadmin_skill_references_the_real_permission_method(): void
     {
@@ -349,5 +341,47 @@ final class AttackerSkillRegistryTest extends TestCase
         $block = (new ControllerAttackerSkill())->block();
 
         self::assertStringContainsString('a non-GET route cannot be hijacked this way.', $block);
+    }
+
+    public function test_controller_trust_boundary_skill_does_not_wave_off_absolute_urls_the_router_builds(): void
+    {
+        $block = (new ControllerTrustBoundaryAttackerSkill())->block();
+
+        self::assertStringNotContainsString('the configured request context, not a manually read `Host` header', $block);
+    }
+
+    public function test_controller_trust_boundary_skill_hunts_links_the_router_builds_from_the_request_host(): void
+    {
+        $block = (new ControllerTrustBoundaryAttackerSkill())->block();
+
+        self::assertStringContainsString('Report as `host_header_injection`.', $block);
+    }
+
+    public function test_controller_trust_boundary_skill_does_not_flag_links_built_from_the_configured_default_uri(): void
+    {
+        $block = (new ControllerTrustBoundaryAttackerSkill())->block();
+
+        self::assertStringContainsString('`framework.router.default_uri`', $block);
+    }
+
+    public function test_controller_trust_boundary_skill_hunts_only_router_links_the_request_itself_returns_or_sends(): void
+    {
+        $block = (new ControllerTrustBoundaryAttackerSkill())->block();
+
+        self::assertStringContainsString("with `UrlGeneratorInterface::ABSOLUTE_URL` in the PHP that handles the request and returns or sends the link, or by Twig's `url()` in a template that request renders,", $block);
+    }
+
+    public function test_controller_trust_boundary_skill_caps_the_confidence_of_a_router_link_while_trusted_hosts_cannot_be_seen(): void
+    {
+        $block = (new ControllerTrustBoundaryAttackerSkill())->block();
+
+        self::assertStringContainsString('Unless you can see that `framework.trusted_hosts` is unset, in a configuration file of the chunk or one you read, set `confidence` no higher than 0.6 and name that unverified setting in `attack_vector`.', $block);
+    }
+
+    public function test_controller_trust_boundary_skill_does_not_flag_a_link_in_a_mail_the_messenger_worker_renders(): void
+    {
+        $block = (new ControllerTrustBoundaryAttackerSkill())->block();
+
+        self::assertStringContainsString("- Twig's `url()` in the template of a `TemplatedEmail`, unless the code handling the request visibly renders that template itself (`renderView()`, `Environment::render()`): a mail sent through Messenger is rendered by the worker, where `framework.router.default_uri` applies.", $block);
     }
 }

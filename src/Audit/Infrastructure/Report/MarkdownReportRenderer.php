@@ -18,9 +18,17 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditReport;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilitySeverity;
 
-/** @internal not part of the BC promise — see docs/versioning.md */
+/** @internal not part of the BC promise, see docs/versioning.md */
 final readonly class MarkdownReportRenderer implements ReportRendererInterface
 {
+    /**
+     * @param ?string $subscription the subscription a coding agent's CLI runs the audit on, which is not priced per call
+     */
+    public function __construct(
+        private ?string $subscription = null,
+        private BilledSubscriptionHolder $billedSubscriptionHolder = new BilledSubscriptionHolder(),
+    ) {}
+
     #[Override]
     public function format(): string
     {
@@ -43,12 +51,11 @@ final readonly class MarkdownReportRenderer implements ReportRendererInterface
                 number_format($auditReport->durationSeconds(), 1, '.', ''),
             ),
             \sprintf(
-                '**Tokens:** %s in / %s out · **Model:** %s · **Cost:** $%s (%s)',
+                '**Tokens:** %s in / %s out · **Model:** %s · **Cost:** %s',
                 number_format($cost->inputTokens()),
                 number_format($cost->outputTokens()),
                 '' === $cost->primaryModel() ? 'unknown model' : MarkdownTextEscaper::fences($cost->primaryModel()),
-                number_format($cost->estimatedCostUsd(), 4, '.', ''),
-                $cost->hasPublishedPricing() ? 'published rates' : 'no published pricing, or a self-hosted model',
+                MarkdownTextEscaper::fences(CostLine::of($cost, $this->subscription, $this->billedSubscriptionHolder->billedSubscription())),
             ),
             '',
             \sprintf(

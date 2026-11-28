@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\LLM;
 
+use Generator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -25,6 +26,8 @@ use Symfony\AI\Platform\Result\InMemoryRawResult;
 use Symfony\AI\Platform\Result\MultiPartResult;
 use Symfony\AI\Platform\Result\RawHttpResult;
 use Symfony\AI\Platform\Result\RawResultInterface;
+use Symfony\AI\Platform\Result\ResultInterface;
+use Symfony\AI\Platform\Result\StreamResult;
 use Symfony\AI\Platform\Result\TextResult;
 use Symfony\AI\Platform\Result\ToolCall;
 use Symfony\AI\Platform\Result\ToolCallResult;
@@ -36,12 +39,15 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\TokenUsageSnapshot;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformAccountingConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformResultExtractor;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\LLM\Fixture\FailingResultConverter;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\LLM\Fixture\ReportedUsageExtractor;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\LLM\Fixture\UnreadableResponse;
 
 final class PlatformResultExtractorTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private const int ESTIMATED_INPUT_TOKENS = 999;
 
     /**
@@ -80,6 +86,12 @@ final class PlatformResultExtractorTest extends TestCase
         yield 'cache reads win over a differing aggregate of cached tokens' => [new TokenUsage(promptTokens: 10000, completionTokens: 200, cachedTokens: 9500, cacheReadTokens: 9000, totalTokens: 10200), [1000, 200, 9000, 0]];
         yield 'a prompt that is entirely cached' => [new TokenUsage(promptTokens: 9000, completionTokens: 200, cachedTokens: 9000, totalTokens: 9200), [0, 200, 9000, 0]];
         yield 'cached tokens that cannot fit inside the prompt' => [new TokenUsage(promptTokens: 8999, completionTokens: 200, cachedTokens: 9000, totalTokens: 9199), [8999, 200, 0, 0]];
+        yield 'cached tokens and cache writes OpenAI counts inside the prompt' => [new TokenUsage(promptTokens: 10000, completionTokens: 200, cachedTokens: 6000, cacheCreationTokens: 3000, totalTokens: 10200), [1000, 200, 6000, 3000]];
+        yield 'cache writes OpenAI counts inside the prompt before any cache read' => [new TokenUsage(promptTokens: 10000, completionTokens: 2000, cachedTokens: 0, cacheCreationTokens: 3000, totalTokens: 12000), [7000, 2000, 0, 3000]];
+        yield 'cache reads and writes that cannot fit inside the prompt' => [new TokenUsage(promptTokens: 10000, completionTokens: 200, cachedTokens: 8000, cacheCreationTokens: 3000, totalTokens: 10200), [10000, 200, 0, 3000]];
+        yield 'cached tokens Gemini counts inside the prompt beside thinking tokens counted apart' => [new TokenUsage(promptTokens: 10000, completionTokens: 200, thinkingTokens: 5000, cachedTokens: 4000, totalTokens: 15200), [6000, 5200, 4000, 0]];
+        yield 'cache reads and writes a total without a completion has just room for beside the prompt' => [new TokenUsage(promptTokens: 10000, cachedTokens: 9300, cacheCreationTokens: 300, cacheReadTokens: 9000, totalTokens: 19300), [10000, 0, 9000, 300]];
+        yield 'cache reads and writes a total without a completion leaves one token short of room for beside the prompt' => [new TokenUsage(promptTokens: 10000, cachedTokens: 6000, cacheCreationTokens: 3000, totalTokens: 18999), [1000, 0, 6000, 3000]];
         yield 'no cached tokens' => [new TokenUsage(promptTokens: 10000, completionTokens: 200, totalTokens: 10200), [10000, 200, 0, 0]];
         yield 'cache reads and writes counted apart from the prompt' => [new TokenUsage(promptTokens: 1000, completionTokens: 200, cachedTokens: 9000, cacheCreationTokens: 0, cacheReadTokens: 9000), [1000, 200, 9000, 0]];
         yield 'cache reads and writes counted apart from the prompt with a total' => [new TokenUsage(promptTokens: 10000, completionTokens: 200, cachedTokens: 9300, cacheCreationTokens: 300, cacheReadTokens: 9000, totalTokens: 19500), [10000, 200, 9000, 300]];
@@ -234,13 +246,9 @@ final class PlatformResultExtractorTest extends TestCase
     }
 
     /**
-     * A negative count is a compromised or malfunctioning provider response.
-     * `$tokenUsageRecorder` is optional and defaults to `null`
-     * ({@see PlatformAccountingConfig}),
-     * so this guard must reject the value itself rather than relying on the
-     * recorder's own validation — every caller depends on it running before
-     * the value ever reaches `RateLimiterInterface::record()`, whose
-     * mutable window counters have no lower bound of their own.
+     * The extractor refuses a negative count itself: `$tokenUsageRecorder` is
+     * optional ({@see PlatformAccountingConfig}) and
+     * `RateLimiterInterface::record()` has no lower bound.
      *
      * @throws NegativeTokenCountException
      */
@@ -250,7 +258,7 @@ final class PlatformResultExtractorTest extends TestCase
         $platformResultExtractor = new PlatformResultExtractor(null);
 
         $this->expectException(NegativeTokenCountException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageContaining($expectedMessage);
 
         $platformResultExtractor->extractTokens($this->deferredResultWithTokenUsage($tokenUsage), self::ESTIMATED_INPUT_TOKENS);
     }
@@ -393,11 +401,30 @@ final class PlatformResultExtractorTest extends TestCase
         self::assertSame('end_turn', $stopReason);
     }
 
-    public function test_it_returns_null_when_the_result_carries_no_finish_reason(): void
+    /**
+     * @return iterable<string, array{0: ResultInterface, 1: string}>
+     */
+    public static function answersWithoutFinishReason(): iterable
+    {
+        yield 'a stream handed back unread' => [new StreamResult((static fn (): Generator => yield from [])()), 'empty_content'];
+        yield 'an empty text' => [new TextResult(''), 'end_turn'];
+        yield 'a tool call' => [new ToolCallResult([new ToolCall('call_1', 'lookup')]), 'end_turn'];
+        yield 'text and tool calls' => [new MultiPartResult([new TextResult('')]), 'end_turn'];
+    }
+
+    #[DataProvider('answersWithoutFinishReason')]
+    public function test_an_answer_without_finish_reason_is_no_verdict_only_when_it_cannot_be_read(ResultInterface $result, string $expectedStopReason): void
     {
         $platformResultExtractor = new PlatformResultExtractor(null);
 
-        self::assertNull($platformResultExtractor->extractStopReason($this->deferredResult()));
+        self::assertSame($expectedStopReason, $platformResultExtractor->extractStopReason(new DeferredResult(new PlainConverter($result), new InMemoryRawResult())));
+    }
+
+    public function test_it_reads_an_answer_that_carries_no_finish_reason_as_ended_by_the_model(): void
+    {
+        $platformResultExtractor = new PlatformResultExtractor(null);
+
+        self::assertSame('end_turn', $platformResultExtractor->extractStopReason($this->deferredResult()));
     }
 
     public function test_it_warns_when_the_response_was_truncated_by_the_output_token_limit(): void

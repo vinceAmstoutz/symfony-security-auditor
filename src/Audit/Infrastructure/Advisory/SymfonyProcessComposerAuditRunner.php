@@ -20,29 +20,30 @@ use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\Exception\AdvisorySourceUnavailableException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\EmbeddedComposer;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\Exception\BridgeInstallationFailedException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\UnresolvableConfigPathException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPathResolver;
 
 use function Symfony\Component\String\u;
 
 /**
- * Runs `composer audit --format=json --locked` via symfony/process. Composer's
- * exit code is non-zero whenever advisories are found, so we only treat a failure
- * as fatal when stdout is empty (the JSON is the contract).
+ * Runs `composer audit --format=json --locked`. Fails only on an empty stdout:
+ * composer exits non-zero whenever it finds an advisory.
  *
- * `--no-scripts` and `--no-plugins` are mandatory, not tidiness: composer runs
- * inside the audited project, which is untrusted, and would otherwise dispatch
- * that project's `pre-command-run` script and activate the plugins in its
- * `vendor/`. Either is arbitrary command execution on the audit host. Neither
- * flag changes what `audit --locked` reports, since the advisory check reads
- * `composer.lock`.
+ * `--no-scripts` and `--no-plugins` keep the untrusted project's scripts and
+ * `vendor/` plugins from running on the audit host.
  *
- * @internal not part of the BC promise — see docs/versioning.md
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class SymfonyProcessComposerAuditRunner implements ComposerAuditRunnerInterface
 {
     public const int DEFAULT_TIMEOUT_SECONDS = 60;
 
+    private const array AUDIT_ARGUMENTS = ['audit', '--format=json', '--locked', '--no-interaction', '--no-scripts', '--no-plugins'];
+
     /**
-     * @param ?Closure(string): Process $processBuilder defaults to the standard composer-audit command; tests inject a stub
+     * @param ?Closure(string): Process $processBuilder defaults to {@see self::defaultProcessBuilder()}
      */
     public function __construct(
         private float $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS,
@@ -54,10 +55,28 @@ final readonly class SymfonyProcessComposerAuditRunner implements ComposerAuditR
      */
     public static function defaultProcessBuilder(): Closure
     {
-        return static fn (string $path): Process => new Process(
-            ['composer', 'audit', '--format=json', '--locked', '--no-interaction', '--no-scripts', '--no-plugins'],
-            $path,
-        );
+        return static fn (string $path): Process => new Process(['composer', ...self::AUDIT_ARGUMENTS], $path);
+    }
+
+    /**
+     * Runs the bundled Composer, unpacked where `init` unpacks it, so the
+     * audited directory holds none of it.
+     *
+     * @return Closure(string): Process the closure throws {@see AdvisorySourceUnavailableException} when the bundled Composer cannot be unpacked or no home directory resolves
+     */
+    public static function embeddedProcessBuilder(EmbeddedComposer $embeddedComposer, XdgConfigPathResolver $xdgConfigPathResolver): Closure
+    {
+        return static function (string $path) use ($embeddedComposer, $xdgConfigPathResolver): Process {
+            try {
+                $process = $embeddedComposer->process(\sprintf('%s/.composer', $xdgConfigPathResolver->dataDir()), self::AUDIT_ARGUMENTS);
+            } catch (BridgeInstallationFailedException|UnresolvableConfigPathException $exception) {
+                throw AdvisorySourceUnavailableException::forProcessSetupFailure($exception);
+            }
+
+            $process->setWorkingDirectory($path);
+
+            return $process;
+        };
     }
 
     #[Override]

@@ -115,10 +115,6 @@ final class AuditContextTest extends TestCase
     }
 
     /**
-     * A fingerprint accepted twice in the baseline (two distinct originally
-     * accepted findings sharing the same fingerprint) grants two credits —
-     * `array_count_values()`-style budgeting, not plain membership.
-     *
      * @throws InvalidAuditContextException
      */
     public function test_it_grants_one_credit_per_repeated_occurrence_of_an_accepted_fingerprint(): void
@@ -222,6 +218,27 @@ final class AuditContextTest extends TestCase
         $auditContext->recordBaselineSkippedFinding($second);
 
         self::assertSame([$vulnerability, $second], $auditContext->baselineSkippedFindings());
+    }
+
+    /**
+     * @throws InvalidAuditContextException
+     * @throws InvalidCodeLocationException
+     * @throws InvalidVulnerabilityClassificationException
+     * @throws InvalidVulnerabilityNarrativeException
+     */
+    public function test_it_lists_the_baseline_skipped_findings_of_one_fingerprint(): void
+    {
+        $auditContext = AuditContext::forProject($this->tmpDir);
+        $first = $this->makeVulnerability('first', VulnerabilitySeverity::HIGH);
+        $second = $this->makeVulnerability('second', VulnerabilitySeverity::LOW);
+        $firstAgain = $this->makeVulnerability('first', VulnerabilitySeverity::LOW);
+
+        $auditContext->recordBaselineSkippedFinding($first);
+        $auditContext->recordBaselineSkippedFinding($second);
+        $auditContext->recordBaselineSkippedFinding($firstAgain);
+
+        self::assertSame([$first, $firstAgain], $auditContext->baselineSkippedFindingsWith($first->fingerprint()));
+        self::assertSame([], $auditContext->baselineSkippedFindingsWith('SSA-000000000000'));
     }
 
     /**
@@ -394,15 +411,11 @@ final class AuditContextTest extends TestCase
     {
         $auditContext = AuditContext::forProject($this->tmpDir);
 
-        // critical + validated → included
         $vulnerability = $this->makeVulnerability('cv', VulnerabilitySeverity::CRITICAL)
             ->withReviewerValidation(true);
-        // critical + NOT validated → excluded
         $criticalUnvalidated = $this->makeVulnerability('cu', VulnerabilitySeverity::CRITICAL);
-        // high + validated → excluded (not critical)
         $highValidated = $this->makeVulnerability('hv', VulnerabilitySeverity::HIGH)
             ->withReviewerValidation(true);
-        // high + NOT validated → excluded
         $highUnvalidated = $this->makeVulnerability('hu', VulnerabilitySeverity::HIGH);
 
         $auditContext->addVulnerability($vulnerability);
@@ -445,6 +458,32 @@ final class AuditContextTest extends TestCase
      * @throws InvalidAuditContextException
      * @throws InvalidVulnerabilityNarrativeException
      */
+    public function test_it_lists_the_current_vulnerabilities_of_one_file(): void
+    {
+        $auditContext = AuditContext::forProject($this->tmpDir);
+        $removed = $this->makeVulnerability('a', VulnerabilitySeverity::HIGH);
+        $replaced = $this->makeVulnerability('a', VulnerabilitySeverity::LOW, VulnerabilityType::XSS);
+        $elsewhere = $this->makeVulnerability('b', VulnerabilitySeverity::HIGH);
+        $kept = $this->makeVulnerability('a', VulnerabilitySeverity::HIGH, VulnerabilityType::SSRF);
+        foreach ([$removed, $replaced, $elsewhere, $kept] as $vulnerability) {
+            $auditContext->addVulnerability($vulnerability);
+        }
+
+        $validated = $replaced->withReviewerValidation(true);
+        $auditContext->replaceVulnerability($validated);
+        $auditContext->removeVulnerability($removed->id());
+        $auditContext->removeVulnerability('VULN-00000000');
+
+        self::assertSame([$replaced->id() => $validated, $kept->id() => $kept], $auditContext->vulnerabilitiesIn('src/a.php'));
+        self::assertSame([], $auditContext->vulnerabilitiesIn('src/c.php'));
+    }
+
+    /**
+     * @throws InvalidCodeLocationException
+     * @throws InvalidVulnerabilityClassificationException
+     * @throws InvalidAuditContextException
+     * @throws InvalidVulnerabilityNarrativeException
+     */
     public function test_it_replaces_vulnerability_by_id(): void
     {
         $auditContext = AuditContext::forProject($this->tmpDir);
@@ -474,7 +513,7 @@ final class AuditContextTest extends TestCase
             ->withReviewerValidation(true); // score 10
         $high = $this->makeVulnerability('v2', VulnerabilitySeverity::HIGH)
             ->withReviewerValidation(true); // score 7
-        $notValidated = $this->makeVulnerability('v3', VulnerabilitySeverity::CRITICAL); // not counted
+        $notValidated = $this->makeVulnerability('v3', VulnerabilitySeverity::CRITICAL);
 
         $auditContext->addVulnerability($vulnerability);
         $auditContext->addVulnerability($high);

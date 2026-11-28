@@ -21,15 +21,21 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
+use ReflectionProperty;
 use Symfony\AI\Platform\Bridge\Anthropic\ModelCatalog as AnthropicModelCatalog;
 use Symfony\AI\Platform\PlatformInterface;
+use Symfony\AI\Platform\PlatformOptions;
 use Symfony\AI\Platform\Test\MockPlatformFactory;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Test\TestContainer;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Exception\InvalidTypeException;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -56,18 +62,25 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Budget\BudgetTracker;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Budget\Exception\BudgetExceededException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Exception\NegativeTokenCountException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\AuditPipeline;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\CandidateFindingSource;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\AuditStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\DependencyExpansionStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\MappingStage;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\ProjectProfileStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Telemetry\TokenUsageRecorder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\UseCase\EstimateAuditCostUseCase;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\UseCase\RunAuditUseCase;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Configuration\CustomAttackerSkill;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Configuration\ToolsScope;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditContextException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditCostException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidTokenUsageException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMRequestTooLargeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditContext;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditCost;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditReport;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFileType;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\AdvisoryDatabaseInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\AttackerCacheInterface;
@@ -96,6 +109,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\FilesystemRe
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\FilesystemTriageMemoryStore;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\NullAttackerCache;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\NullReviewerCache;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\NonLocalPlatformEndpointException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PricingPlatformPass;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\GitTrackedIgnoredFiles;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\NullSecretScrubber;
@@ -104,15 +118,22 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\Inva
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\TransientLLMFailureException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ModelSetting;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RateLimit\NullRateLimiter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RateLimit\TokenBucketRateLimiter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SymfonyAiLLMClient;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelNotice;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\AttackerPromptBuilder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\CompositeReviewerFeedbackProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\ReviewerFeedbackHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\ReviewerPromptBuilder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\AttackerSkillRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\ConfiguredAttackerSkill;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ConsoleReportRenderer;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\HtmlReportRenderer;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\MarkdownReportRenderer;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportRendererInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\MemoizedStaticPreScanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\NestingDepthGuard;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\PhpParserControllerAccessControlParser;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\PhpParserFormBindingParser;
@@ -121,14 +142,19 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexCodeSlic
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexStaticPreScanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\SarifImportingPreScanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\RunRefusedException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\OutputFormat;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuardInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\SymfonySecurityAuditorBundle;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\Bundle\Fixture\OptionsRecordingPlatform;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\Bundle\Fixture\PassThroughLLMClient;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\Bundle\Fixture\UsageReportingLLMClient;
 
 final class SymfonySecurityAuditorBundleTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private string $tmpDir;
 
     private ?Kernel $bootedKernel = null;
@@ -140,6 +166,15 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         $kernel = $this->boot(['model' => 'gpt-4o']);
 
         self::assertInstanceOf(AuditCommand::class, $this->getPrivateService($kernel, AuditCommand::class));
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_the_application_console_offers_no_audit_fix_command(): void
+    {
+        $application = new Application($this->boot(['model' => 'gpt-4o']));
+
+        self::assertFalse($application->has('audit:fix'));
     }
 
     #[RunInSeparateProcess]
@@ -161,6 +196,22 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         self::assertNotFalse($auditIndex);
         self::assertGreaterThan($mappingIndex, $dependencyExpansionIndex);
         self::assertLessThan($auditIndex, $dependencyExpansionIndex);
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_bundle_profiles_the_project_right_after_mapping_it(): void
+    {
+        $kernel = $this->boot(['model' => 'gpt-4o']);
+
+        $auditPipeline = $this->getPrivateService($kernel, AuditPipeline::class);
+        self::assertInstanceOf(AuditPipeline::class, $auditPipeline);
+
+        $stageClasses = array_map(static fn (object $stage): string => $stage::class, $auditPipeline->stages());
+
+        $mappingPosition = array_search(MappingStage::class, $stageClasses, true);
+        self::assertIsInt($mappingPosition);
+        self::assertSame([MappingStage::class, ProjectProfileStage::class], \array_slice($stageClasses, $mappingPosition, 2));
     }
 
     #[RunInSeparateProcess]
@@ -199,7 +250,319 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         $llmClient->complete('sys', 'usr');
 
         self::assertArrayNotHasKey('response_format', OptionsRecordingPlatform::$lastOptions);
-        self::assertSame(4096, OptionsRecordingPlatform::$lastOptions['max_tokens']);
+        self::assertSame(4096, OptionsRecordingPlatform::$lastOptions[PlatformOptions::MAX_OUTPUT_TOKENS]);
+    }
+
+    /**
+     * @throws LLMProviderException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_an_output_cap_the_configuration_sets_reaches_a_model_other_than_claude(): void
+    {
+        $kernel = $this->boot(['model' => 'gpt-5.6', 'max_output_tokens' => 8000], registerPlatform: false, registerHostServices: $this->servedBy('openai'));
+        $llmClient = $this->getPrivateService($kernel, LLMClientInterface::class);
+        self::assertInstanceOf(LLMClientInterface::class, $llmClient);
+
+        $llmClient->complete('sys', 'usr');
+
+        self::assertSame(8000, OptionsRecordingPlatform::$lastOptions[PlatformOptions::MAX_OUTPUT_TOKENS] ?? null);
+    }
+
+    /**
+     * @throws LLMProviderException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_an_attacker_output_cap_the_configuration_sets_reaches_an_attacker_model_other_than_claude(): void
+    {
+        $kernel = $this->boot(['model' => 'gpt-5.6', 'attacker_max_output_tokens' => 8192], registerPlatform: false, registerHostServices: $this->servedBy('openai'));
+        $llmClient = $this->getPrivateService($kernel, 'security_auditor.attacker_client');
+        self::assertInstanceOf(LLMClientInterface::class, $llmClient);
+
+        $llmClient->complete('sys', 'usr');
+
+        self::assertSame(8192, OptionsRecordingPlatform::$lastOptions[PlatformOptions::MAX_OUTPUT_TOKENS] ?? null);
+    }
+
+    /**
+     * @throws LLMProviderException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_a_reviewer_output_cap_the_configuration_sets_reaches_a_reviewer_model_other_than_claude(): void
+    {
+        $kernel = $this->boot(['model' => 'gpt-5.6', 'reviewer_max_output_tokens' => 2048], registerPlatform: false, registerHostServices: $this->servedBy('openai'));
+        $llmClient = $this->getPrivateService($kernel, 'security_auditor.reviewer_client');
+        self::assertInstanceOf(LLMClientInterface::class, $llmClient);
+
+        $llmClient->complete('sys', 'usr');
+
+        self::assertSame(2048, OptionsRecordingPlatform::$lastOptions[PlatformOptions::MAX_OUTPUT_TOKENS] ?? null);
+    }
+
+    /**
+     * @throws LLMProviderException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_an_attacker_output_cap_the_configuration_sets_reaches_a_cheap_escalation_model_other_than_claude(): void
+    {
+        $kernel = $this->boot([
+            'model' => 'claude-opus-5-5',
+            'attacker_max_output_tokens' => 8192,
+            'audit' => ['escalation' => ['enabled' => true, 'cheap_model' => 'gpt-5.6-mini']],
+        ], registerPlatform: false, registerHostServices: $this->servedBy('openai'));
+        $llmClient = $this->getPrivateService($kernel, 'security_auditor.cheap_attacker_client');
+        self::assertInstanceOf(LLMClientInterface::class, $llmClient);
+
+        $llmClient->complete('sys', 'usr');
+
+        self::assertSame(8192, OptionsRecordingPlatform::$lastOptions[PlatformOptions::MAX_OUTPUT_TOKENS] ?? null);
+    }
+
+    /**
+     * @throws LLMProviderException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(8000)]
+    public function test_the_auditor_runs_on_the_claude_code_cli_its_cli_agent_names(): void
+    {
+        $kernel = $this->boot(['model' => 'opus', 'cli_agent' => ['platform' => 'claudecode', 'cli_binary' => $this->fakeClaudeCli()]], registerPlatform: false);
+        $llmClient = $this->getPrivateService($kernel, LLMClientInterface::class);
+        self::assertInstanceOf(LLMClientInterface::class, $llmClient);
+
+        self::assertSame('OK', $llmClient->complete('sys', 'usr')->content());
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_a_cli_agent_dry_run_says_the_subscription_is_not_priced_per_call(): void
+    {
+        $kernel = $this->boot(['model' => 'claude-opus-5-5', 'cli_agent' => ['platform' => 'codex', 'cli_binary' => $this->fakeClaudeCli()]], registerPlatform: false);
+        $auditCommand = $this->getPrivateService($kernel, AuditCommand::class);
+        self::assertInstanceOf(AuditCommand::class, $auditCommand);
+        (new Filesystem())->dumpFile($this->tmpDir.'/project/src/Controller/HomeController.php', "<?php\n\nfinal class HomeController {}\n");
+        $commandTester = new CommandTester($auditCommand);
+
+        $commandTester->execute(['project-path' => $this->tmpDir.'/project', '--dry-run' => true], ['interactive' => false]);
+
+        self::assertStringContainsString('Your subscription is not billed per call, so no cost is shown.', (string) preg_replace('/[\s!\/]+/', ' ', $commandTester->getDisplay()));
+    }
+
+    /**
+     * @return iterable<string, array{class-string<ReportRendererInterface>}>
+     */
+    public static function costLabellingRenderers(): iterable
+    {
+        yield 'console' => [ConsoleReportRenderer::class];
+        yield 'markdown' => [MarkdownReportRenderer::class];
+        yield 'html' => [HtmlReportRenderer::class];
+    }
+
+    /**
+     * @param class-string<ReportRendererInterface> $rendererClass
+     *
+     * @throws InvalidAuditContextException
+     * @throws InvalidAuditCostException
+     */
+    #[DataProvider('costLabellingRenderers')]
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_a_cli_agent_report_says_it_is_not_priced_per_call(string $rendererClass): void
+    {
+        $kernel = $this->boot(['model' => 'claude-opus-5-5', 'cli_agent' => ['platform' => 'codex', 'cli_binary' => $this->fakeClaudeCli()]], registerPlatform: false);
+        $reportRenderer = $this->getPrivateService($kernel, $rendererClass);
+        self::assertInstanceOf(ReportRendererInterface::class, $reportRenderer);
+
+        self::assertStringContainsString('not priced per call: billed to your ChatGPT subscription, or to an API key the CLI uses in its place', $reportRenderer->render(AuditReport::fromContext(AuditContext::forProject($this->tmpDir), AuditCost::of(100, 50, 0.0, 'gpt-6-luna'))));
+    }
+
+    /**
+     * @throws RunRefusedException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_a_cli_agent_run_names_the_subscription_its_cli_bills(): void
+    {
+        $kernel = $this->boot(['model' => 'claude-opus-5-5', 'cli_agent' => ['platform' => 'claudecode', 'cli_binary' => $this->fakeClaudeCli()]], registerPlatform: false);
+        $unpricedModelBudgetGuard = $this->getPrivateService($kernel, UnpricedModelBudgetGuardInterface::class);
+        self::assertInstanceOf(UnpricedModelBudgetGuardInterface::class, $unpricedModelBudgetGuard);
+        $input = new ArrayInput([]);
+        $input->setInteractive(false);
+
+        $bufferedOutput = new BufferedOutput();
+        $unpricedModelBudgetGuard->permitsRun($input, new SymfonyStyle($input, $bufferedOutput));
+
+        self::assertStringContainsString('Billing: your Claude subscription (pro plan)', (string) preg_replace('/\s+/', ' ', $bufferedOutput->fetch()));
+    }
+
+    /**
+     * @throws RunRefusedException
+     * @throws InvalidAuditContextException
+     * @throws InvalidAuditCostException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_a_cli_agent_report_names_the_plan_the_run_checked_it_bills(): void
+    {
+        $kernel = $this->boot(['model' => 'claude-opus-5-5', 'cli_agent' => ['platform' => 'claudecode', 'cli_binary' => $this->fakeClaudeCli()]], registerPlatform: false);
+        $unpricedModelBudgetGuard = $this->getPrivateService($kernel, UnpricedModelBudgetGuardInterface::class);
+        self::assertInstanceOf(UnpricedModelBudgetGuardInterface::class, $unpricedModelBudgetGuard);
+        $htmlReportRenderer = $this->getPrivateService($kernel, HtmlReportRenderer::class);
+        self::assertInstanceOf(HtmlReportRenderer::class, $htmlReportRenderer);
+        $input = new ArrayInput([]);
+        $input->setInteractive(false);
+
+        $unpricedModelBudgetGuard->permitsRun($input, new SymfonyStyle($input, new BufferedOutput()));
+
+        self::assertStringContainsString('<dd>billed to your Claude subscription (pro plan)</dd>', $htmlReportRenderer->render(AuditReport::fromContext(AuditContext::forProject($this->tmpDir), AuditCost::of(100, 50, 0.0, 'claude-opus-5-5'))));
+    }
+
+    /**
+     * @throws RunRefusedException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_a_cli_agent_run_says_the_subscription_is_not_priced_per_call(): void
+    {
+        $kernel = $this->boot(['model' => 'claude-opus-5-5', 'cli_agent' => ['platform' => 'claudecode', 'cli_binary' => $this->fakeClaudeCli()]], registerPlatform: false);
+        $unpricedModelBudgetGuard = $this->getPrivateService($kernel, UnpricedModelBudgetGuardInterface::class);
+        self::assertInstanceOf(UnpricedModelBudgetGuardInterface::class, $unpricedModelBudgetGuard);
+        $input = new ArrayInput([]);
+        $input->setInteractive(false);
+
+        $bufferedOutput = new BufferedOutput();
+        $unpricedModelBudgetGuard->permitsRun($input, new SymfonyStyle($input, $bufferedOutput));
+
+        self::assertStringContainsString(', not priced per call', (string) preg_replace('/[\s!]+/', ' ', $bufferedOutput->fetch()));
+    }
+
+    /**
+     * @throws RunRefusedException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_a_budgeted_cli_agent_run_is_refused_naming_the_budget(): void
+    {
+        $kernel = $this->boot(['model' => 'claude-opus-5-5', 'audit' => ['budget' => ['max_cost_usd' => 5.0]], 'cli_agent' => ['platform' => 'claudecode', 'cli_binary' => $this->fakeClaudeCli()]], registerPlatform: false);
+        $unpricedModelBudgetGuard = $this->getPrivateService($kernel, UnpricedModelBudgetGuardInterface::class);
+        self::assertInstanceOf(UnpricedModelBudgetGuardInterface::class, $unpricedModelBudgetGuard);
+        $input = new ArrayInput([]);
+        $input->setInteractive(false);
+
+        $bufferedOutput = new BufferedOutput();
+        $permitted = $unpricedModelBudgetGuard->permitsRun($input, new SymfonyStyle($input, $bufferedOutput));
+
+        self::assertSame([false, true], [$permitted, str_contains((string) preg_replace('/[\s!]+/', ' ', $bufferedOutput->fetch()), 'A subscription is not priced per call, so the cost budget cannot hold.')]);
+    }
+
+    /**
+     * @throws LLMProviderException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_the_claude_code_cli_its_cli_agent_names_runs_a_full_claude_model_id(): void
+    {
+        $kernel = $this->boot(['model' => 'claude-opus-5-5', 'cli_agent' => ['platform' => 'claudecode', 'cli_binary' => $this->fakeClaudeCli()]], registerPlatform: false);
+        $llmClient = $this->getPrivateService($kernel, LLMClientInterface::class);
+        self::assertInstanceOf(LLMClientInterface::class, $llmClient);
+
+        self::assertSame('OK', $llmClient->complete('sys', 'usr')->content());
+    }
+
+    /**
+     * @throws LLMProviderException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_the_claude_code_cli_its_cli_agent_names_runs_at_the_configured_effort(): void
+    {
+        $kernel = $this->boot(['model' => 'opus', 'cli_agent' => ['platform' => 'claudecode', 'cli_binary' => $this->argumentRecordingClaudeCli(), 'effort' => 'high']], registerPlatform: false);
+        $llmClient = $this->getPrivateService($kernel, LLMClientInterface::class);
+        self::assertInstanceOf(LLMClientInterface::class, $llmClient);
+        $llmClient->complete('sys', 'usr');
+
+        self::assertStringContainsString("--effort\0high\0", (string) file_get_contents($this->tmpDir.'/claude-arguments'));
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_an_audit_on_the_ollama_platform_of_the_application_names_the_models_its_server_has_not_pulled(): void
+    {
+        $kernel = $this->boot(['model' => 'qwen9'], registerPlatform: false, registerHostServices: $this->servedBy('ollama'));
+
+        self::assertInstanceOf(PulledModelNotice::class, (new ReflectionProperty(AuditCommand::class, 'pulledModelNotice'))->getValue($this->getPrivateService($kernel, AuditCommand::class)));
+    }
+
+    /**
+     * @throws LLMProviderException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_the_calls_to_the_platform_of_the_application_are_streamed(): void
+    {
+        $kernel = $this->boot(['model' => 'claude-sonnet-4-5'], registerPlatform: false, registerHostServices: $this->servedBy('anthropic'));
+        $llmClient = $this->getPrivateService($kernel, LLMClientInterface::class);
+        self::assertInstanceOf(LLMClientInterface::class, $llmClient);
+
+        self::assertSame(['[]', true], [$llmClient->complete('sys', 'usr')->content(), OptionsRecordingPlatform::$lastOptions['stream'] ?? false]);
+    }
+
+    /**
+     * @throws LLMProviderException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_the_calls_to_a_cli_agent_are_not_streamed(): void
+    {
+        $kernel = $this->boot(['model' => 'opus', 'cli_agent' => ['platform' => 'claudecode', 'cli_binary' => $this->fakeClaudeCli()]], registerPlatform: false, registerHostServices: $this->servedBy('anthropic'));
+        $llmClient = $this->getPrivateService($kernel, LLMClientInterface::class);
+        self::assertInstanceOf(LLMClientInterface::class, $llmClient);
+
+        self::assertSame('OK', $llmClient->complete('sys', 'usr')->content());
+    }
+
+    /**
+     * @throws LLMProviderException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_the_auditor_leaves_the_platform_of_the_application_to_the_application_when_it_runs_on_a_cli(): void
+    {
+        $kernel = $this->boot(['model' => 'opus', 'cli_agent' => ['platform' => 'claudecode', 'cli_binary' => $this->fakeClaudeCli()]]);
+        $llmClient = $this->getPrivateService($kernel, LLMClientInterface::class);
+        self::assertInstanceOf(LLMClientInterface::class, $llmClient);
+
+        $platform = $this->getPrivateService($kernel, PlatformInterface::class);
+        self::assertInstanceOf(PlatformInterface::class, $platform);
+
+        self::assertSame(['OK', 'stub-response'], [$llmClient->complete('sys', 'usr')->content(), $platform->invoke('model', 'usr')->asText()]);
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_an_offline_only_run_refuses_the_cli_agent_its_configuration_names(): void
+    {
+        $this->expectException(NonLocalPlatformEndpointException::class);
+        $this->expectExceptionMessageContaining('privacy.offline_only is enabled, but "codex" runs a coding agent\'s CLI');
+
+        $this->boot(['model' => 'opus', 'privacy' => ['offline_only' => true], 'cli_agent' => ['platform' => 'codex', 'cli_binary' => $this->fakeClaudeCli()]], registerPlatform: false);
+    }
+
+    public function test_the_auditor_asks_a_cli_for_json_answers_since_the_cli_cannot_carry_its_tools(): void
+    {
+        $containerBuilder = $this->loadParameters(['model' => 'opus', 'cli_agent' => ['platform' => 'codex']]);
+
+        self::assertSame(
+            [false, false, false, false],
+            [
+                $containerBuilder->getParameter('symfony_security_auditor.audit.tools_enabled'),
+                $containerBuilder->getParameter('symfony_security_auditor.audit.structured_collection'),
+                $containerBuilder->getParameter('symfony_security_auditor.audit.reviewer_tools_enabled'),
+                $containerBuilder->getParameter('symfony_security_auditor.audit.reviewer_structured_collection'),
+            ],
+        );
     }
 
     /**
@@ -376,6 +739,34 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         $containerBuilder = $this->loadParameters(['model' => 'gpt-4o', 'privacy' => ['offline_only' => true]]);
 
         self::assertSame(InMemoryAdvisoryDatabase::class, (string) $containerBuilder->getAlias(AdvisoryDatabaseInterface::class));
+    }
+
+    /**
+     * @param array<string, mixed> $bundleConfig
+     */
+    #[DataProvider('modelSettingsOfTheClients')]
+    public function test_each_client_names_the_setting_its_model_comes_from(array $bundleConfig, string $clientId, ModelSetting $expectedModelSetting): void
+    {
+        $platformBinding = $this->loadParameters($bundleConfig)->getDefinition($clientId)->getArgument(0);
+
+        self::assertInstanceOf(Definition::class, $platformBinding);
+        self::assertSame($expectedModelSetting, $platformBinding->getArgument(5));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string, ModelSetting}>
+     */
+    public static function modelSettingsOfTheClients(): iterable
+    {
+        $escalation = ['audit' => ['escalation' => ['enabled' => true]]];
+
+        yield 'the attacker on model' => [['model' => 'm'], 'security_auditor.attacker_client', ModelSetting::Model];
+        yield 'the attacker on attacker_model' => [['model' => 'm', 'attacker_model' => 'a'], 'security_auditor.attacker_client', ModelSetting::AttackerModel];
+        yield 'the reviewer on model' => [['model' => 'm', 'attacker_model' => 'a'], 'security_auditor.reviewer_client', ModelSetting::Model];
+        yield 'the reviewer on reviewer_model' => [['model' => 'm', 'reviewer_model' => 'r'], 'security_auditor.reviewer_client', ModelSetting::ReviewerModel];
+        yield 'the cheap pass on cheap_model' => [['model' => 'm', 'reviewer_model' => 'r', 'audit' => ['escalation' => ['enabled' => true, 'cheap_model' => 'c']]], 'security_auditor.cheap_attacker_client', ModelSetting::CheapModel];
+        yield 'the cheap pass on reviewer_model' => [['model' => 'm', 'reviewer_model' => 'r', ...$escalation], 'security_auditor.cheap_attacker_client', ModelSetting::ReviewerModel];
+        yield 'the cheap pass on model' => [['model' => 'm', ...$escalation], 'security_auditor.cheap_attacker_client', ModelSetting::Model];
     }
 
     public function test_bundle_does_not_register_escalation_services_by_default(): void
@@ -562,7 +953,7 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
     public function test_bundle_refuses_a_model_key_set_to_a_number_with_a_configuration_error_naming_it(array $config, string $path): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage(\sprintf('Invalid type for path "%s". Expected "string", but got "int".', $path));
+        $this->expectExceptionMessageContaining(\sprintf('Invalid type for path "%s". Expected "string", but got "int".', $path));
 
         $this->loadParameters([...['model' => 'gpt-4o'], ...$config]);
     }
@@ -585,7 +976,7 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
     public function test_bundle_refuses_a_text_key_set_to_no_text_with_a_configuration_error_naming_it(array $config, string $path, string $type): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage(\sprintf('Invalid type for path "%s". Expected "string", but got "%s".', $path, $type));
+        $this->expectExceptionMessageContaining(\sprintf('Invalid type for path "%s". Expected "string", but got "%s".', $path, $type));
 
         $this->loadParameters([...['model' => 'gpt-4o'], ...$config]);
     }
@@ -1202,6 +1593,23 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         self::assertInstanceOf(RegexStaticPreScanner::class, $this->getPrivateService($kernel, StaticPreScannerInterface::class));
     }
 
+    public function test_bundle_shares_one_memoized_pre_scan_between_the_attacker_and_the_static_findings(): void
+    {
+        $containerBuilder = $this->loadParameters(['model' => 'gpt-4o']);
+
+        $decorated = $containerBuilder->getDefinition(MemoizedStaticPreScanner::class)->getArgument(0);
+        self::assertInstanceOf(Reference::class, $decorated);
+        self::assertSame(StaticPreScannerInterface::class, (string) $decorated);
+        $candidatePreScanner = $containerBuilder->getDefinition(CandidateFindingSource::class)->getArgument(0);
+        self::assertInstanceOf(Reference::class, $candidatePreScanner);
+        self::assertSame(MemoizedStaticPreScanner::class, (string) $candidatePreScanner);
+        $attackerScanCollaborators = $containerBuilder->getDefinition(AttackerAgent::class)->getArgument(1);
+        self::assertInstanceOf(Definition::class, $attackerScanCollaborators);
+        $attackerPreScanner = $attackerScanCollaborators->getArgument(1);
+        self::assertInstanceOf(Reference::class, $attackerPreScanner);
+        self::assertSame(MemoizedStaticPreScanner::class, (string) $attackerPreScanner);
+    }
+
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
     public function test_bundle_wires_null_static_pre_scanner_when_disabled(): void
@@ -1703,6 +2111,15 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         self::assertSame('direct', $containerBuilder->getParameter('symfony_security_auditor.audit.since_closure'));
     }
 
+    public function test_bundle_searches_the_files_the_since_closure_adds_for_static_findings(): void
+    {
+        $containerBuilder = $this->loadParameters(['model' => 'gpt-4o']);
+
+        $candidateFindingSource = $containerBuilder->getDefinition(DependencyExpansionStage::class)->getArgument(2);
+        self::assertInstanceOf(Reference::class, $candidateFindingSource);
+        self::assertSame(CandidateFindingSource::class, (string) $candidateFindingSource);
+    }
+
     public function test_bundle_accepts_an_explicit_none_since_closure(): void
     {
         $containerBuilder = $this->loadParameters(['model' => 'gpt-4o', 'audit' => ['since_closure' => 'none']]);
@@ -2067,7 +2484,7 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
             $containerBuilder->getParameter('symfony_security_auditor.scan.custom_risk_patterns'),
         );
         self::assertSame(
-            ['scan.custom_risk_patterns.controlers names no file type, so its patterns never run. Key them by one of: controller, api_resource, live_component, entity, voter, repository, form, authenticator, ldap_service, sonata_admin, easyadmin_crud, messenger_handler, webhook_consumer, event_subscriber, normalizer, scheduler, twig_extension, template, config, php, other. A bucket that names no file type is deprecated and will be refused in 2.0.'],
+            ['scan.custom_risk_patterns.controlers names no file type, so its patterns never run. Key them by one of: controller, api_resource, live_component, entity, voter, repository, form, authenticator, ldap_service, sonata_admin, easyadmin_crud, use_case, messenger_handler, webhook_consumer, event_subscriber, normalizer, scheduler, twig_extension, template, config, php, other. A bucket that names no file type is deprecated and will be refused in 2.0.'],
             $containerBuilder->getParameter('symfony_security_auditor.config_notices'),
         );
     }
@@ -2376,10 +2793,8 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
     }
 
     /**
-     * Loads the bundle extension into a bare container — no kernel boot, no
-     * FrameworkBundle compilation — and resolves parameter references. Use this
-     * for tests that only assert on container parameters; it is an order of
-     * magnitude faster than {@see self::boot()}.
+     * Loads the bundle extension into a bare container and resolves parameter
+     * references, much faster than {@see self::boot()} for parameter checks.
      *
      * @param array<string, mixed> $bundleConfig
      */
@@ -2399,6 +2814,24 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         $containerBuilder->getParameterBag()->resolve();
 
         return $containerBuilder;
+    }
+
+    private function argumentRecordingClaudeCli(): string
+    {
+        $cli = $this->tmpDir.'/claude-recording';
+        (new Filesystem())->dumpFile($cli, \sprintf("#!/bin/sh\nprintf '%%s\\0' \"\$@\" > %s\necho '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"OK\",\"usage\":{\"input_tokens\":3,\"output_tokens\":1}}'\n", escapeshellarg($this->tmpDir.'/claude-arguments')));
+        (new Filesystem())->chmod($cli, 0o755);
+
+        return $cli;
+    }
+
+    private function fakeClaudeCli(): string
+    {
+        $cli = $this->tmpDir.'/claude';
+        (new Filesystem())->dumpFile($cli, "#!/bin/sh\nif [ \"\$1\" = auth ]; then echo '{\"loggedIn\":true,\"subscriptionType\":\"pro\"}'; exit 0; fi\necho '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"OK\",\"usage\":{\"input_tokens\":3,\"output_tokens\":1}}'\n");
+        (new Filesystem())->chmod($cli, 0o755);
+
+        return $cli;
     }
 
     /**

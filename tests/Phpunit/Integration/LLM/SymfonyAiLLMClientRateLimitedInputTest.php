@@ -54,10 +54,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\LLM\Fixture\ThrowingC
 
 /**
  * The rate-limit window is reconciled with the input a provider counts
- * against its input-tokens-per-minute limit, whatever share of it the cost
- * books at the cache rate: OpenAI-style providers count the cached tokens
- * inside the prompt, Anthropic counts its input and its cache writes, not
- * its cache reads.
+ * against its limit: OpenAI-style providers count the cached tokens inside
+ * the prompt, Anthropic its input and cache writes but not its cache reads.
  */
 final class SymfonyAiLLMClientRateLimitedInputTest extends TestCase
 {
@@ -137,6 +135,7 @@ final class SymfonyAiLLMClientRateLimitedInputTest extends TestCase
     public static function usageConventions(): iterable
     {
         yield 'OpenAI-style usage, the cached tokens counted inside the prompt' => [new TokenUsage(promptTokens: 15000, completionTokens: 50, cachedTokens: 12000, totalTokens: 15050), 15000];
+        yield 'OpenAI usage, the cache reads and writes counted inside the prompt' => [new TokenUsage(promptTokens: 15000, completionTokens: 50, cachedTokens: 9000, cacheCreationTokens: 3000, totalTokens: 15050), 15000];
         yield 'Anthropic usage, the cache reads and writes reported apart' => [new TokenUsage(promptTokens: 20, completionTokens: 50, cacheCreationTokens: 2980, cacheReadTokens: 12000), 3000];
     }
 

@@ -24,16 +24,22 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\U
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneConfigLoader;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfigResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPathResolver;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\WorkloadIdentity\WorkloadIdentityFederation;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelListInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricingProvider;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\PricedModelListInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditPreflightInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ComposerAvailabilityCheckerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ComposerProbe;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\ConfiguredModelCheck;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\DoctorCheckResult;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\DoctorCheckStatus;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\EnvironmentDoctor;
 
 final class EnvironmentDoctorTest extends TestCase
 {
+    private const string FEDERATION_PLACEHOLDER = 'workload-identity-federation';
+
     private string $configHome;
 
     private string $cacheHome;
@@ -63,10 +69,46 @@ final class EnvironmentDoctorTest extends TestCase
         $results = $this->doctorWith($this->resolver(), [], true)->diagnose();
 
         self::assertEquals([
-            new DoctorCheckResult('Configuration', DoctorCheckStatus::Ok, 'Config resolves and an API key is available: sk-tes…ghij (SHA256:2e9cd0e8ecfb255a).'),
+            new DoctorCheckResult('Configuration', DoctorCheckStatus::Ok, 'Config resolves and an API key is available: sk-tes…ghij (SHA256:2e9cd0e8ecfb255a). Run "auth:status" to see where it comes from.'),
             new DoctorCheckResult('Provider bridge', DoctorCheckStatus::Ok, 'Installed and the audit boots with it.'),
             new DoctorCheckResult('Composer', DoctorCheckStatus::Ok, 'Available.'),
         ], \array_slice($results, 0, 3));
+    }
+
+    public function test_it_names_the_workload_identity_federation_an_anthropic_audit_signs_in_with_in_place_of_an_api_key(): void
+    {
+        $this->writeConfig("platform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\nmodel: claude-opus-5-5\n");
+
+        $results = $this->federatedDoctor()->diagnose();
+
+        self::assertEquals(new DoctorCheckResult('Configuration', DoctorCheckStatus::Ok, 'Config resolves and an audit signs in through workload identity federation (rule fdrl_rule), with no API key.'), $results[0]);
+    }
+
+    public function test_it_fails_the_api_key_check_when_an_anthropic_audit_cannot_sign_in_through_workload_identity_federation(): void
+    {
+        $this->writeConfig("platform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\nmodel: claude-opus-5-5\n");
+
+        $results = $this->federatedDoctor('The job cannot get an identity token.')->diagnose();
+
+        self::assertEquals(new DoctorCheckResult('API key', DoctorCheckStatus::Failure, 'The job cannot get an identity token.'), $results[0]);
+    }
+
+    public function test_it_names_the_api_key_of_another_provider_selected_beside_an_anthropic_block_under_workload_identity_federation(): void
+    {
+        $this->writeConfig("provider: openai\nplatform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\n    openai:\n        api_key: 'sk-test-0123456789abcdefghij'\nmodel: 'gpt-4'\n");
+
+        $results = $this->federatedDoctor()->diagnose();
+
+        self::assertSame('Config resolves and an API key is available: sk-tes…ghij (SHA256:2e9cd0e8ecfb255a). Run "auth:status" to see where it comes from.', $results[0]->detail);
+    }
+
+    public function test_a_refused_federated_sign_in_leaves_a_run_on_another_provider_alone(): void
+    {
+        $this->writeConfig("provider: openai\nplatform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\n    openai:\n        api_key: 'sk-test-0123456789abcdefghij'\nmodel: 'gpt-4'\n");
+
+        $results = $this->federatedDoctor('The job cannot get an identity token.')->diagnose();
+
+        self::assertEquals(new DoctorCheckResult('Configuration', DoctorCheckStatus::Ok, 'Config resolves and an API key is available: sk-tes…ghij (SHA256:2e9cd0e8ecfb255a). Run "auth:status" to see where it comes from.'), $results[0]);
     }
 
     public function test_it_reports_a_platform_that_needs_no_api_key(): void
@@ -77,6 +119,21 @@ final class EnvironmentDoctorTest extends TestCase
         $results = $this->doctorWith($this->resolver(), [], true)->diagnose();
 
         self::assertSame('Config resolves; the configured platform needs no API key.', $results[0]->detail);
+    }
+
+    public function test_it_warns_after_the_configuration_about_the_placeholder_model_init_wrote(): void
+    {
+        $this->writeConfig("provider: generic.gw\nplatform:\n    generic:\n        gw:\n            base_url: 'https://gateway.example'\n# A placeholder: replace it with a model the provider serves.\nmodel: claude-opus-5-5\n");
+        $this->installBridge();
+        $pricedModelList = self::createStub(PricedModelListInterface::class);
+        $pricedModelList->method('pricedModels')->willReturn([]);
+
+        $results = $this->doctorCheckingModelsWith(new ConfiguredModelCheck($pricedModelList, self::createStub(PulledModelListInterface::class)))->diagnose();
+
+        self::assertEquals(
+            [DoctorCheckStatus::Ok, new DoctorCheckResult('Model', DoctorCheckStatus::Warning, 'The model claude-opus-5-5 is the placeholder init writes for a provider it cannot list models for. Set model: in config.yaml to a model the provider serves, or run init again with --model.'), 'Provider bridge'],
+            [$results[0]->status, $results[1], $results[2]->label],
+        );
     }
 
     public function test_it_reports_the_bundled_pricing_catalog_version(): void
@@ -257,7 +314,7 @@ final class EnvironmentDoctorTest extends TestCase
         $results = $this->doctorWith($this->resolver(), ['GW_TOKEN' => 'gw-0123456789abcdefghijklmn'], true)->diagnose();
 
         self::assertEquals(
-            new DoctorCheckResult('Configuration', DoctorCheckStatus::Ok, 'Config resolves and an API key is available: gw-012…klmn (SHA256:28c119d571da66f6).'),
+            new DoctorCheckResult('Configuration', DoctorCheckStatus::Ok, 'Config resolves and an API key is available: gw-012…klmn (SHA256:28c119d571da66f6). Run "auth:status" to see where it comes from.'),
             $results[0],
         );
     }
@@ -420,7 +477,7 @@ final class EnvironmentDoctorTest extends TestCase
         $results = $this->doctorWith($this->resolver(), [], false)->diagnose();
 
         self::assertEquals(
-            new DoctorCheckResult('Composer', DoctorCheckStatus::Warning, 'Not usable (php: not found) — needed only to run "init" or switch providers, not to audit. "init" lists how to install it.'),
+            new DoctorCheckResult('Composer', DoctorCheckStatus::Warning, 'Not usable (php: not found) — the lookup_advisory tool then audits without advisory data; "init" does not need it.'),
             $results[2],
         );
     }
@@ -441,7 +498,7 @@ final class EnvironmentDoctorTest extends TestCase
             new ModelsDevPricingProvider(new NullLogger()),
         ))->diagnose();
 
-        self::assertSame('Not usable (\\<error\\>boom\\</error\\>) — needed only to run "init" or switch providers, not to audit. "init" lists how to install it.', $results[2]->detail);
+        self::assertSame('Not usable (\\<error\\>boom\\</error\\>) — the lookup_advisory tool then audits without advisory data; "init" does not need it.', $results[2]->detail);
     }
 
     /**
@@ -461,6 +518,37 @@ final class EnvironmentDoctorTest extends TestCase
             $composerAvailabilityChecker,
             $auditPreflight,
             new ModelsDevPricingProvider(new NullLogger()),
+        );
+    }
+
+    private function federatedDoctor(?string $federatedSignInRefusal = null): EnvironmentDoctor
+    {
+        $composerAvailabilityChecker = self::createStub(ComposerAvailabilityCheckerInterface::class);
+        $composerAvailabilityChecker->method('probe')->willReturn(ComposerProbe::available());
+
+        return new EnvironmentDoctor(
+            new StandaloneConfigLoader($this->resolver(), new StandalonePlatformConfigResolver(platformEnvironments: ['anthropic' => ['ANTHROPIC_API_KEY' => self::FEDERATION_PLACEHOLDER]])),
+            $this->resolver(),
+            $composerAvailabilityChecker,
+            self::createStub(AuditPreflightInterface::class),
+            new ModelsDevPricingProvider(new NullLogger()),
+            workloadIdentityFederation: new WorkloadIdentityFederation('fdrl_rule', 'org-uuid'),
+            federatedSignInRefusal: $federatedSignInRefusal,
+        );
+    }
+
+    private function doctorCheckingModelsWith(ConfiguredModelCheck $configuredModelCheck): EnvironmentDoctor
+    {
+        $composerAvailabilityChecker = self::createStub(ComposerAvailabilityCheckerInterface::class);
+        $composerAvailabilityChecker->method('probe')->willReturn(ComposerProbe::available());
+
+        return new EnvironmentDoctor(
+            new StandaloneConfigLoader($this->resolver(), new StandalonePlatformConfigResolver([])),
+            $this->resolver(),
+            $composerAvailabilityChecker,
+            self::createStub(AuditPreflightInterface::class),
+            new ModelsDevPricingProvider(new NullLogger()),
+            configuredModelCheck: $configuredModelCheck,
         );
     }
 

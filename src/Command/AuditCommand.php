@@ -16,6 +16,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Command;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\MapInput;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Throwable;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Exception\AuditAbortedByBudgetException;
@@ -28,12 +29,14 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditCost
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditReport;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\RiskLevel;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\AuditedProjectPathHolder;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelNotice;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\ConsoleProgressReporter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\PlainProgressReporter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\ProgressReporterHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\ReviewerFeedbackHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\BaselineWriteFailedException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\ReportWriteFailedException;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\RunRefusedException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\ScanPathOutsideProjectException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\UnsafeBaselineWriteException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\UnsafeReportWriteException;
@@ -46,12 +49,14 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\WorkingDirectoryUnava
     aliases: [self::ALIAS],
     help: AuditCommandHelp::HELP,
 )]
-/** @internal not part of the BC promise — the command *name* (`audit:run`), its `audit` alias, and the CLI surface are public, but the PHP class itself is for internal use only. */
+/** @internal not part of the BC promise: the command *name* (`audit:run`), its `audit` alias and the CLI surface are public, but the PHP class itself is for internal use only. */
 final readonly class AuditCommand
 {
     public const string NAME = 'audit:run';
 
     public const string ALIAS = 'audit';
+
+    private const string OUTPUT_FILE_LACKING_A_FORMAT = 'The output file "%s" has no extension to pick the report format from, so it gets the console report. Such a name is deprecated and will be refused in 2.0: give it an extension (.html, .json, .sarif, .md or .xml) or choose the format with --format.';
 
     public const string DESCRIPTION = 'Run AI-powered multi-agent security audit on a Symfony project';
 
@@ -78,6 +83,8 @@ final readonly class AuditCommand
         private bool $fixSynthesisEnabled = false,
         private AuditCommandDefaults $auditCommandDefaults = new AuditCommandDefaults(),
         private BaselineFilePathsHolder $baselineFilePathsHolder = new BaselineFilePathsHolder(),
+        private ?PulledModelNotice $pulledModelNotice = null,
+        private CommandOutputHolder $commandOutputHolder = new CommandOutputHolder(),
     ) {}
 
     /**
@@ -88,7 +95,9 @@ final readonly class AuditCommand
         InputInterface $input,
         SymfonyStyle $symfonyStyle,
         #[MapInput] AuditCommandInput $auditCommandInput,
+        ?OutputInterface $output = null,
     ): int {
+        $this->commandOutputHolder->set($output);
         $auditCommandInput->applyDefaults($this->auditCommandDefaults);
 
         $auditTarget = AuditTarget::named($auditCommandInput->resolvedProjectPath(), $auditCommandInput->scanPaths(), $this->holdsScanFiles(...));
@@ -108,7 +117,7 @@ final readonly class AuditCommand
         }
 
         if (null !== $auditTarget->folder) {
-            $this->auditPresenter->enclosingProject($displayStyle, $auditTarget->folder, $projectPath, $scanPaths);
+            $this->auditPresenter->enclosingProject($displayStyle, $auditTarget->folder, $scanPaths);
         }
 
         $this->auditPresenter->preflightWarnings($displayStyle, $this->secretScrubbingEnabled, $this->configNotices);
@@ -139,9 +148,6 @@ final readonly class AuditCommand
     }
 
     /**
-     * Refuses a project that is not a directory before anything is scanned or
-     * warned about, so the one thing wrong is the one thing printed.
-     *
      * @throws InvalidAuditContextException
      */
     private function assertProjectIsDirectory(string $projectPath): void
@@ -169,6 +175,7 @@ final readonly class AuditCommand
         try {
             try {
                 $auditCommandInput->assertNoConflictingOptions();
+                $this->warnOfAnOutputFileLackingAFormat($symfonyStyle, $auditCommandInput);
                 $this->assertOutputsWritable($auditCommandInput, $projectPath);
 
                 if ($auditCommandInput->showScanned) {
@@ -183,10 +190,12 @@ final readonly class AuditCommand
                     return ExitCode::Success->value;
                 }
 
-                if (!$this->unpricedModelBudgetGuard->permitsRun($input, $symfonyStyle)) {
-                    return ExitCode::BudgetAborted->value;
+                $refusedStart = $this->refusedStart($input, $symfonyStyle);
+                if ($refusedStart instanceof ExitCode) {
+                    return $refusedStart->value;
                 }
 
+                $this->auditPresenter->preflightWarnings($displayStyle, true, $this->pulledModelNotice?->notices() ?? []);
                 $this->beginAuditRun($symfonyStyle, $auditCommandInput);
 
                 $this->reviewerFeedbackHolder->set($this->baselineProcessor->feedback($auditCommandInput->baseline));
@@ -210,10 +219,30 @@ final readonly class AuditCommand
         }
     }
 
+    private function warnOfAnOutputFileLackingAFormat(SymfonyStyle $symfonyStyle, AuditCommandInput $auditCommandInput): void
+    {
+        $outputFileLackingAFormat = $auditCommandInput->outputFileLackingAFormat();
+        if (null !== $outputFileLackingAFormat) {
+            $symfonyStyle->getErrorStyle()->warning(\sprintf(self::OUTPUT_FILE_LACKING_A_FORMAT, $outputFileLackingAFormat));
+        }
+    }
+
     /**
-     * Refuses a report or baseline path the run could never save to, before
-     * the audit spends anything on it.
-     *
+     * Returns how a run the guard refuses to start exits: `2` for a budget it
+     * cannot enforce, `1` for any other refusal. Null when the run may start.
+     */
+    private function refusedStart(InputInterface $input, SymfonyStyle $symfonyStyle): ?ExitCode
+    {
+        try {
+            return $this->unpricedModelBudgetGuard->permitsRun($input, $symfonyStyle) ? null : ExitCode::BudgetAborted;
+        } catch (RunRefusedException $runRefusedException) {
+            $symfonyStyle->getErrorStyle()->error($runRefusedException->getMessage());
+
+            return ExitCode::Failure;
+        }
+    }
+
+    /**
      * @throws UnsafeReportWriteException
      * @throws ReportWriteFailedException
      * @throws UnsafeBaselineWriteException
@@ -228,12 +257,6 @@ final readonly class AuditCommand
         }
     }
 
-    /**
-     * Human-facing presentation (header, warnings, scanned-file listing,
-     * dry-run sections) moves to stderr when stdout carries a
-     * machine-readable document, so `--format=json > report.json` and piping
-     * into `jq` receive the document alone.
-     */
     private function displayStyle(SymfonyStyle $symfonyStyle, AuditCommandInput $auditCommandInput): SymfonyStyle
     {
         return $auditCommandInput->isMachineReadableToStdout() ? $symfonyStyle->getErrorStyle() : $symfonyStyle;
@@ -312,14 +335,10 @@ final readonly class AuditCommand
     }
 
     /**
-     * Baseline fingerprints threaded into the pipeline so accepted findings
-     * skip the reviewer. Empty while (re)generating a baseline — every
-     * finding must then be collected, not suppressed. Also empty for SARIF
-     * output: a pipeline-skipped finding never reaches the report, so it
-     * could not be rendered as a suppressed result — SARIF trades the
-     * review-skip saving for suppressed results GitHub/GitLab can display.
-     * The baseline is read whatever the format, so a malformed entry stops
-     * the run before the first model call instead of after the whole audit.
+     * The fingerprints whose findings skip the reviewer: none while generating
+     * a baseline, none for SARIF, which reports them as suppressed results.
+     * Any other run reads the baseline, SARIF included, so a malformed entry
+     * stops it before the first model call.
      *
      * @return list<string>
      */
@@ -335,10 +354,8 @@ final readonly class AuditCommand
     }
 
     /**
-     * The report is written whatever becomes of the baseline: the audit has
-     * already run and paid for it. A run with no verdict writes no baseline —
-     * its empty result would replace every accepted finding and its reason —
-     * and fails.
+     * Writes the report whatever becomes of the baseline. A run with no verdict
+     * writes no baseline and fails.
      *
      * @throws UnsupportedOutputFormatException
      * @throws UnsafeReportWriteException
@@ -408,11 +425,8 @@ final readonly class AuditCommand
     }
 
     /**
-     * A budget abort gets its own dedicated exit code (partial report still
-     * emitted, but the run stopped on purpose); every other abort cause
-     * shares the generic failure code. A partial report that cannot be saved
-     * is kept on the console by the writer, and the abort still says why it
-     * stopped and keeps its code.
+     * Writes the partial report. One that cannot be saved is reported and the
+     * abort keeps its exit code.
      *
      * @throws UnsupportedOutputFormatException
      */

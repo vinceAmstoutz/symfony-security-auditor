@@ -22,9 +22,12 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\S
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\UnsafeStandaloneConfigWriteException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneConfigFileReader;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\YamlStandaloneConfigWriter;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 
 final class YamlStandaloneConfigWriterTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private string $configFile;
 
     #[Override]
@@ -50,6 +53,33 @@ final class YamlStandaloneConfigWriterTest extends TestCase
         (new YamlStandaloneConfigWriter())->write($this->configFile, $config);
 
         self::assertSame($config, Yaml::parseFile($this->configFile));
+    }
+
+    /**
+     * @throws StandaloneConfigWriteException
+     * @throws UnsafeStandaloneConfigWriteException
+     */
+    public function test_it_reads_the_key_it_writes_a_comment_above_as_written(): void
+    {
+        (new YamlStandaloneConfigWriter())->write($this->configFile, ['xay' => 1, 'x.y' => 2], ['x.y' => 'Dotted.']);
+
+        self::assertStringEqualsFile($this->configFile, "xay: 1\n# Dotted.\nx.y: 2\n");
+    }
+
+    /**
+     * @throws StandaloneConfigWriteException
+     * @throws UnsafeStandaloneConfigWriteException
+     */
+    public function test_it_writes_a_comment_above_the_top_level_key_it_names_and_reads_back_the_same_configuration(): void
+    {
+        $config = ['provider' => 'ollama', 'platform' => ['ollama' => ['endpoint' => 'http://localhost:11434']], 'model' => 'claude-opus-5-5', 'audit' => ['model' => 'nested']];
+
+        (new YamlStandaloneConfigWriter())->write($this->configFile, $config, ['model' => 'A placeholder.']);
+
+        self::assertSame(
+            ["provider: ollama\nplatform:\n    ollama: { endpoint: 'http://localhost:11434' }\n# A placeholder.\nmodel: claude-opus-5-5\naudit:\n    model: nested\n", $config],
+            [(string) file_get_contents($this->configFile), Yaml::parseFile($this->configFile)],
+        );
     }
 
     /**
@@ -229,7 +259,7 @@ final class YamlStandaloneConfigWriterTest extends TestCase
         $filesystem->dumpFile($blockingFile, 'x');
 
         $this->expectException(StandaloneConfigWriteException::class);
-        $this->expectExceptionMessage('SYMFONY_SECURITY_AUDITOR_HOME');
+        $this->expectExceptionMessageContaining('SYMFONY_SECURITY_AUDITOR_HOME');
 
         (new YamlStandaloneConfigWriter())->write($blockingFile.'/config.yaml', ['model' => 'claude-opus-4-8']);
     }

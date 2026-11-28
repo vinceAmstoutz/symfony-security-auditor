@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\RecordingToolClients;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\Review\BatchAnswerReader;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\Review\BatchReviewAnalyzer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\Review\BatchVerdictApplier;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\Review\ConcurrentStructuredReviewAnalyzer;
@@ -48,6 +49,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolBatchCapableLLMCl
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\NullReviewerCache;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\ReviewerPromptBuilder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Tool\RecordReviewToolFactory;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\JsonSyntaxError;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\RecordingCoverageRecorder;
 
 final class ToolIgnoringReviewClientTest extends TestCase
@@ -174,7 +176,7 @@ final class ToolIgnoringReviewClientTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('error')->with('Failed to parse reviewer batch response', [
             'batch_size' => 2,
-            'error' => 'Syntax error',
+            'error' => JsonSyntaxError::messageFor('Both findings look real.'),
             'content_preview' => 'Both findings look real.',
         ]);
         $recordingCoverageRecorder = new RecordingCoverageRecorder();
@@ -214,16 +216,18 @@ final class ToolIgnoringReviewClientTest extends TestCase
         $verdictApplier = new VerdictApplier(new NullLogger());
         $reviewerVerdictCache = new ReviewerVerdictCache(new NullReviewerCache(), new NullLogger());
 
+        $batchVerdictApplier = new BatchVerdictApplier($verdictApplier, $reviewerVerdictCache, new NullLogger(), new NullProgressReporter());
+
         return new BatchReviewAnalyzer(
             $llmClient,
             new ReviewerPromptBuilder(useStructuredCollection: true),
-            new BatchVerdictApplier($verdictApplier, $reviewerVerdictCache, new NullLogger(), new NullProgressReporter()),
+            $batchVerdictApplier,
             $reviewerVerdictCache,
             new ReviewOutcomeRecorder($verdictApplier, $reviewerVerdictCache, new NullLogger(), new NullProgressReporter()),
             $logger,
             4,
             new RecordReviewToolFactory(),
-            RecordingToolClients::forReviewer(new NullLogger()),
+            new BatchAnswerReader($llmClient, $batchVerdictApplier, $logger, RecordingToolClients::forReviewer(new NullLogger())),
         );
     }
 

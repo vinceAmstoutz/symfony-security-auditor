@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/vinceamstoutz/symfony-security-auditor/1.22.1/resources/schema.json",
+  "$id": "https://raw.githubusercontent.com/vinceamstoutz/symfony-security-auditor/1.23.0/resources/schema.json",
   "title": "symfony-security-auditor bundle configuration",
   "description": "Configuration for the symfony_security_auditor bundle (config/packages/symfony_security_auditor.yaml).",
   "type": "object",
@@ -27,9 +27,9 @@
           "description": "Override the model for the reviewer role only. Falls back to `model` when null."
         },
         "max_output_tokens": {
-          "type": "integer",
+          "type": ["integer", "null"],
           "minimum": 1,
-          "description": "Maximum output tokens per LLM call (max_tokens). Default: 4096."
+          "description": "Maximum output tokens per LLM call. A Claude model gets 4096 when unset; another model gets a cap only when one is set, and only on a platform whose bridge takes symfony/ai's max_output_tokens."
         },
         "attacker_max_output_tokens": {
           "type": ["integer", "null"],
@@ -44,6 +44,25 @@
         "provider_json_mode": {
           "type": "boolean",
           "description": "Send response_format: {type: json_object} on every call to a Claude/Anthropic-dialect model (its name contains claude) a gateway serves. Not sent on the anthropic and bedrock platforms, which have no JSON-object mode for Claude, and a no-op for every other model. Default: false."
+        },
+        "cli_agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Run the audit on a subscription instead of an API key, through a coding agent's CLI installed on the machine, in place of the symfony/ai platform the application configures. Since 1.23.",
+          "properties": {
+            "platform": {
+              "enum": [null, "claudecode", "codex"],
+              "description": "claudecode (a Claude subscription, through the claude CLI) or codex (a ChatGPT subscription, through the codex CLI). Default: null, which keeps the symfony/ai platform."
+            },
+            "cli_binary": {
+              "type": ["string", "null"],
+              "description": "Path to the CLI when it is not on the PATH. Default: null."
+            },
+            "effort": {
+              "enum": [null, "low", "medium", "high", "xhigh", "max"],
+              "description": "The effort the CLI runs at, passed to Claude Code as --effort and to Codex as model_reasoning_effort. Default: null, which keeps the CLI's own. Since 1.23."
+            }
+          }
         },
         "scan": {
           "type": "object",
@@ -138,6 +157,10 @@
               "minimum": 1,
               "description": "Findings reviewed per LLM call. Default: 1."
             },
+            "report_static_findings": {
+              "type": "boolean",
+              "description": "Report every redacted credential and every static pre-scan match, up to 20 of one pattern per file, as a finding, validated by the reviewer. Default: false; the configuration init writes turns it on. Since 1.23."
+            },
             "tools_enabled": {
               "type": "boolean",
               "description": "Give the attacker cross-file investigation tools. Default: true."
@@ -216,7 +239,7 @@
                 "github",
                 "github-comment"
               ],
-              "description": "Default report format when --format is not given. The --format CLI option overrides this, even when it names the default. Default: console."
+              "description": "Default report format when --format is not given. The --format CLI option overrides this, even when it names the default. Default: console. Written or left at console, it yields to the extension of the output file, which picks the format (.html, .htm, .json, .sarif, .sarif.json, .md, .xml): --format console keeps the console report."
             },
             "output": {
               "type": ["string", "null"],
@@ -369,6 +392,7 @@
                       "ldap_service",
                       "sonata_admin",
                       "easyadmin_crud",
+                      "use_case",
                       "messenger_handler",
                       "webhook_consumer",
                       "event_subscriber",

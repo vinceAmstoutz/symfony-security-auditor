@@ -29,9 +29,12 @@ use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBa
 use Throwable;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AuditConfigurationDefinition;
 use VinceAmstoutz\SymfonySecurityAuditor\SymfonySecurityAuditorBundle;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 
 final class EnvPlaceholderOnTypedSettingTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private const string PLACEHOLDER = '%env(SSA_VALUE)%';
 
     private const string ENTRY = 'entry';
@@ -49,7 +52,7 @@ final class EnvPlaceholderOnTypedSettingTest extends TestCase
     public function test_a_placeholder_on_a_setting_read_while_the_container_is_built_is_refused_naming_the_key(array $config, string $path): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage(\sprintf('"%s"', $path));
+        $this->expectExceptionMessageContaining(\sprintf('"%s"', $path));
 
         $this->mergeConfiguration($config);
     }
@@ -204,9 +207,8 @@ final class EnvPlaceholderOnTypedSettingTest extends TestCase
     }
 
     /**
-     * Symfony checks every placeholder against the configuration tree while
-     * a kernel compiles its container, with the default its variable
-     * declares, or with an empty string when it declares none.
+     * Returns what Symfony's placeholder check throws while a kernel compiles,
+     * the variable holding its declared default or else an empty string.
      *
      * @param array<string, mixed> $config
      */
