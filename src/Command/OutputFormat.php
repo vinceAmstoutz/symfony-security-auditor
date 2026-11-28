@@ -15,7 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Command;
 
 use Symfony\Component\Filesystem\Path;
 
-use function Symfony\Component\String\u;
+use function Symfony\Component\String\b;
 
 /** @internal not part of the BC promise: the enum *values* (`console`, `executive`, `json`, `sarif`, `html`, `markdown`, `junit`, `github`, `github-comment`) are part of the CLI contract, but the PHP enum itself is for internal use only. */
 enum OutputFormat: string
@@ -39,7 +39,7 @@ enum OutputFormat: string
     {
         $outputFile ??= '';
 
-        if (u($outputFile)->ignoreCase()->endsWith(self::SARIF_NAMED_AS_JSON)) {
+        if (b($outputFile)->ignoreCase()->endsWith(self::SARIF_NAMED_AS_JSON)) {
             return self::Sarif;
         }
 

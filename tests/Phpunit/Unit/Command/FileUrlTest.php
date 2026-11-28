@@ -33,5 +33,6 @@ final class FileUrlTest extends TestCase
         yield 'an absolute POSIX path' => ['/tmp/report.html', 'file:///tmp/report.html'];
         yield 'a space and a percent sign' => ['/tmp/my dir/100%.html', 'file:///tmp/my%20dir/100%25.html'];
         yield 'a Windows drive path' => ['C:\\Users\\Ann Lee\\AppData\\Local\\Temp\\report.html', 'file:///C:/Users/Ann%20Lee/AppData/Local/Temp/report.html'];
+        yield 'a folder named in Latin-1, a byte that is not UTF-8' => ["/home/r\xe9sultats/report.html", 'file:///home/r%E9sultats/report.html'];
     }
 }
