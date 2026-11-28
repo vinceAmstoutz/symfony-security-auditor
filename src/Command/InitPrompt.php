@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Command;
 
 use Symfony\Component\Console\Exception\MissingInputException;
+use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -37,12 +38,27 @@ final readonly class InitPrompt
      */
     public static function required(SymfonyStyle $symfonyStyle, string $question): string
     {
+        return self::unlessInputEnded($symfonyStyle, $question) ?? '';
+    }
+
+    /**
+     * Offers no default and returns null at end of input, on which
+     * `QuestionHelper` throws.
+     */
+    public static function unlessInputEnded(SymfonyStyle $symfonyStyle, string $question): ?string
+    {
         try {
             $answer = $symfonyStyle->ask($question);
         } catch (MissingInputException) {
-            return '';
+            return null;
         }
 
         return \is_string($answer) ? $answer : '';
+    }
+
+    public static function continueWithoutInteraction(SymfonyStyle $symfonyStyle, InputInterface $input): void
+    {
+        $input->setInteractive(false);
+        $symfonyStyle->text('No answer was given: init continues as with --no-interaction.');
     }
 }

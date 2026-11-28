@@ -103,6 +103,23 @@ final class ReportWriterTest extends TestCase
      * @throws UnsafeReportWriteException
      * @throws ReportWriteFailedException
      */
+    public function test_writing_under_a_folder_named_in_latin_1_saves_the_report_and_announces_it(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+        $outputFile = $this->tmpDir."/r\xe9sultats/report.json";
+        $this->filesystem->mkdir(\dirname($outputFile));
+
+        $this->reportWriter->write($this->makeReport(), OutputFormat::Json, $outputFile, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertSame([true, true], [is_file($outputFile), str_starts_with($bufferedOutput->fetch(), ' Report saved to ')]);
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
     public function test_the_save_path_is_printed_literally_instead_of_as_console_markup(): void
     {
         $bufferedOutput = new BufferedOutput();

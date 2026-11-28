@@ -20,7 +20,7 @@ interface ModelOfferInterface
 {
     /**
      * Returns the model the answer names, null where none can be asked for
-     * without interaction.
+     * without interaction or where the input ends before an answer.
      */
     public function ask(SymfonyStyle $symfonyStyle, bool $interactive): ?string;
 }

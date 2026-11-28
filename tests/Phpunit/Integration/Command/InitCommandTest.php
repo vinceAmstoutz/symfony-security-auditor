@@ -481,6 +481,31 @@ final class InitCommandTest extends TestCase
         );
     }
 
+    public function test_it_writes_the_placeholder_model_for_a_gateway_when_the_input_ends_before_the_model_is_named(): void
+    {
+        $commandTester = $this->commandTester();
+
+        $exitCode = $commandTester->execute(['--provider' => 'generic.gw', '--base-url' => 'https://gateway.example']);
+
+        self::assertSame(
+            [Command::SUCCESS, 'claude-opus-5-5', true],
+            [$exitCode, $this->configuredValue('model'), str_contains($this->unwrappedDisplay($commandTester), self::PLACEHOLDER_MODEL_WARNING)],
+        );
+    }
+
+    public function test_once_the_input_ended_before_the_model_is_named_it_prints_what_a_run_that_cannot_ask_prints(): void
+    {
+        $gateway = ['--provider' => 'generic.gw', '--base-url' => 'https://gateway.example'];
+        $unasked = $this->commandTester(recordingConnectionTestRunner: new RecordingConnectionTestRunner());
+        $unasked->execute($gateway, ['interactive' => false]);
+        (new Filesystem())->remove($this->configFile());
+        $ended = $this->commandTester(recordingConnectionTestRunner: new RecordingConnectionTestRunner());
+
+        $ended->execute($gateway);
+
+        self::assertStringEndsWith('init continues as with --no-interaction.'.$this->unwrappedDisplay($unasked), $this->unwrappedDisplay($ended));
+    }
+
     public function test_without_interaction_it_marks_a_placeholder_model_in_the_written_configuration(): void
     {
         $this->commandTester()->execute(['--provider' => 'generic.gw', '--base-url' => 'https://gateway.example'], ['interactive' => false]);

@@ -459,6 +459,8 @@ final class AuditCommandInputTest extends TestCase
         yield 'sarif named as the json it is' => ['results.sarif.json', OutputFormat::Sarif];
         yield 'sarif named as json in upper case' => ['RESULTS.SARIF.JSON', OutputFormat::Sarif];
         yield 'json whose name only ends in sarif' => ['notsarif.json', OutputFormat::Json];
+        yield 'json under a folder named in Latin-1, a byte that is not UTF-8' => ["r\xe9sultats/report.json", OutputFormat::Json];
+        yield 'sarif named as json under such a folder, in mixed case' => ["r\xe9sultats/Results.Sarif.Json", OutputFormat::Sarif];
         yield 'markdown' => ['report.md', OutputFormat::Markdown];
         yield 'junit' => ['junit.xml', OutputFormat::Junit];
         yield 'htm' => ['report.htm', OutputFormat::Html];

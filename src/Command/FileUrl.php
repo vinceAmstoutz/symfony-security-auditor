@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Command;
 
-use function Symfony\Component\String\u;
+use function Symfony\Component\String\b;
 
 /**
  * A local path written as the `file://` URL a browser or a terminal opens.
@@ -26,9 +26,9 @@ final readonly class FileUrl
 
     public static function of(string $path): string
     {
-        $encodedPath = implode('/', array_map(rawurlencode(...), explode('/', u($path)->replace('\\', '/')->toString())));
+        $encodedPath = implode('/', array_map(rawurlencode(...), explode('/', b($path)->replace('\\', '/')->toString())));
         $withDriveLetter = preg_replace(self::WINDOWS_DRIVE, '$1:', $encodedPath) ?? $encodedPath;
 
-        return u($withDriveLetter)->ensureStart('/')->prepend('file://')->toString();
+        return b($withDriveLetter)->ensureStart('/')->prepend('file://')->toString();
     }
 }
