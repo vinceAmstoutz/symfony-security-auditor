@@ -219,11 +219,13 @@ jobs:
       matrix:
         php: ['8.3', '8.4', '8.5', '8.6']
         # Symfony 8.0 is end of life and Composer refuses its releases for their open security advisories.
-        symfony: ['7.4', '8.1']
+        symfony: ['7.4', '8.1', '8.2']
         exclude:
           # Symfony 8 requires PHP 8.4.
           - php: '8.3'
             symfony: '8.1'
+          - php: '8.3'
+            symfony: '8.2'
     env:
       SYMFONY_REQUIRE: ${{ matrix.symfony }}.*
     steps:

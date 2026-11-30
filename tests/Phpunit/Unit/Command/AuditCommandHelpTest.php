@@ -35,6 +35,8 @@ final class AuditCommandHelpTest extends TestCase
 
     private const int HELP_LINE_WIDTH = 100;
 
+    private const string POSSIBLE_VALUES_SUFFIX = '/ \[possible values: [^\]]+\]$/';
+
     #[DataProvider('outputFormats')]
     public function test_the_help_lists_every_output_format(OutputFormat $outputFormat): void
     {
@@ -81,7 +83,7 @@ final class AuditCommandHelpTest extends TestCase
         $inputOption = $this->auditCommandOption('format');
 
         self::assertNull($inputOption->getDefault());
-        self::assertSame('Report format; without it the --output extension can pick it (below)', $inputOption->getDescription());
+        self::assertSame('Report format; without it the --output extension can pick it (below)', $this->declaredDescription($inputOption));
     }
 
     public function test_the_help_says_the_output_extension_picks_the_format_when_none_is_chosen(): void
@@ -114,7 +116,7 @@ final class AuditCommandHelpTest extends TestCase
     {
         $inputDefinition = (new Command(null, (new ReflectionClass(AuditCommand::class))->newInstanceWithoutConstructor()))->getDefinition();
         $descriptions = array_map(
-            static fn (InputArgument|InputOption $input): string => $input->getDescription(),
+            $this->declaredDescription(...),
             [...$inputDefinition->getArguments(), ...$inputDefinition->getOptions()],
         );
 
@@ -154,6 +156,11 @@ final class AuditCommandHelpTest extends TestCase
     private function auditCommandOption(string $name): InputOption
     {
         return (new Command(null, (new ReflectionClass(AuditCommand::class))->newInstanceWithoutConstructor()))->getDefinition()->getOption($name);
+    }
+
+    private function declaredDescription(InputArgument|InputOption $input): string
+    {
+        return (string) preg_replace(self::POSSIBLE_VALUES_SUFFIX, '', $input->getDescription());
     }
 
     private function flattened(): string
