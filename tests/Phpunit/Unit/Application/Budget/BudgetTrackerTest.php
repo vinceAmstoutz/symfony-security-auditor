@@ -41,7 +41,7 @@ final class BudgetTrackerTest extends TestCase
         $budgetTracker->recordCall(LLMResponse::of('x', 'gpt-4o', 'end_turn', TokenUsageSnapshot::of(1_000_000, 1_000_000)));
         $budgetTracker->assertWithinBudget();
 
-        self::expectNotToPerformAssertions();
+        self::assertSame(2_000_000, $budgetTracker->tokensUsed());
     }
 
     /**
