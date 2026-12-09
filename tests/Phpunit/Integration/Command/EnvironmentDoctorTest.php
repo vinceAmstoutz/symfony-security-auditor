@@ -27,6 +27,9 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPa
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\WorkloadIdentity\WorkloadIdentityFederation;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelListInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricingProvider;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModel;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModelFinderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\PricedModel;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\PricedModelListInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditPreflightInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ComposerAvailabilityCheckerInterface;
@@ -35,6 +38,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\ConfiguredModelCheck;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\DoctorCheckResult;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\DoctorCheckStatus;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\EnvironmentDoctor;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\NewerModelCheck;
 
 final class EnvironmentDoctorTest extends TestCase
 {
@@ -132,6 +136,21 @@ final class EnvironmentDoctorTest extends TestCase
 
         self::assertEquals(
             [DoctorCheckStatus::Ok, new DoctorCheckResult('Model', DoctorCheckStatus::Warning, 'The model claude-opus-5-5 is the placeholder init writes for a provider it cannot list models for. Set model: in config.yaml to a model the provider serves, or run init again with --model.'), 'Provider bridge'],
+            [$results[0]->status, $results[1], $results[2]->label],
+        );
+    }
+
+    public function test_it_names_a_newer_release_of_the_configured_model_after_the_configuration(): void
+    {
+        $this->writeConfig("platform:\n    anthropic:\n        api_key: 'sk-ant-test'\nmodel: claude-opus-5\n");
+        $this->installBridge();
+        $newerModelFinder = self::createStub(NewerModelFinderInterface::class);
+        $newerModelFinder->method('newerModel')->willReturn(new NewerModel(new PricedModel('claude-opus-5', 15.0, 75.0), new PricedModel('claude-opus-5-6', 15.0, 75.0)));
+
+        $results = $this->doctorCheckingModelsWith(new ConfiguredModelCheck(self::createStub(PricedModelListInterface::class), self::createStub(PulledModelListInterface::class)), new NewerModelCheck($newerModelFinder))->diagnose();
+
+        self::assertEquals(
+            [DoctorCheckStatus::Ok, new DoctorCheckResult('Model', DoctorCheckStatus::Ok, 'claude-opus-5-6 is a newer release of claude-opus-5, at the same input price. Set model: in config.yaml to switch to it.'), 'Provider bridge'],
             [$results[0]->status, $results[1], $results[2]->label],
         );
     }
@@ -537,7 +556,7 @@ final class EnvironmentDoctorTest extends TestCase
         );
     }
 
-    private function doctorCheckingModelsWith(ConfiguredModelCheck $configuredModelCheck): EnvironmentDoctor
+    private function doctorCheckingModelsWith(ConfiguredModelCheck $configuredModelCheck, ?NewerModelCheck $newerModelCheck = null): EnvironmentDoctor
     {
         $composerAvailabilityChecker = self::createStub(ComposerAvailabilityCheckerInterface::class);
         $composerAvailabilityChecker->method('probe')->willReturn(ComposerProbe::available());
@@ -549,6 +568,7 @@ final class EnvironmentDoctorTest extends TestCase
             self::createStub(AuditPreflightInterface::class),
             new ModelsDevPricingProvider(new NullLogger()),
             configuredModelCheck: $configuredModelCheck,
+            newerModelCheck: $newerModelCheck,
         );
     }
 

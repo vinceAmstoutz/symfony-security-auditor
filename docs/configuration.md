@@ -1071,6 +1071,8 @@ A Composer that does not run or a missing pricing catalog is a **warning**; a ba
 symfony-security-auditor doctor && symfony-security-auditor audit path/to/app
 ```
 
+_Since 1.24._ When the pricing catalog lists a newer release of the family of a configured model (`model`, `attacker_model` or `reviewer_model`) on the same provider, `doctor` adds a `Model` line naming it with how its input price compares. It skips previews, dated snapshots, releases the catalog marks as alpha, beta or deprecated and models of another family. It never changes `config.yaml`. Run `self-update` to refresh the catalog.
+
 _Since 1.23._ `doctor --check-connection` also sends one short request to the provider and adds a `Connection` line, a **failure** naming why when it does not answer (refused key, unknown model, unreachable endpoint). A paid API bills it, usually well under a cent, so it runs only when asked; an interactive `init` offers it at the end.
 
 ### Shell completion

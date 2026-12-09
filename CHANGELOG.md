@@ -6,6 +6,10 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+### New Features ✨
+
+- `doctor` names a newer release of each configured model's family when the pricing catalog lists one, with how its input price compares, so an upgrade is a choice you make in `config.yaml`. It skips previews, dated snapshots and models of another family
+
 ## [1.23.0] — 2026-11-28 — Passport
 
 ### New Features ✨
