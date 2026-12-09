@@ -83,6 +83,7 @@ Create `config/packages/symfony_security_auditor.yaml`. The bundle exposes the f
 | `attacker_max_output_tokens` | `int` (≥ 1) | `null` | Attacker output token cap; `max_output_tokens` when unset. |
 | `reviewer_max_output_tokens` | `int` (≥ 1) | `null` | Reviewer output token cap; `max_output_tokens` when unset. |
 | `provider_json_mode` | bool | `false` | Ask a gateway serving a Claude model (`openrouter`, `generic`, …) to enforce JSON output with `response_format: {type: json_object}`. Not sent on `anthropic` and `bedrock`; no effect on other models. |
+| `notify_new_models` | bool | `true` | _Since 1.24._ Name, in one `[NEW]` line on stderr before an interactive `audit:run` whose report is not JSON or SARIF, a newer release of the family of `model`, `attacker_model` or `reviewer_model` that the pricing catalog lists on the same platform. It looks at most once a week and names each release once. It never changes the configuration. `false` stops these notices. |
 | `cli_agent.platform` | `string` \| `null` | `null` | _Since 1.23._ Run the audit on a subscription through a CLI installed on the machine: `claudecode` (Claude, through `claude`) or `codex` (ChatGPT, through `codex`). The application's own `symfony/ai` platform is left alone. Needs `symfony/ai-claude-code-platform` or `symfony/ai-codex-platform`; see [Running on a subscription](#running-on-a-subscription). |
 | `cli_agent.effort` | `string` \| `null` | `null` | _Since 1.23._ The effort the CLI runs at: `low`, `medium`, `high`, `xhigh` or `max`, passed to Claude Code as `--effort` and to Codex as `model_reasoning_effort`. `null` keeps the CLI's own. |
 | `cli_agent.cli_binary` | `string` \| `null` | `null` | _Since 1.23._ Path to the CLI when it is not on the `PATH`. |
@@ -1071,7 +1072,7 @@ A Composer that does not run or a missing pricing catalog is a **warning**; a ba
 symfony-security-auditor doctor && symfony-security-auditor audit path/to/app
 ```
 
-_Since 1.24._ When the pricing catalog lists a newer release of the family of a configured model (`model`, `attacker_model` or `reviewer_model`) on the same provider, `doctor` adds a `Model` line naming it with how its input price compares. It skips previews, dated snapshots, releases the catalog marks as alpha, beta or deprecated and models of another family. It never changes `config.yaml`. Run `self-update` to refresh the catalog.
+_Since 1.24._ When the pricing catalog lists a newer release of the family of a configured model (`model`, `attacker_model` or `reviewer_model`) on the same provider, `doctor` adds a highlighted `[NEW] Model` line naming it with how its input price compares. It skips previews, dated snapshots, releases the catalog marks as alpha, beta or deprecated and models of another family. It never changes `config.yaml`. Run `self-update` to refresh the catalog. [`notify_new_models`](#top-level) names the same releases before an audit.
 
 _Since 1.23._ `doctor --check-connection` also sends one short request to the provider and adds a `Connection` line, a **failure** naming why when it does not answer (refused key, unknown model, unreachable endpoint). A paid API bills it, usually well under a cent, so it runs only when asked; an interactive `init` offers it at the end.
 

@@ -45,6 +45,10 @@
           "type": "boolean",
           "description": "Send response_format: {type: json_object} on every call to a Claude/Anthropic-dialect model (its name contains claude) a gateway serves. Not sent on the anthropic and bedrock platforms, which have no JSON-object mode for Claude, and a no-op for every other model. Default: false."
         },
+        "notify_new_models": {
+          "type": "boolean",
+          "description": "Name, at most once a week before an interactive audit:run whose report is not JSON or SARIF, a newer release of the configured models' family that the pricing catalog lists on the same platform, each release once. Never changes the configuration. Since 1.24. Default: true."
+        },
         "cli_agent": {
           "type": "object",
           "additionalProperties": false,

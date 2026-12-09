@@ -150,7 +150,7 @@ final class EnvironmentDoctorTest extends TestCase
         $results = $this->doctorCheckingModelsWith(new ConfiguredModelCheck(self::createStub(PricedModelListInterface::class), self::createStub(PulledModelListInterface::class)), new NewerModelCheck($newerModelFinder))->diagnose();
 
         self::assertEquals(
-            [DoctorCheckStatus::Ok, new DoctorCheckResult('Model', DoctorCheckStatus::Ok, 'claude-opus-5-6 is a newer release of claude-opus-5, at the same input price. Set model: in config.yaml to switch to it.'), 'Provider bridge'],
+            [DoctorCheckStatus::Ok, new DoctorCheckResult('Model', DoctorCheckStatus::Suggestion, 'claude-opus-5-6 is a newer release of claude-opus-5, at the same input price. Set model: in config.yaml to switch to it.'), 'Provider bridge'],
             [$results[0]->status, $results[1], $results[2]->label],
         );
     }

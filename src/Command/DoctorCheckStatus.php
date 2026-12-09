@@ -18,6 +18,8 @@ enum DoctorCheckStatus
 {
     case Ok;
 
+    case Suggestion;
+
     case Warning;
 
     case Failure;

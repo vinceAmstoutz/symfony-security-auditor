@@ -35,7 +35,7 @@ final class NewerModelCheckTest extends TestCase
         ]);
 
         self::assertEquals(
-            [new DoctorCheckResult('Model', DoctorCheckStatus::Ok, \sprintf('claude-opus-5-6 is a newer release of claude-opus-5%s. Set model: in config.yaml to switch to it.', $priceChange))],
+            [new DoctorCheckResult('Model', DoctorCheckStatus::Suggestion, \sprintf('claude-opus-5-6 is a newer release of claude-opus-5%s. Set model: in config.yaml to switch to it.', $priceChange))],
             (new NewerModelCheck($newerModelFinder))->check(new StandaloneConfig(['model' => 'claude-opus-5'], new StandalonePlatformConfig(['anthropic' => []]))),
         );
     }
@@ -46,7 +46,7 @@ final class NewerModelCheckTest extends TestCase
         $newerModelFinder->method('newerModel')->willReturn(new NewerModel(new PricedModel('claude-opus-5', 0.0, null), new PricedModel('claude-opus-5-6', 16.8, 84.0)));
 
         self::assertEquals(
-            [new DoctorCheckResult('Model', DoctorCheckStatus::Ok, 'claude-opus-5-6 is a newer release of claude-opus-5. Set model: in config.yaml to switch to it.')],
+            [new DoctorCheckResult('Model', DoctorCheckStatus::Suggestion, 'claude-opus-5-6 is a newer release of claude-opus-5. Set model: in config.yaml to switch to it.')],
             (new NewerModelCheck($newerModelFinder))->check(new StandaloneConfig(['model' => 'claude-opus-5'], new StandalonePlatformConfig(['anthropic' => []]))),
         );
     }
@@ -59,7 +59,7 @@ final class NewerModelCheckTest extends TestCase
         ]);
 
         self::assertEquals(
-            [new DoctorCheckResult('Model', DoctorCheckStatus::Ok, 'gpt-6.1 is a newer release of gpt-6, at the same input price. Set reviewer_model: in config.yaml to switch to it.')],
+            [new DoctorCheckResult('Model', DoctorCheckStatus::Suggestion, 'gpt-6.1 is a newer release of gpt-6, at the same input price. Set reviewer_model: in config.yaml to switch to it.')],
             (new NewerModelCheck($newerModelFinder))->check(new StandaloneConfig(['model' => 'gpt-5', 'reviewer_model' => 'gpt-6'], new StandalonePlatformConfig(['anthropic' => [], 'openai' => []], 'openai'))),
         );
     }

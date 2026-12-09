@@ -24,4 +24,28 @@ final readonly class NewerModel
         public PricedModel $current,
         public PricedModel $newer,
     ) {}
+
+    /**
+     * Names the newer release and how its input price compares, when the
+     * current model has one.
+     */
+    public function describe(): string
+    {
+        return \sprintf('%s is a newer release of %s%s', $this->newer->id, $this->current->id, $this->inputPriceChange());
+    }
+
+    private function inputPriceChange(): string
+    {
+        if (0.0 >= $this->current->inputPrice) {
+            return '';
+        }
+
+        $change = (int) round(($this->newer->inputPrice / $this->current->inputPrice - 1) * 100);
+
+        return match (true) {
+            0 > $change => \sprintf(', at %d%% less per input token', -$change),
+            0 < $change => \sprintf(', at %d%% more per input token', $change),
+            default => ', at the same input price',
+        };
+    }
 }

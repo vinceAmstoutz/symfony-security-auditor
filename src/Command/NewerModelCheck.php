@@ -18,8 +18,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModel
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModelFinderInterface;
 
 /**
- * Names a newer release of each configured model's family, with how its input
- * price compares. It never changes the configuration.
+ * Names a newer release of each configured model's family. It never changes
+ * the configuration.
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */
@@ -27,7 +27,7 @@ final readonly class NewerModelCheck
 {
     private const string LABEL = 'Model';
 
-    private const string NOTICE = '%s is a newer release of %s%s. Set %s: in config.yaml to switch to it.';
+    private const string NOTICE = '%s. Set %s: in config.yaml to switch to it.';
 
     public function __construct(
         private NewerModelFinderInterface $newerModelFinder,
@@ -43,25 +43,10 @@ final readonly class NewerModelCheck
         foreach ($configuredModels->modelsByKey as $key => $model) {
             $newerModel = $this->newerModelFinder->newerModel($configuredModels->platform, $model);
             if ($newerModel instanceof NewerModel) {
-                $results[] = new DoctorCheckResult(self::LABEL, DoctorCheckStatus::Ok, \sprintf(self::NOTICE, $newerModel->newer->id, $model, $this->inputPriceChange($newerModel), $key));
+                $results[] = new DoctorCheckResult(self::LABEL, DoctorCheckStatus::Suggestion, \sprintf(self::NOTICE, $newerModel->describe(), $key));
             }
         }
 
         return $results;
-    }
-
-    private function inputPriceChange(NewerModel $newerModel): string
-    {
-        if (0.0 >= $newerModel->current->inputPrice) {
-            return '';
-        }
-
-        $change = (int) round(($newerModel->newer->inputPrice / $newerModel->current->inputPrice - 1) * 100);
-
-        return match (true) {
-            0 > $change => \sprintf(', at %d%% less per input token', -$change),
-            0 < $change => \sprintf(', at %d%% more per input token', $change),
-            default => ', at the same input price',
-        };
     }
 }

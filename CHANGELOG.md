@@ -8,7 +8,8 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ### New Features ✨
 
-- `doctor` names a newer release of each configured model's family when the pricing catalog lists one, with how its input price compares, so an upgrade is a choice you make in `config.yaml`. It skips previews, dated snapshots and models of another family
+- `doctor` names, on a highlighted `[NEW]` line, a newer release of each configured model's family when the pricing catalog lists one, with how its input price compares, so an upgrade is a choice you make in `config.yaml`. It skips previews, dated snapshots and models of another family
+- `audit:run` names the same newer releases in one line on stderr before an interactive run whose report is not JSON or SARIF, at most once a week and each release once; `notify_new_models: false` stops these notices
 
 ## [1.23.0] — 2026-11-28 — Passport
 

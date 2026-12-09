@@ -37,6 +37,11 @@ interface AuditPresenterInterface
     public function preflightWarnings(SymfonyStyle $symfonyStyle, bool $secretScrubbingEnabled, array $configNotices = []): void;
 
     /**
+     * @param list<string> $notices
+     */
+    public function newerModelNotices(SymfonyStyle $symfonyStyle, array $notices): void;
+
+    /**
      * Says that a `--min-score` below 0 is honored and gates no run.
      */
     public function minScoreBelowRange(SymfonyStyle $symfonyStyle, int $minScore): void;
