@@ -40,7 +40,7 @@ final readonly class CliStatusRun
     public function run(array $command, array $removedVariables, array $environment = [], ?string $workingDirectory = null): ?Process
     {
         $privateDirectory = null === $workingDirectory ? new CliAgentWorkingDirectory() : null;
-        $process = new Process($command, $workingDirectory ?? $privateDirectory?->path, [...array_fill_keys($removedVariables, false), ...$environment], timeout: $this->timeoutSeconds);
+        $process = new Process($command, $workingDirectory ?? $privateDirectory->path, [...array_fill_keys($removedVariables, false), ...$environment], timeout: $this->timeoutSeconds);
 
         try {
             $process->run();
