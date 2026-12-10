@@ -20,22 +20,22 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\OutputFormat;
 final class OutputFormatTest extends TestCase
 {
     #[DataProvider('formats')]
-    public function test_it_tells_whether_a_program_reads_the_report(OutputFormat $outputFormat, bool $machineReadable): void
+    public function test_it_tells_whether_a_person_reads_the_report(OutputFormat $outputFormat, bool $readByPeople): void
     {
-        self::assertSame($machineReadable, $outputFormat->isMachineReadable());
+        self::assertSame($readByPeople, $outputFormat->isReadByPeople());
     }
 
     /** @return iterable<string, array{OutputFormat, bool}> */
     public static function formats(): iterable
     {
-        yield 'console' => [OutputFormat::Console, false];
-        yield 'executive' => [OutputFormat::Executive, false];
-        yield 'HTML' => [OutputFormat::Html, false];
-        yield 'Markdown' => [OutputFormat::Markdown, false];
-        yield 'JSON' => [OutputFormat::Json, true];
-        yield 'SARIF' => [OutputFormat::Sarif, true];
-        yield 'JUnit' => [OutputFormat::Junit, true];
-        yield 'GitHub annotations' => [OutputFormat::GithubAnnotations, true];
-        yield 'GitHub pull-request comment' => [OutputFormat::GithubComment, true];
+        yield 'console' => [OutputFormat::Console, true];
+        yield 'executive' => [OutputFormat::Executive, true];
+        yield 'HTML' => [OutputFormat::Html, true];
+        yield 'Markdown' => [OutputFormat::Markdown, true];
+        yield 'JSON' => [OutputFormat::Json, false];
+        yield 'SARIF' => [OutputFormat::Sarif, false];
+        yield 'JUnit' => [OutputFormat::Junit, false];
+        yield 'GitHub annotations' => [OutputFormat::GithubAnnotations, false];
+        yield 'GitHub pull-request comment' => [OutputFormat::GithubComment, false];
     }
 }

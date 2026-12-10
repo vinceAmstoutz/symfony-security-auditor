@@ -136,7 +136,7 @@ final readonly class AuditCommand
      */
     private function newerModelNotices(InputInterface $input, AuditCommandInput $auditCommandInput): array
     {
-        if (!$input->isInteractive() || $auditCommandInput->format->isMachineReadable()) {
+        if (!$input->isInteractive() || !$auditCommandInput->format->isReadByPeople()) {
             return [];
         }
 

@@ -18,8 +18,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModel
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModelFinderInterface;
 
 /**
- * Names a newer release of each configured model's family. It never changes
- * the configuration.
+ * Names a newer release of each configured model's family, each release once.
+ * It never changes the configuration.
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */
@@ -43,10 +43,10 @@ final readonly class NewerModelCheck
         foreach ($configuredModels->modelsByKey as $key => $model) {
             $newerModel = $this->newerModelFinder->newerModel($configuredModels->platform, $model);
             if ($newerModel instanceof NewerModel) {
-                $results[] = new DoctorCheckResult(self::LABEL, DoctorCheckStatus::Suggestion, \sprintf(self::NOTICE, $newerModel->describe(), $key));
+                $results[$newerModel->newer->id] ??= new DoctorCheckResult(self::LABEL, DoctorCheckStatus::Suggestion, \sprintf(self::NOTICE, $newerModel->describe(), $key));
             }
         }
 
-        return $results;
+        return array_values($results);
     }
 }

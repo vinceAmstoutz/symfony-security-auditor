@@ -64,6 +64,17 @@ final class NewerModelCheckTest extends TestCase
         );
     }
 
+    public function test_it_names_a_newer_release_once_when_two_keys_configure_its_model(): void
+    {
+        $newerModelFinder = self::createStub(NewerModelFinderInterface::class);
+        $newerModelFinder->method('newerModel')->willReturn(new NewerModel(new PricedModel('claude-opus-5', 15.0, 75.0), new PricedModel('claude-opus-5-6', 15.0, 75.0)));
+
+        self::assertEquals(
+            [new DoctorCheckResult('Model', DoctorCheckStatus::Suggestion, 'claude-opus-5-6 is a newer release of claude-opus-5, at the same input price. Set model: in config.yaml to switch to it.')],
+            (new NewerModelCheck($newerModelFinder))->check(new StandaloneConfig(['model' => 'claude-opus-5', 'attacker_model' => 'claude-opus-5'], new StandalonePlatformConfig(['anthropic' => []]))),
+        );
+    }
+
     /** @return iterable<string, array{float, string}> */
     public static function inputPriceChanges(): iterable
     {
