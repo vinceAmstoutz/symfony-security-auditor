@@ -83,6 +83,11 @@ final class FilesystemNewerModelAnnouncementStoreTest extends TestCase
         self::assertFalse($this->store()->write(new NewerModelAnnouncementState(new DateTimeImmutable('@1764547200'), [])));
     }
 
+    public function test_it_reports_a_state_it_cannot_encode(): void
+    {
+        self::assertFalse($this->store()->write(new NewerModelAnnouncementState(new DateTimeImmutable('@1764547200'), ["model-\xB1"])));
+    }
+
     public function test_it_logs_why_it_could_not_write_a_state(): void
     {
         (new Filesystem())->dumpFile($this->directory, 'a file where the directory should be');

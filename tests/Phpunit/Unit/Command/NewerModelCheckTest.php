@@ -68,6 +68,8 @@ final class NewerModelCheckTest extends TestCase
     public static function inputPriceChanges(): iterable
     {
         yield 'dearer' => [16.8, ', at 12% more per input token'];
+        yield 'a third dearer, rounded down' => [20.0, ', at 33% more per input token'];
+        yield 'two thirds dearer, rounded up' => [25.0, ', at 67% more per input token'];
         yield 'cheaper' => [12.0, ', at 20% less per input token'];
         yield 'same price' => [15.0, ', at the same input price'];
     }
