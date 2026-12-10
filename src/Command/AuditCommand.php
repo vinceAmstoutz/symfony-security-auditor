@@ -129,14 +129,14 @@ final readonly class AuditCommand
     }
 
     /**
-     * Looks newer releases up only for a person watching a run whose report is
-     * not read by a machine.
+     * Looks newer releases up only for a person watching a run whose report a
+     * person reads.
      *
      * @return list<string>
      */
     private function newerModelNotices(InputInterface $input, AuditCommandInput $auditCommandInput): array
     {
-        if (!$input->isInteractive() || \in_array($auditCommandInput->format, [OutputFormat::Json, OutputFormat::Sarif], true)) {
+        if (!$input->isInteractive() || $auditCommandInput->format->isMachineReadable()) {
             return [];
         }
 

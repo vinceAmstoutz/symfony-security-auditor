@@ -74,7 +74,7 @@ final readonly class AuditConfigurationDefinition
                 ->end()
                 ->booleanNode(NewerModelNoticeConfig::KEY)
                     ->defaultTrue()
-                    ->info('Name, at most once a week on an interactive `audit:run` whose report is not JSON or SARIF, a newer release of the family of `model`, `attacker_model` or `reviewer_model` that the pricing catalog lists on the same platform, each release once. It never changes the configuration. Set to false to stop these notices.')
+                    ->info('Name, at most once a week on an interactive `audit:run` whose report a person reads (console, executive, HTML or Markdown), a newer release of the family of `model`, `attacker_model` or `reviewer_model` that the pricing catalog lists on the same platform, each release once. It never changes the configuration. Set to false to stop these notices.')
                 ->end()
                 ->arrayNode('cli_agent')
                     ->addDefaultsIfNotSet()

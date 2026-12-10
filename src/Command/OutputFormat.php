@@ -33,6 +33,14 @@ enum OutputFormat: string
     private const string SARIF_NAMED_AS_JSON = '.sarif.json';
 
     /**
+     * Tells whether a program rather than a person reads the report.
+     */
+    public function isMachineReadable(): bool
+    {
+        return \in_array($this, [self::Json, self::Sarif, self::Junit, self::GithubAnnotations, self::GithubComment], true);
+    }
+
+    /**
      * Returns the format an output file's extension names, null for any other file.
      */
     public static function ofOutputFile(?string $outputFile): ?self

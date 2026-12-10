@@ -47,7 +47,7 @@
         },
         "notify_new_models": {
           "type": "boolean",
-          "description": "Name, at most once a week before an interactive audit:run whose report is not JSON or SARIF, a newer release of the configured models' family that the pricing catalog lists on the same platform, each release once. Never changes the configuration. Since 1.24. Default: true."
+          "description": "Name, at most once a week before an interactive audit:run whose report a person reads (console, executive, HTML or Markdown), a newer release of the configured models' family that the pricing catalog lists on the same platform, each release once. Never changes the configuration. Since 1.24. Default: true."
         },
         "cli_agent": {
           "type": "object",

@@ -92,6 +92,9 @@ final class AuditCommandNewerModelNoticeTest extends TestCase
     {
         yield 'JSON' => ['json'];
         yield 'SARIF' => ['sarif'];
+        yield 'JUnit' => ['junit'];
+        yield 'GitHub annotations' => ['github'];
+        yield 'GitHub pull-request comment' => ['github-comment'];
     }
 
     private function newerModelNotice(): NewerModelNoticeInterface
