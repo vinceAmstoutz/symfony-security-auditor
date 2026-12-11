@@ -1867,7 +1867,7 @@ final class InitCommandTest extends TestCase
 
         self::assertSame(Command::INVALID, $exitCode);
         self::assertStringContainsString(
-            'cannot be read back with',
+            'cannot be read back with: "0" is read back as a list entry, not a name.',
             $this->unwrappedDisplay($commandTester),
         );
     }
