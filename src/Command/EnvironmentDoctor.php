@@ -40,7 +40,8 @@ use function Symfony\Component\String\b;
 /**
  * Preflight for the standalone binary: the configuration resolves, the
  * provider bridge is installed and boots the audit for the configured
- * provider, `composer` is reachable and the pricing catalog is found. The boot
+ * provider, `composer` is reachable and the pricing catalog is found. It also
+ * names a newer release of a configured model's family. The boot
  * probe is skipped while the configuration check fails.
  *
  * @internal not part of the BC promise, see docs/versioning.md
@@ -69,6 +70,7 @@ final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
         private ?ConfiguredModelCheck $configuredModelCheck = null,
         private ?WorkloadIdentityFederation $workloadIdentityFederation = null,
         private ?string $federatedSignInRefusal = null,
+        private ?NewerModelCheck $newerModelCheck = null,
     ) {}
 
     /**
@@ -94,7 +96,11 @@ final readonly class EnvironmentDoctor implements EnvironmentDoctorInterface
      */
     private function modelChecks(StandaloneConfig|DoctorCheckResult $configuration): array
     {
-        return $configuration instanceof StandaloneConfig ? $this->configuredModelCheck?->check($configuration) ?? [] : [];
+        if (!$configuration instanceof StandaloneConfig) {
+            return [];
+        }
+
+        return [...$this->configuredModelCheck?->check($configuration) ?? [], ...$this->newerModelCheck?->check($configuration) ?? []];
     }
 
     private function loadedConfiguration(): StandaloneConfig|DoctorCheckResult

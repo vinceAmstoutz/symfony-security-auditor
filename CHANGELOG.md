@@ -6,6 +6,19 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+### New Features ✨
+
+- `doctor` names, on a highlighted `[NEW]` line, a newer release of each configured model's family when the pricing catalog lists one, with how its input price compares, so an upgrade is a choice you make in `config.yaml`. It skips previews, dated snapshots and models of another family
+- `audit:run` names the same newer releases in one line on stderr before an interactive run whose report a person reads (console, executive, HTML or Markdown), at most once a week and each release once; `notify_new_models: false` stops these notices
+
+### Bugfixes 🐛
+
+- `init` names only `0` when it refuses an instance name the config file cannot be read back with ([#792](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/792))
+
+### Core 🧱
+
+- `symfony/yaml` 7.4.26 or 8.1.14 is now the minimum and `symfony/yaml` 8.0 is no longer supported ([#792](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/792))
+
 ## [1.23.0] — 2026-11-28 — Passport
 
 ### New Features ✨

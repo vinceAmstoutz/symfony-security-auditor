@@ -123,6 +123,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RateLimit\Null
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RateLimit\TokenBucketRateLimiter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SymfonyAiLLMClient;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelNotice;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ThrottledNewerModelNotice;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\AttackerPromptBuilder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\CompositeReviewerFeedbackProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\ReviewerFeedbackHolder;
@@ -493,6 +494,24 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         $kernel = $this->boot(['model' => 'qwen9'], registerPlatform: false, registerHostServices: $this->servedBy('ollama'));
 
         self::assertInstanceOf(PulledModelNotice::class, (new ReflectionProperty(AuditCommand::class, 'pulledModelNotice'))->getValue($this->getPrivateService($kernel, AuditCommand::class)));
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_an_audit_names_no_newer_release_once_notify_new_models_is_off(): void
+    {
+        $kernel = $this->boot(['model' => 'claude-opus-5', 'notify_new_models' => false]);
+
+        self::assertNull((new ReflectionProperty(AuditCommand::class, 'newerModelNotice'))->getValue($this->getPrivateService($kernel, AuditCommand::class)));
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_an_audit_names_newer_releases_of_the_configured_models_by_default(): void
+    {
+        $kernel = $this->boot(['model' => 'claude-opus-5']);
+
+        self::assertInstanceOf(ThrottledNewerModelNotice::class, (new ReflectionProperty(AuditCommand::class, 'newerModelNotice'))->getValue($this->getPrivateService($kernel, AuditCommand::class)));
     }
 
     /**
