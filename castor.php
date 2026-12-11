@@ -76,14 +76,22 @@ function compatRecord(string $tagOrCheckout): void
     io()->success(sprintf('Recorded the compatibility fixtures from %s. Empty the accepted-differences.php files and the roave baseline: they list differences from the previous release.', $release));
 }
 
-#[AsTask(name: 'compat:install', description: 'Install the dependencies on the Symfony version the compatibility fixtures were recorded on, as the Compatibility job does')]
+#[AsTask(name: 'compat:install', description: 'Install the dependencies the compatibility job installs (tests/Phpunit/Compat/composer.lock)')]
 function compatInstall(): void
 {
-    run(['docker', 'compose', 'exec', 'php', 'composer', 'global', 'config', '--no-plugins', 'allow-plugins.symfony/flex', 'true']);
-    run(['docker', 'compose', 'exec', 'php', 'composer', 'global', 'require', '--no-interaction', '--no-progress', 'symfony/flex']);
-    run(['docker', 'compose', 'exec', '--env', 'SYMFONY_REQUIRE=7.4.*', 'php', 'composer', 'update', '--no-interaction', '--no-progress']);
+    fs()->copy('tests/Phpunit/Compat/composer.lock', 'composer.lock', true);
+    run(['docker', 'compose', 'exec', 'php', 'composer', 'install', '--no-interaction', '--no-progress']);
 
-    io()->success('Symfony is on the version the compatibility fixtures were recorded on: run the compatibility suite now. Run composer update to go back to the latest versions.');
+    io()->success('The dependencies are the ones the compatibility job installs: run the compatibility suite now. Run composer update to go back to the latest versions.');
+}
+
+#[AsTask(name: 'compat:lock', description: 'Refresh the dependencies the compatibility job installs (tests/Phpunit/Compat/composer.lock), when recording a release')]
+function compatLock(): void
+{
+    run(['docker', 'compose', 'exec', 'php', 'composer', 'update', '--no-interaction', '--no-progress']);
+    fs()->copy('composer.lock', 'tests/Phpunit/Compat/composer.lock', true);
+
+    io()->success('tests/Phpunit/Compat/composer.lock now pins what composer.json resolves to on the container\'s PHP. Run the compatibility suite before committing it: a new console or bridge release may change what a scenario prints.');
 }
 
 #[AsTask(name: 'compat:draft', description: 'Replay the compatibility scenarios on this tree and print draft accepted-differences.php entries for every difference not yet accepted')]
