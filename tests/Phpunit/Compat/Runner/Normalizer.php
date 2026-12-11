@@ -19,7 +19,8 @@ use Composer\InstalledVersions;
  * Removes what differs between two runs of the same release: the workspace
  * and checkout paths, the discard device, the clock and the date, run identifiers,
  * durations, the PHP version and the versions of the packages the binary
- * prints or pins and the line numbers of an uncaught exception's origin.
+ * prints or pins, the line numbers of an uncaught exception's origin and the
+ * position PHP adds to a JSON syntax error from 8.6 on.
  */
 final readonly class Normalizer
 {
@@ -33,6 +34,7 @@ final readonly class Normalizer
         '/(in )\d+(?:\.\d+)?s\b/' => '$1<DURATION>',
         '/(\*\*Duration:\*\*\s*)\d+(?:\.\d+)?s\b/' => '$1<DURATION>',
         '/\b\d+\.\d+s\b/' => '<DURATION>',
+        '/\b(Syntax error) near location \d+:\d+/' => '$1',
     ];
 
     private const array VOLATILE_KEYS = ['duration_seconds' => 0, 'durationSeconds()' => 0];
