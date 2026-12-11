@@ -70,7 +70,7 @@ No suite needs API credentials.
 
 ## Compatibility Checks
 
-A `1.x` upgrade must not break what users built against the last release. This suite compares this tree with fixtures recorded from the last release tag and fails on any difference not accepted. CI runs it as the **Compatibility** job (PHP 8.3, Symfony 7.4).
+A `1.x` upgrade must not break what users built against the last release. This suite compares this tree with fixtures recorded from the last release tag and fails on any difference not accepted. CI runs it as the **Compatibility** job, on every PHP and Symfony version of the test matrix.
 
 ```bash
 docker compose exec php vendor/bin/phpunit -c phpunit.compat.xml
