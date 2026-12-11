@@ -23,4 +23,5 @@ enum BuiltInStageName: string
     case Audit = 'audit';
     case PoCSynthesis = 'poc_synthesis';
     case FixSynthesis = 'fix_synthesis';
+    case PhpSupport = 'php_support';
 }
