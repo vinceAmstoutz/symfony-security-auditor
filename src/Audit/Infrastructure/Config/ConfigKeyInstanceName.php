@@ -13,9 +13,6 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config;
 
-use Symfony\Component\Yaml\Exception\ParseException;
-use Symfony\Component\Yaml\Yaml;
-
 /**
  * An instance name as `symfony/config` stores it: a name holding a hyphen and
  * no underscore has its hyphens turned into underscores, so `generic.my-gateway`
@@ -39,23 +36,13 @@ final readonly class ConfigKeyInstanceName
     }
 
     /**
-     * True when the name reads back unchanged from the config file `init`
-     * writes, through the YAML dumper and parser that handle it: `0`, `.inf`
-     * or a YAML tag may not.
+     * True when the name keys the platform block by name: `0` turns it into a sequence.
      */
     public static function isUsable(string $instance): bool
     {
         $written = self::nestedTheWayItIsWritten(self::of($instance));
 
-        if (array_is_list($written[self::PLATFORM_NODE][self::PLATFORM_PLACEHOLDER])) {
-            return false;
-        }
-
-        try {
-            return Yaml::parse(Yaml::dump($written)) === $written;
-        } catch (ParseException) {
-            return false;
-        }
+        return !array_is_list($written[self::PLATFORM_NODE][self::PLATFORM_PLACEHOLDER]);
     }
 
     /**

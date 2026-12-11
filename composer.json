@@ -54,7 +54,7 @@
         "symfony/process": "^7.4 || ^8.0",
         "symfony/string": "^7.4 || ^8.0",
         "symfony/validator": "^7.4 || ^8.0",
-        "symfony/yaml": "^7.4 || ^8.0"
+        "symfony/yaml": "^7.4.26 || ^8.1.14"
     },
     "require-dev": {
         "deptrac/deptrac": "^4.6",
