@@ -347,4 +347,11 @@ return [
         'reason' => 'audit:run --help describes each argument and option in one short line and rewrites its help text to fit 100 columns.',
         'changelog' => '#755',
     ],
+    [
+        'scenarios' => ['api/domain-models'],
+        'path' => 'runs.*.stdout.json.types.UNSUPPORTED_PHP_VERSION',
+        'match' => '/^<absent> -> \\{"@class":"[^"]+VulnerabilityType","category\\(\\)":"Vulnerable and Outdated Components",/',
+        'reason' => 'The new unsupported_php_version finding type, a case added to VulnerabilityType.',
+        'changelog' => '#795',
+    ],
 ];

@@ -66,7 +66,7 @@ final readonly class RecordReviewTool implements RecordingToolInterface
     {
         $typeValues = array_map(
             static fn (VulnerabilityType $vulnerabilityType): string => $vulnerabilityType->value,
-            VulnerabilityType::cases(),
+            VulnerabilityType::modelReportable(),
         );
 
         $severityValues = array_map(

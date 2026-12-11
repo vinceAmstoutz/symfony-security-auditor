@@ -124,7 +124,7 @@ final class RecordReviewToolTest extends TestCase
     /**
      * @throws InvalidToolDefinitionException
      */
-    public function test_definition_schema_constrains_corrected_type_to_every_vulnerability_type(): void
+    public function test_definition_schema_constrains_corrected_type_to_every_model_reportable_type(): void
     {
         $recordReviewTool = new RecordReviewTool(new ReviewCollector());
 
@@ -135,7 +135,7 @@ final class RecordReviewToolTest extends TestCase
 
         $expected = array_map(
             static fn (VulnerabilityType $vulnerabilityType): string => $vulnerabilityType->value,
-            VulnerabilityType::cases(),
+            VulnerabilityType::modelReportable(),
         );
         self::assertSame($expected, $typeProperty['enum'] ?? null);
     }

@@ -2100,20 +2100,20 @@ final class AttackerPromptBuilderTest extends TestCase
     }
 
     #[DataProvider('vulnerabilityTypeValues')]
-    public function test_base_prompt_lists_every_vulnerability_type_as_valid(string $typeValue): void
+    public function test_base_prompt_lists_every_model_reportable_type_as_valid(string $typeValue): void
     {
         $prompt = $this->attackerPromptBuilder->buildSystemPrompt();
 
         self::assertStringContainsString($typeValue, $prompt);
     }
 
-    public function test_base_prompt_valid_type_list_is_exactly_the_vulnerability_type_enum(): void
+    public function test_base_prompt_valid_type_list_is_exactly_the_model_reportable_types(): void
     {
         $prompt = $this->attackerPromptBuilder->buildSystemPrompt();
 
         self::assertSame(1, preg_match('/Valid type values:\n(.+?)\n\n/s', $prompt, $matches));
         $listed = preg_split('/[\s,]+/', trim($matches[1]));
-        $expected = array_map(static fn (VulnerabilityType $vulnerabilityType): string => $vulnerabilityType->value, VulnerabilityType::cases());
+        $expected = array_map(static fn (VulnerabilityType $vulnerabilityType): string => $vulnerabilityType->value, VulnerabilityType::modelReportable());
         sort($expected);
         self::assertIsArray($listed);
         sort($listed);
@@ -2142,7 +2142,7 @@ final class AttackerPromptBuilderTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function vulnerabilityTypeValues(): iterable
     {
-        foreach (VulnerabilityType::cases() as $vulnerabilityType) {
+        foreach (VulnerabilityType::modelReportable() as $vulnerabilityType) {
             yield $vulnerabilityType->value => [$vulnerabilityType->value];
         }
     }

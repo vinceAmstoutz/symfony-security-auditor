@@ -139,6 +139,7 @@ flowchart TD
     DEDUP["deduplicate\nadd to AuditContext"]
     LOOP{"no new findings\nOR max_iterations?"}
     SYN["PoCSynthesisStage · FixSynthesisStage (optional)\nreproduction and patch per validated finding"]
+    PHP["PhpSupportStage\nend-of-life PHP the project declares"]
     RPT["AuditReport::fromContext()\nvalidated findings only"]
     RENDER["Report renderer\nselected --format"]
 
@@ -149,7 +150,7 @@ flowchart TD
     CONF -- none pass --> SYN
     LOOP -- continue --> ATK
     LOOP -- done --> SYN
-    SYN --> RPT
+    SYN --> PHP --> RPT
     RPT --> RENDER
 ```
 
@@ -250,6 +251,7 @@ The entry point. `execute()` creates the `AuditContext`, runs the pipeline and s
 5. **`AuditStage`** hands the context to `AuditOrchestrator`.
 6. **`PoCSynthesisStage`** (`audit.poc_synthesis.enabled`) writes a reproduction for each validated finding at or above the severity floor, in `synthesized_poc`.
 7. **`FixSynthesisStage`** (`audit.fix_synthesis.enabled`) writes a unified-diff patch for each such finding, in `suggested_fix`.
+8. **`PhpSupportStage`** reads the PHP version the project declares (`config.platform.php` of its `composer.json`, else `require.php`) through `PhpVersionRequirementReaderInterface`. When every version that constraint allows is past its security support, by the PHP release calendar `PhpSecuritySupport` ships, it adds a validated `critical` `unsupported_php_version` finding on that line, without a model call. A constraint that also allows a supported branch (`>=8.1`), or that it cannot read, adds nothing.
 
 An answer cut short by the token limit or a content filter is never attached as a PoC or a fix.
 
