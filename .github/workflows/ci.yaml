@@ -319,17 +319,9 @@ jobs:
           php-version: '8.3'
           coverage: none
 
-      - name: Cache Composer dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: vendor
-          key: composer-compat-${{ hashFiles('tests/Phpunit/Compat/composer.lock') }}
-
-      - name: Install the locked dependencies the recordings replay on
+      - name: Install the package versions the recordings replay on
         run: |
-          cp tests/Phpunit/Compat/composer.lock composer.lock
-          composer validate --no-check-publish --no-check-all
-          composer install --no-interaction --prefer-dist --no-progress
+          composer update --no-interaction --prefer-dist --no-progress $(php -r 'foreach (json_decode(file_get_contents(glob("tests/Phpunit/Compat/Fixture/*.*.*/environment.json")[0]), true)["packages"] as $package => $version) { preg_match("/^v?(\d+\.\d+)/", $version, $minor); echo " --with=$package:$minor[1].*"; }')
 
       - name: Compare with the fixtures recorded from the last release
         run: vendor/bin/phpunit -c phpunit.compat.xml

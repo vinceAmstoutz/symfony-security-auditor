@@ -122,7 +122,7 @@ final class CompatibilitySuiteTest extends TestCase
             $installed[$package] = $this->minor(InstalledVersions::isInstalled((string) $package) ? InstalledVersions::getPrettyVersion((string) $package) : null);
         }
 
-        self::assertSame($recorded, $installed, 'The recordings replay on the PHP and package versions they were recorded with, to the minor version: run the suite as the Compatibility CI job does, with tests/Phpunit/Compat/composer.lock on PHP 8.3 (see CONTRIBUTING.md).');
+        self::assertSame($recorded, $installed, 'The recordings replay on the PHP and package versions they were recorded with, to the minor version: run the suite as the Compatibility CI job does, after bin/castor compat:install on PHP 8.3 (see CONTRIBUTING.md).');
     }
 
     public function test_every_scenario_name_is_lower_case(): void

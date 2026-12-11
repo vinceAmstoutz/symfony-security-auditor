@@ -76,13 +76,19 @@ function compatRecord(string $tagOrCheckout): void
     io()->success(sprintf('Recorded the compatibility fixtures from %s. Empty the accepted-differences.php files and the roave baseline: they list differences from the previous release.', $release));
 }
 
-#[AsTask(name: 'compat:lock', description: 'Refresh the dependencies the compatibility job installs (tests/Phpunit/Compat/composer.lock) after composer.json changed')]
-function compatLock(): void
+#[AsTask(name: 'compat:install', description: 'Install the dependencies with the packages the compatibility fixtures were recorded on held to their minor version, as the Compatibility job does')]
+function compatInstall(): void
 {
-    run(['docker', 'compose', 'exec', 'php', 'composer', 'update', '--no-interaction', '--no-progress']);
-    fs()->copy('composer.lock', 'tests/Phpunit/Compat/composer.lock', true);
+    $environment = json_decode((string) file_get_contents(glob('tests/Phpunit/Compat/Fixture/*.*.*/environment.json')[0]), true, 512, \JSON_THROW_ON_ERROR);
+    $with = [];
+    foreach ($environment['packages'] as $package => $version) {
+        preg_match('/^v?(\d+\.\d+)/', $version, $minor);
+        $with[] = sprintf('--with=%s:%s.*', $package, $minor[1]);
+    }
 
-    io()->success('tests/Phpunit/Compat/composer.lock now pins what composer.json resolves to on the container\'s PHP. Run the compatibility suite before committing it: a new console or bridge release may change what a scenario prints.');
+    run(['docker', 'compose', 'exec', 'php', 'composer', 'update', '--no-interaction', '--no-progress', ...$with]);
+
+    io()->success('The packages the compatibility fixtures were recorded on are held to their recorded minor version: run the compatibility suite now. Run composer update to go back to the latest versions.');
 }
 
 #[AsTask(name: 'compat:draft', description: 'Replay the compatibility scenarios on this tree and print draft accepted-differences.php entries for every difference not yet accepted')]

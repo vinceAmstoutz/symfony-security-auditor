@@ -111,7 +111,7 @@ To accept a break, add the reported line to `.roave-backward-compatibility-check
 
 - The recordings are one normalized JSON file per scenario in `tests/Phpunit/Compat/Fixture/<release>/`.
 - Keep `TMPDIR` at 22 characters or fewer: the suite refuses a longer one.
-- The suite replays only on the PHP and package minor versions in `environment.json`, so CI installs `tests/Phpunit/Compat/composer.lock`. Refresh it with `bin/castor compat:lock` when `composer.json` changes.
+- The suite replays only on the PHP and package minor versions in `environment.json`, so CI runs `composer update` with those packages held to their recorded minor version. Run `bin/castor compat:install` to do the same locally.
 
 **When a scenario fails**, the message lists each difference by its recording path (such as `runs.0.stdout.json.vulnerabilities.1.severity`) or, for text, by the line lost (`-`) or gained (`+`). A key a JSON report gained is not a difference ([Versioning](docs/versioning.md)). Restore the released behaviour, or accept an approved change with an entry in `tests/Phpunit/Compat/accepted-differences.php`:
 
