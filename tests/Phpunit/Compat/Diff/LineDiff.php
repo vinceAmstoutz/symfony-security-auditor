@@ -49,7 +49,14 @@ final readonly class LineDiff
      */
     private static function isRewrapped(array $lost, array $gained): bool
     {
-        return '' !== self::words($lost) && self::words($lost) === self::words($gained) && self::blankLines($lost) === self::blankLines($gained);
+        $before = self::layout($lost);
+        $after = self::layout($gained);
+
+        return '' !== $before['text']
+            && $before['text'] === $after['text']
+            && self::blankLines($lost) === self::blankLines($gained)
+            && [] === array_diff($before['spaces'], $after['spaces'], $after['breaks'])
+            && [] === array_diff($after['spaces'], $before['spaces'], $before['breaks']);
     }
 
     /**
@@ -97,11 +104,36 @@ final readonly class LineDiff
     }
 
     /**
+     * Returns the text of the lines without its whitespace, with the offsets in it of the spaces inside a line and of the line ends.
+     *
      * @param list<string> $lines
+     *
+     * @return array{text: string, spaces: list<int>, breaks: list<int>}
      */
-    private static function words(array $lines): string
+    private static function layout(array $lines): array
     {
-        return trim((string) preg_replace('/\s+/', ' ', implode(' ', array_map(static fn (string $line): string => ltrim($line, self::BLOCK_GUTTER), $lines))));
+        $layout = ['text' => '', 'spaces' => [], 'breaks' => []];
+        foreach ($lines as $line) {
+            foreach (self::words($line) as $position => $word) {
+                if (0 < $position) {
+                    $layout['spaces'][] = \strlen($layout['text']);
+                }
+                $layout['text'] .= $word;
+            }
+            $layout['breaks'][] = \strlen($layout['text']);
+        }
+
+        return $layout;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function words(string $line): array
+    {
+        $words = preg_split('/\s+/', ltrim($line, self::BLOCK_GUTTER), -1, \PREG_SPLIT_NO_EMPTY);
+
+        return false === $words ? [] : $words;
     }
 
     /**

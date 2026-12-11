@@ -25,6 +25,30 @@ final class LineDiffTest extends TestCase
         self::assertSame([], LineDiff::between('stdout.lines', $recorded, $replayed));
     }
 
+    public function test_a_paragraph_once_broken_inside_a_word_is_not_a_difference(): void
+    {
+        $recorded = ['  The project config declares "sc', '  an.paths", which is refused.'];
+        $replayed = ['  The project config declares', '  "scan.paths", which is refused.'];
+
+        self::assertSame([], LineDiff::between('stderr.lines', $recorded, $replayed));
+    }
+
+    public function test_a_rewrapped_paragraph_that_loses_a_space_is_reported(): void
+    {
+        $recorded = ['  Pick one of albert, anthropic,', '  cerebras, cohere.'];
+        $replayed = ['  Pick one of albert,anthropic, cerebras,', '  cohere.'];
+
+        self::assertCount(4, LineDiff::between('stdout.lines', $recorded, $replayed));
+    }
+
+    public function test_a_rewrapped_paragraph_that_gains_a_space_is_reported(): void
+    {
+        $recorded = ['  Run auth:set to store', '  the key.'];
+        $replayed = ['  Run auth: set to', '  store the key.'];
+
+        self::assertCount(4, LineDiff::between('stdout.lines', $recorded, $replayed));
+    }
+
     public function test_a_rewrapped_paragraph_that_gains_a_word_is_reported_whole(): void
     {
         $recorded = ['  Pick one of albert,', '  cohere.'];

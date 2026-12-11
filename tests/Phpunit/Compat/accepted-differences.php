@@ -140,7 +140,7 @@ return [
     [
         'scenarios' => ['standalone/user-config-unknown-key'],
         'path' => 'runs.0.stderr.lines',
-        'match' => '/^[+-] {2,3}[a-z_", .]+$/',
+        'match' => '/^[+-] {2,3}(Unrecognized option "bogus" under "symfony_security_auditor\.audit"\. Available options are)?[a-z_", .]*$/',
         'reason' => 'The list of valid audit keys quoted for an unknown key now names report_static_findings, which rewraps it',
         'changelog' => '#696',
     ],
