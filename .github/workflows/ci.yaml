@@ -318,10 +318,13 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
+          # symfony/flex makes `composer update` honour SYMFONY_REQUIRE, which keeps Symfony on the version the fixtures were recorded on.
+          tools: flex
 
-      - name: Install the package versions the recordings replay on
-        run: |
-          composer update --no-interaction --prefer-dist --no-progress $(php -r 'foreach (json_decode(file_get_contents(glob("tests/Phpunit/Compat/Fixture/*.*.*/environment.json")[0]), true)["packages"] as $package => $version) { preg_match("/^v?(\d+\.\d+)/", $version, $minor); echo " --with=$package:$minor[1].*"; }')
+      - name: Install dependencies
+        env:
+          SYMFONY_REQUIRE: 7.4.*
+        run: composer update --no-interaction --prefer-dist --no-progress
 
       - name: Compare with the fixtures recorded from the last release
         run: vendor/bin/phpunit -c phpunit.compat.xml

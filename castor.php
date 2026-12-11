@@ -76,19 +76,14 @@ function compatRecord(string $tagOrCheckout): void
     io()->success(sprintf('Recorded the compatibility fixtures from %s. Empty the accepted-differences.php files and the roave baseline: they list differences from the previous release.', $release));
 }
 
-#[AsTask(name: 'compat:install', description: 'Install the dependencies with the packages the compatibility fixtures were recorded on held to their minor version, as the Compatibility job does')]
+#[AsTask(name: 'compat:install', description: 'Install the dependencies on the Symfony version the compatibility fixtures were recorded on, as the Compatibility job does')]
 function compatInstall(): void
 {
-    $environment = json_decode((string) file_get_contents(glob('tests/Phpunit/Compat/Fixture/*.*.*/environment.json')[0]), true, 512, \JSON_THROW_ON_ERROR);
-    $with = [];
-    foreach ($environment['packages'] as $package => $version) {
-        preg_match('/^v?(\d+\.\d+)/', $version, $minor);
-        $with[] = sprintf('--with=%s:%s.*', $package, $minor[1]);
-    }
+    run(['docker', 'compose', 'exec', 'php', 'composer', 'global', 'config', '--no-plugins', 'allow-plugins.symfony/flex', 'true']);
+    run(['docker', 'compose', 'exec', 'php', 'composer', 'global', 'require', '--no-interaction', '--no-progress', 'symfony/flex']);
+    run(['docker', 'compose', 'exec', '--env', 'SYMFONY_REQUIRE=7.4.*', 'php', 'composer', 'update', '--no-interaction', '--no-progress']);
 
-    run(['docker', 'compose', 'exec', 'php', 'composer', 'update', '--no-interaction', '--no-progress', ...$with]);
-
-    io()->success('The packages the compatibility fixtures were recorded on are held to their recorded minor version: run the compatibility suite now. Run composer update to go back to the latest versions.');
+    io()->success('Symfony is on the version the compatibility fixtures were recorded on: run the compatibility suite now. Run composer update to go back to the latest versions.');
 }
 
 #[AsTask(name: 'compat:draft', description: 'Replay the compatibility scenarios on this tree and print draft accepted-differences.php entries for every difference not yet accepted')]

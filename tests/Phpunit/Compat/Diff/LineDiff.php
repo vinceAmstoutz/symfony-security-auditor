@@ -16,9 +16,12 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat\Diff;
 /**
  * The lines one text lost and gained against another, by longest common
  * subsequence: a line the replay lost is `-line`, one it gained `+line`.
+ * Lines that hold the same words broken at other places are no difference.
  */
 final readonly class LineDiff
 {
+    private const string BLOCK_GUTTER = ' !';
+
     /**
      * @param list<string> $recorded
      * @param list<string> $replayed
@@ -28,17 +31,69 @@ final readonly class LineDiff
     public static function between(string $path, array $recorded, array $replayed): array
     {
         $differences = [];
-        foreach (self::alignment($recorded, $replayed) as [$recordedIndex, $replayedIndex]) {
-            if (null === $replayedIndex) {
-                $differences[] = Difference::ofLine($path, \sprintf('-%s', $recorded[$recordedIndex ?? 0]));
-            }
-
-            if (null === $recordedIndex) {
-                $differences[] = Difference::ofLine($path, \sprintf('+%s', $replayed[$replayedIndex ?? 0]));
+        foreach (self::hunks(self::alignment($recorded, $replayed)) as $hunk) {
+            if (!self::isRewrapped(self::lines($recorded, array_column($hunk, 0)), self::lines($replayed, array_column($hunk, 1)))) {
+                $differences = [...$differences, ...array_map(
+                    static fn (array $step): Difference => Difference::ofLine($path, null === $step[1] ? \sprintf('-%s', $recorded[$step[0] ?? 0]) : \sprintf('+%s', $replayed[$step[1]])),
+                    $hunk,
+                )];
             }
         }
 
         return $differences;
+    }
+
+    /**
+     * @param list<string> $lost
+     * @param list<string> $gained
+     */
+    private static function isRewrapped(array $lost, array $gained): bool
+    {
+        return [] !== $lost && self::words($lost) === self::words($gained);
+    }
+
+    /**
+     * @param list<string>   $text
+     * @param list<int|null> $indexes
+     *
+     * @return list<string>
+     */
+    private static function lines(array $text, array $indexes): array
+    {
+        return array_map(static fn (int $index): string => $text[$index], array_values(array_filter($indexes, is_int(...))));
+    }
+
+    /**
+     * @param list<array{int|null, int|null}> $alignment
+     *
+     * @return list<non-empty-list<array{int|null, int|null}>> each run of lines lost or gained between two lines both texts hold
+     */
+    private static function hunks(array $alignment): array
+    {
+        $hunks = [];
+        $open = [];
+        foreach ($alignment as $step) {
+            if (null === $step[0] || null === $step[1]) {
+                $open[] = $step;
+
+                continue;
+            }
+
+            if ([] !== $open) {
+                $hunks[] = $open;
+                $open = [];
+            }
+        }
+
+        return [] === $open ? $hunks : [...$hunks, $open];
+    }
+
+    /**
+     * @param list<string> $lines
+     */
+    private static function words(array $lines): string
+    {
+        return trim((string) preg_replace('/\s+/', ' ', implode(' ', array_map(static fn (string $line): string => ltrim($line, self::BLOCK_GUTTER), $lines))));
     }
 
     /**

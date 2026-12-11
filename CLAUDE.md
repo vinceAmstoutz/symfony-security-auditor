@@ -50,7 +50,7 @@ bin/castor up
 | Prepare a release | `bin/castor release:prepare X.Y.Z Codename` (changelog promotion and every version pin), then `bin/castor release:check X.Y.Z`, which Release Guard also runs on the tag. See `/release` |
 | Record their fixtures from a release | `bin/castor compat:record X.Y.Z` (checks the tag out under `var/compat/`, runs the recorders in `tools/Compat/`) |
 | Draft accepted differences after 1.x moved | `bin/castor compat:draft` (replays every scenario, prints a draft entry per difference not yet accepted) |
-| Install what the compatibility job runs on | `bin/castor compat:install` (holds the recorded packages to their minor version) |
+| Install what the compatibility job runs on | `bin/castor compat:install` (Symfony 7.4, the version the fixtures were recorded on) |
 | Symfony console | `docker compose exec php bin/console <command>` |
 
 In a Claude Code cloud session there is no Docker and the GitHub proxy refuses API downloads for any repository not attached to the session, so a plain `composer install` fails with `Could not authenticate against github.com`. Install from git instead, seeding the one dist-only package, `phpstan/phpstan`, into Composer's cache from a git fetch first, then run `vendor/bin/phpunit` directly:
