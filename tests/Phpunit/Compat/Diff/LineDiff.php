@@ -49,7 +49,15 @@ final readonly class LineDiff
      */
     private static function isRewrapped(array $lost, array $gained): bool
     {
-        return [] !== $lost && self::words($lost) === self::words($gained);
+        return '' !== self::words($lost) && self::words($lost) === self::words($gained) && self::blankLines($lost) === self::blankLines($gained);
+    }
+
+    /**
+     * @param list<string> $lines
+     */
+    private static function blankLines(array $lines): int
+    {
+        return \count(array_filter($lines, static fn (string $line): bool => '' === trim($line)));
     }
 
     /**

@@ -43,4 +43,20 @@ final class LineDiffTest extends TestCase
             array_map(static fn (Difference $difference): string => $difference->describe(), LineDiff::between('stdout.lines', ['Done.'], ['Done.', ''])),
         );
     }
+
+    public function test_a_line_lost_alone_is_reported_even_when_blank(): void
+    {
+        self::assertSame(
+            ['stdout.lines: -'],
+            array_map(static fn (Difference $difference): string => $difference->describe(), LineDiff::between('stdout.lines', ['First.', '', 'Second.'], ['First.', 'Second.'])),
+        );
+    }
+
+    public function test_a_rewrapped_paragraph_that_loses_a_blank_line_is_reported(): void
+    {
+        $recorded = ['  Pick one of albert,', '  cohere.', '', 'Done.'];
+        $replayed = ['  Pick one of albert, cohere.', 'Done.'];
+
+        self::assertCount(4, LineDiff::between('stdout.lines', $recorded, $replayed));
+    }
 }
