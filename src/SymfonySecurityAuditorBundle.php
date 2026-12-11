@@ -73,6 +73,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\ContainerPa
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingCliAgentBridgeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\NonLocalPlatformEndpointException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\TypedNodeEnvPlaceholderException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\NewerModelNoticeConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\OfflineOnlyPlatformGuard;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PricingPlatformPass;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PulledModelNoticePass;
@@ -100,6 +101,10 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\TokenEstimator
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\TransientFailureClassifier;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\UnpricedCostCapWarning;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\UsageBookingClientFactory;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\FilesystemNewerModelAnnouncementStore;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevNewerModelFinder;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricingProvider;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ThrottledNewerModelNotice;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\CompositeReviewerFeedbackProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\ReviewerFeedbackHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Skill\ConfiguredAttackerSkill;
@@ -110,6 +115,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\MarkdownRep
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexCodeSlicer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexStaticPreScanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\SarifImportingPreScanner;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditPresenter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\SubscriptionAccountGuard;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuard;
@@ -167,6 +173,8 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         $platformServiceId = null === $cliAgent ? PlatformInterface::class : CliAgentPlatforms::serviceIdOf($cliAgent);
         $builder->setParameter(PulledModelNoticePass::PLATFORM_SERVICE_PARAMETER, $platformServiceId);
 
+        $newerModelsByKey = NewerModelNoticeConfig::modelsByKey($config);
+
         /** @var BundleConfigArray $config */
         $bundleConfiguration = BundleConfiguration::fromArray($config);
         $this->assertCliAgentAllowed($bundleConfiguration, $cliAgent);
@@ -176,6 +184,7 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
 
         $services = $container->services();
         $this->registerSubscriptionPricing($services, $cliAgent);
+        $this->registerNewerModelNotice($services, $newerModelsByKey);
         $this->registerSubscriptionAccountGuard($services, $cliAgent, CliAgentPlatforms::cliBinaryIn($config));
         $this->registerBudget($services, $bundleConfiguration);
         $this->registerRateLimiter($services, $bundleConfiguration);
@@ -270,6 +279,24 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         $servicesConfigurator->set(SubscriptionAccountGuard::class)
             ->decorate(UnpricedModelBudgetGuardInterface::class)
             ->args([service('.inner'), inline_service($subscriptionCli::class), $cliBinary, inline_service(ProcessCliAgentAccountProbe::class), service(BilledSubscriptionHolder::class)]);
+    }
+
+    /**
+     * @param ?array<string, string> $newerModelsByKey
+     */
+    private function registerNewerModelNotice(ServicesConfigurator $servicesConfigurator, ?array $newerModelsByKey): void
+    {
+        if (null === $newerModelsByKey) {
+            return;
+        }
+
+        $servicesConfigurator->get(AuditCommand::class)->arg('$newerModelNotice', inline_service(ThrottledNewerModelNotice::class)->args([
+            inline_service(ModelsDevNewerModelFinder::class)->args([service(ModelsDevPricingProvider::class)]),
+            inline_service(FilesystemNewerModelAnnouncementStore::class)->args([param('symfony_security_auditor.cache.dir'), service(Filesystem::class), service('logger')]),
+            service(Clock::class),
+            param(PricingPlatformPass::PARAMETER),
+            $newerModelsByKey,
+        ]));
     }
 
     private function registerSubscriptionPricing(ServicesConfigurator $servicesConfigurator, ?string $cliAgent): void
