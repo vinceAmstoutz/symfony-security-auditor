@@ -19,7 +19,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 ### Core 🧱
 
 - `symfony/yaml` 7.4.26 or 8.1.14 is now the minimum and `symfony/yaml` 8.0 is no longer supported ([#792](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/792))
-- `doctor` and `audit:run` name a newer model only when its pricing catalog id is a plain model id, so a catalog entry cannot print control characters or console markup
+- `doctor` and `audit:run` name a newer model only when its pricing catalog id is a plain model id, so a catalog entry cannot print control characters or console markup ([#796](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/796))
 
 ## [1.23.0] — 2026-11-28 — Passport
 
