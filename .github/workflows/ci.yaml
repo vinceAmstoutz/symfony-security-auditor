@@ -318,25 +318,13 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
-          # symfony/flex makes `composer update` honour SYMFONY_REQUIRE, which keeps Symfony on the version the fixtures were recorded on when a package has to move.
+          # symfony/flex makes `composer update` honour SYMFONY_REQUIRE, which keeps Symfony on the version the fixtures were recorded on.
           tools: flex
 
-      - name: Cache Composer dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: vendor
-          key: composer-compat-${{ hashFiles('tests/Phpunit/Compat/composer.lock', 'composer.json') }}
-
-      - name: Install the locked dependencies, moving only the ones composer.json no longer allows
+      - name: Install dependencies
         env:
           SYMFONY_REQUIRE: 7.4.*
-        run: |
-          cp tests/Phpunit/Compat/composer.lock composer.lock
-          if ! composer install --no-interaction --prefer-dist --no-progress; then
-            stale=$(composer install --dry-run --no-interaction 2>&1 | sed -n 's/.*package "\([^"]*\)" is \(in\|not present in\) the lock file.*/\1/p')
-            echo "The lock no longer fits composer.json for: ${stale:-an unknown package, so every package is updated}"
-            echo "$stale" | xargs composer update --no-interaction --prefer-dist --no-progress --minimal-changes --with-all-dependencies
-          fi
+        run: composer update --no-interaction --prefer-dist --no-progress
 
       - name: Compare with the fixtures recorded from the last release
         run: vendor/bin/phpunit -c phpunit.compat.xml
