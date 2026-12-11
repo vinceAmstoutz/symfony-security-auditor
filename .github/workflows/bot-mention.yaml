@@ -1,6 +1,8 @@
 name: Bot mention
 
 on:
+  issue_comment:
+    types: [created]
   pull_request_review_comment:
     types: [created]
 
@@ -9,7 +11,7 @@ permissions: {}
 jobs:
   mention:
     name: Hand the mention to the bot
-    if: github.event.comment.user.login == github.repository_owner && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.comment.body, '/bot') || contains(github.event.comment.body, '@vinceamstoutz-github-ai-bot'))
+    if: github.event.comment.user.login == github.repository_owner && (github.event_name == 'issue_comment' || github.event.pull_request.head.repo.full_name == github.repository) && (contains(github.event.comment.body, '/bot') || contains(github.event.comment.body, '@vinceamstoutz-github-ai-bot'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -28,4 +30,31 @@ jobs:
           GH_TOKEN: ${{ secrets.BOT_DISPATCH_TOKEN }}
           REPOSITORY: ${{ github.event.repository.name }}
           COMMENT_ID: ${{ github.event.comment.id }}
-        run: gh workflow run mentions.yaml -R vinceAmstoutz/vince-bot -f repository="$REPOSITORY" -f comment_id="$COMMENT_ID" -f comment_type=review
+          COMMENT_TYPE: ${{ github.event_name == 'pull_request_review_comment' && 'review' || 'issue' }}
+        run: gh workflow run mentions.yaml -R vinceAmstoutz/vince-bot -f repository="$REPOSITORY" -f comment_id="$COMMENT_ID" -f comment_type="$COMMENT_TYPE"
+
+  remove:
+    name: Remove a mention of the bot by someone else
+    if: github.event.comment.user.login != github.repository_owner && github.event.comment.user.type != 'Bot' && (contains(github.event.comment.body, '/bot') || contains(github.event.comment.body, '@vinceamstoutz-github-ai-bot'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # delete a conversation comment
+      pull-requests: write # delete a code review comment
+    steps:
+      - name: Keep only a /bot command or a mention of the bot
+        id: request
+        env:
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          if printf '%s\n' "$BODY" | grep -Eq '(^|[[:space:]])/bot([[:space:]]|$)' || printf '%s\n' "$BODY" | grep -Fiq '@vinceamstoutz-github-ai-bot'; then
+            echo "asked=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Delete the comment
+        if: steps.request.outputs.asked == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          COMMENTS: ${{ github.event_name == 'pull_request_review_comment' && 'pulls/comments' || 'issues/comments' }}
+        run: gh api -X DELETE "repos/$REPOSITORY/$COMMENTS/$COMMENT_ID"
