@@ -111,7 +111,7 @@ To accept a break, add the reported line to `.roave-backward-compatibility-check
 
 - The recordings are one normalized JSON file per scenario in `tests/Phpunit/Compat/Fixture/<release>/`.
 - Keep `TMPDIR` at 22 characters or fewer: the suite refuses a longer one.
-- CI replays the suite on PHP 8.3 and Symfony 7.4, the versions the fixtures were recorded on, with every other package at its latest version: `bin/castor compat:install` installs the same locally. A paragraph a dependency wraps at another width is not a difference. When a scenario fails on another minor version of PHP or of a package listed in `environment.json`, the message names it.
+- CI replays the suite on PHP 8.3 and Symfony 7.4, the versions the fixtures were recorded on, with every other package at its latest version: `bin/castor compat:install` installs the same locally. A paragraph a dependency wraps at another width is not a difference. `environment.json` holds the version of every package the recording was made on: when a scenario fails, the message lists the ones that moved since, as the difference may come from one of them.
 
 **When a scenario fails**, the message lists each difference by its recording path (such as `runs.0.stdout.json.vulnerabilities.1.severity`) or, for text, by the line lost (`-`) or gained (`+`). A key a JSON report gained is not a difference ([Versioning](docs/versioning.md)). Restore the released behaviour, or accept an approved change with an entry in `tests/Phpunit/Compat/accepted-differences.php`:
 

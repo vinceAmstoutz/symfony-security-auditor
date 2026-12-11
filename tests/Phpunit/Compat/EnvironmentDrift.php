@@ -16,45 +16,79 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat;
 use Composer\InstalledVersions;
 
 /**
- * What a failing scenario says about the PHP and package versions it ran on,
- * when their minor version is not the one the recording was made on.
+ * The version of every installed package, for a recording to keep. Against a
+ * recording, what a failing scenario says about the versions that moved since.
  */
 final readonly class EnvironmentDrift
 {
     private const string MINOR_VERSION = '/^v?(\d+\.\d+)/';
 
     /**
+     * @return array<string, string> the version of every installed package but the root one, by name
+     */
+    public static function installed(): array
+    {
+        $installed = [];
+        foreach (InstalledVersions::getInstalledPackages() as $package) {
+            $version = InstalledVersions::getPrettyVersion($package);
+            if (null !== $version && InstalledVersions::getRootPackage()['name'] !== $package) {
+                $installed[$package] = $version;
+            }
+        }
+
+        ksort($installed);
+
+        return $installed;
+    }
+
+    /**
      * @param array<string, mixed> $environment the recorded environment.json
      */
     public static function since(array $environment): string
     {
-        $packages = \is_array($environment['packages'] ?? null) ? $environment['packages'] : [];
-        $recorded = ['php' => $environment['php'] ?? null];
-        $installed = ['php' => \PHP_VERSION];
-        foreach ($packages as $package => $version) {
-            $recorded[(string) $package] = $version;
-            $installed[(string) $package] = InstalledVersions::isInstalled((string) $package) ? InstalledVersions::getPrettyVersion((string) $package) : null;
-        }
-
-        return self::between($recorded, $installed);
+        return self::between($environment, \PHP_VERSION, self::installed());
     }
 
     /**
-     * @param array<string, mixed> $recorded  each version the recording was made on, by `php` or package name
-     * @param array<string, mixed> $installed each version this run is on, by the same names
+     * @param array<string, mixed>  $environment the recorded environment.json
+     * @param array<string, string> $installed   the version of each package this run is on, by name
      */
-    public static function between(array $recorded, array $installed): string
+    public static function between(array $environment, string $php, array $installed): string
     {
-        $drifted = [];
-        foreach ($recorded as $name => $version) {
-            $from = self::minor($version);
-            $to = self::minor($installed[$name] ?? null);
-            if ($from !== $to) {
-                $drifted[] = \sprintf('%s %s and this run is on %s', $name, $from ?? 'none', $to ?? 'none');
-            }
-        }
+        $moved = [...self::movedPhp($environment['php'] ?? null, $php), ...self::movedPackages($environment['packages'] ?? null, $installed)];
 
-        return [] === $drifted ? '' : \sprintf(' The recording was made on %s: the difference may come from there.', implode(', on ', $drifted));
+        return [] === $moved ? '' : \sprintf(' Versions that moved since the recording, where the difference may come from: %s.', implode(', ', $moved));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function movedPhp(mixed $recorded, string $php): array
+    {
+        $from = self::minor($recorded);
+        $to = self::minor($php);
+
+        return $from === $to ? [] : [\sprintf('PHP %s to %s', $from ?? 'none', $to ?? 'none')];
+    }
+
+    /**
+     * @param array<string, string> $installed
+     *
+     * @return list<string>
+     */
+    private static function movedPackages(mixed $recorded, array $installed): array
+    {
+        $moved = array_filter(
+            array_filter(\is_array($recorded) ? $recorded : [], is_string(...)),
+            static fn (string $version, int|string $package): bool => $version !== ($installed[$package] ?? null),
+            \ARRAY_FILTER_USE_BOTH,
+        );
+
+        return array_map(
+            static fn (string $version, int|string $package): string => \sprintf('%s %s to %s', $package, $version, $installed[$package] ?? 'none'),
+            $moved,
+            array_keys($moved),
+        );
     }
 
     private static function minor(mixed $version): ?string
