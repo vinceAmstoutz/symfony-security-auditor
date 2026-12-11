@@ -1,0 +1,5 @@
+rules:
+  dangerous-triggers:
+    ignore:
+      # issue_comment: only the owner's comments reach the bot, others' mentions are deleted, and no step checks out or runs the commenter's code.
+      - bot-mention.yaml
