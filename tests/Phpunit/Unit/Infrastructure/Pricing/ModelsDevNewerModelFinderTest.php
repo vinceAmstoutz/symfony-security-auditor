@@ -55,6 +55,7 @@ final class ModelsDevNewerModelFinderTest extends TestCase
         yield 'a model the catalog lists without a family' => ['anthropic', 'claude-familyless'];
         yield 'a model the catalog does not list' => ['anthropic', 'claude-unknown'];
         yield 'a platform the catalog does not list' => ['ollama', 'claude-opus-5'];
+        yield 'a newer release whose catalog key carries control characters or console tags' => ['anthropic', 'claude-haiku-4'];
     }
 
     private function finder(): ModelsDevNewerModelFinder

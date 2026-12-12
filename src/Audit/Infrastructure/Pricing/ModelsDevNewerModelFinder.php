@@ -17,13 +17,16 @@ use Override;
 
 /**
  * Finds, in a platform's own catalog listing, the newest release of the
- * configured model's family.
+ * configured model's family. Skips a release whose catalog key is not a plain
+ * model id, so no control character or console tag reaches the terminal.
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class ModelsDevNewerModelFinder implements NewerModelFinderInterface
 {
     private const string UNSTABLE_RELEASE_PATTERN = '/preview|alpha|beta|-exp|latest|-\d{8}|-\d{4}-\d{2}-\d{2}/';
+
+    private const string PLAIN_MODEL_ID_PATTERN = '/^[\w.:\/@+-]+$/D';
 
     public function __construct(
         private ModelsDevPricingProvider $modelsDevPricingProvider,
@@ -53,7 +56,7 @@ final readonly class ModelsDevNewerModelFinder implements NewerModelFinderInterf
     /** @param array<array-key, mixed> $listing */
     private function isOfferedStableRelease(string $model, array $listing): bool
     {
-        return true === ($listing['tool_call'] ?? null) && ModelsDevCatalog::isPricedCost($listing['cost'] ?? null) && null === ($listing['status'] ?? null) && 1 !== preg_match(self::UNSTABLE_RELEASE_PATTERN, $model);
+        return true === ($listing['tool_call'] ?? null) && ModelsDevCatalog::isPricedCost($listing['cost'] ?? null) && null === ($listing['status'] ?? null) && 1 !== preg_match(self::UNSTABLE_RELEASE_PATTERN, $model) && 1 === preg_match(self::PLAIN_MODEL_ID_PATTERN, $model);
     }
 
     /** @param array<array-key, mixed> $listing */
