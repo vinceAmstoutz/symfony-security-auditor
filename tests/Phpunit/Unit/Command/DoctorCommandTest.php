@@ -55,6 +55,17 @@ final class DoctorCommandTest extends TestCase
         self::assertStringContainsString('[OK] Composer: Available.', $commandTester->getDisplay());
     }
 
+    public function test_it_renders_a_suggestion_on_one_highlighted_line_with_a_new_marker(): void
+    {
+        $commandTester = $this->commandTester(
+            new DoctorCheckResult('Model', DoctorCheckStatus::Suggestion, 'claude-opus-5-6 is a newer release of claude-opus-5.'),
+        );
+
+        $commandTester->execute([], ['decorated' => true]);
+
+        self::assertStringContainsString("\033[36m[NEW]\033[39m Model: claude-opus-5-6 is a newer release of claude-opus-5.", $commandTester->getDisplay());
+    }
+
     public function test_it_renders_a_warning_check_as_a_warning_block(): void
     {
         $commandTester = $this->commandTester(

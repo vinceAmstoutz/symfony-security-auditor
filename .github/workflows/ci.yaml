@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -54,7 +54,7 @@ jobs:
           persist-credentials: false
 
       - name: Run markdownlint-cli2
-        uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34 # v25.0.0
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           config: .markdownlint-cli2.jsonc
           globs: '**/*.md'
@@ -209,7 +209,7 @@ jobs:
           persist-credentials: false
 
       - name: Run zizmor
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
 
   tests:
     name: Tests + Mutation (PHP ${{ matrix.php }}, Symfony ${{ matrix.symfony }})
@@ -219,11 +219,13 @@ jobs:
       matrix:
         php: ['8.3', '8.4', '8.5', '8.6']
         # Symfony 8.0 is end of life and Composer refuses its releases for their open security advisories.
-        symfony: ['7.4', '8.1']
+        symfony: ['7.4', '8.1', '8.2']
         exclude:
           # Symfony 8 requires PHP 8.4.
           - php: '8.3'
             symfony: '8.1'
+          - php: '8.3'
+            symfony: '8.2'
     env:
       SYMFONY_REQUIRE: ${{ matrix.symfony }}.*
     steps:
@@ -303,8 +305,21 @@ jobs:
           retention-days: 7
 
   compat:
-    name: Compatibility (with the last release)
+    name: Compatibility (PHP ${{ matrix.php }}, Symfony ${{ matrix.symfony }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5', '8.6']
+        symfony: ['7.4', '8.1', '8.2']
+        exclude:
+          # Symfony 8 requires PHP 8.4.
+          - php: '8.3'
+            symfony: '8.1'
+          - php: '8.3'
+            symfony: '8.2'
+    env:
+      SYMFONY_REQUIRE: ${{ matrix.symfony }}.*
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -314,20 +329,13 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
           coverage: none
+          # symfony/flex makes `composer update` honour SYMFONY_REQUIRE, which pins the leg's Symfony version.
+          tools: flex
 
-      - name: Cache Composer dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: vendor
-          key: composer-compat-${{ hashFiles('tests/Phpunit/Compat/composer.lock') }}
-
-      - name: Install the locked dependencies the recordings replay on
-        run: |
-          cp tests/Phpunit/Compat/composer.lock composer.lock
-          composer validate --no-check-publish --no-check-all
-          composer install --no-interaction --prefer-dist --no-progress
+      - name: Install dependencies
+        run: composer update --no-interaction --prefer-dist --no-progress
 
       - name: Compare with the fixtures recorded from the last release
         run: vendor/bin/phpunit -c phpunit.compat.xml

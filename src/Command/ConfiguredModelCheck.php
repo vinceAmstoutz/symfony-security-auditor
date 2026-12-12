@@ -33,8 +33,6 @@ final readonly class ConfiguredModelCheck
 {
     private const string LABEL = 'Model';
 
-    private const array MODEL_KEYS = ['model', 'attacker_model', 'reviewer_model'];
-
     private const string OLLAMA = 'ollama';
 
     private const string ENDPOINT = 'endpoint';
@@ -49,8 +47,9 @@ final readonly class ConfiguredModelCheck
      */
     public function check(StandaloneConfig $standaloneConfig): array
     {
-        $platform = $this->platformOf($standaloneConfig);
-        $models = $this->modelsOf($standaloneConfig);
+        $configuredModels = ConfiguredModels::of($standaloneConfig);
+        $platform = $configuredModels->platform;
+        $models = $configuredModels->models();
         $endpoint = self::OLLAMA === $platform ? $this->endpointOf($standaloneConfig) : null;
         $pulledModelList = new MemoizedPulledModelList($this->pulledModelList);
         $notices = (new PulledModelNotice($pulledModelList, $endpoint, $models))->notices();
@@ -77,23 +76,6 @@ final readonly class ConfiguredModelCheck
         }
 
         return 'anthropic' === $platform || CliAgentPlatforms::declares(ProviderKey::of($platform)) || [] !== $this->pricedModelList->pricedModels($platform);
-    }
-
-    private function platformOf(StandaloneConfig $standaloneConfig): string
-    {
-        $provider = $standaloneConfig->platform->activeProvider ?? (string) array_key_first($standaloneConfig->platform->platform);
-
-        return ProviderKey::of($provider)->platform;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function modelsOf(StandaloneConfig $standaloneConfig): array
-    {
-        $models = array_filter(array_map(static fn (string $key): mixed => $standaloneConfig->auditConfig[$key] ?? null, self::MODEL_KEYS), \is_string(...));
-
-        return array_values(array_unique($models));
     }
 
     private function endpointOf(StandaloneConfig $standaloneConfig): ?string

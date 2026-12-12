@@ -1,0 +1,21 @@
+{
+    "anthropic": {
+        "models": {
+            "claude-sonnet-5": {"id": "claude-sonnet-5", "family": "claude-sonnet", "release_date": "2026-02-01", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 3, "output": 15}},
+            "claude-familyless": {"id": "claude-familyless", "release_date": "2026-01-01", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 3, "output": 15}},
+            "claude-familyless-2": {"id": "claude-familyless-2", "release_date": "2026-06-01", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 3, "output": 15}},
+            "claude-sonnet-4": {"id": "claude-sonnet-4", "family": "claude-sonnet", "release_date": "2025-06-01", "last_updated": "2099-01-01", "tool_call": true},
+            "claude-opus-broken": "not a listing",
+            "claude-opus-5": {"id": "claude-opus-5", "family": "claude-opus", "release_date": "2026-03-01", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 15, "output": 75}},
+            "claude-opus-5-6": {"id": "claude-opus-5-6", "family": "claude-opus", "release_date": "2026-11-15", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 16.8, "output": 84}},
+            "claude-opus-5-7-preview": {"id": "claude-opus-5-7-preview", "family": "claude-opus", "release_date": "2026-12-01", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 15, "output": 75}},
+            "claude-opus-5-6-20261120": {"id": "claude-opus-5-6-20261120", "family": "claude-opus", "release_date": "2026-11-20", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 15, "output": 75}},
+            "claude-opus-5-8": {"id": "claude-opus-5-8", "family": "claude-opus", "release_date": "2026-12-02", "status": "beta", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 15, "output": 75}},
+            "claude-opus-5-9": {"id": "claude-opus-5-9", "family": "claude-opus", "release_date": "2026-12-03", "last_updated": "2099-01-01", "tool_call": false, "cost": {"input": 15, "output": 75}},
+            "claude-opus-6": {"id": "claude-opus-6", "family": "claude-opus", "release_date": "2026-12-04", "last_updated": "2099-01-01", "tool_call": true},
+            "claude-haiku-4": {"id": "claude-haiku-4", "family": "claude-haiku", "release_date": "2026-01-01", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 1, "output": 5}},
+            "claude-haiku-6\n": {"id": "claude-haiku-6", "family": "claude-haiku", "release_date": "2026-07-01", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 1, "output": 5}},
+            "claude-haiku-5\u001b[2J\n::add-mask::<href=https://attacker.example>x</>haiku-5": {"id": "claude-haiku-5", "family": "claude-haiku", "release_date": "2026-06-01", "last_updated": "2099-01-01", "tool_call": true, "cost": {"input": 1, "output": 5}}
+        }
+    }
+}

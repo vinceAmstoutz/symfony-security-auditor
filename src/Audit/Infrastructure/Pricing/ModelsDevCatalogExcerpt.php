@@ -15,13 +15,13 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing;
 
 /**
  * Keeps only the model fields of a `symfony/models-dev` catalog the auditor
- * reads: cost, family, dates and tool support.
+ * reads: cost, family, dates, release status and tool support.
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */
 final readonly class ModelsDevCatalogExcerpt
 {
-    private const array READ_MODEL_FIELDS = ['cost' => true, 'family' => true, 'last_updated' => true, 'release_date' => true, 'tool_call' => true];
+    private const array READ_MODEL_FIELDS = ['cost' => true, 'family' => true, 'last_updated' => true, 'release_date' => true, 'status' => true, 'tool_call' => true];
 
     /**
      * @param array<array-key, mixed> $catalog

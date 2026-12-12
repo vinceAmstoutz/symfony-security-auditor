@@ -140,7 +140,7 @@ return [
     [
         'scenarios' => ['standalone/user-config-unknown-key'],
         'path' => 'runs.0.stderr.lines',
-        'match' => '/^[+-] {2,3}[a-z_", .]+$/',
+        'match' => '/^[+-] {2,3}(Unrecognized option "bogus" under "symfony_security_auditor\.audit"\. Available options are)?[a-z_", .]*$/',
         'reason' => 'The list of valid audit keys quoted for an unknown key now names report_static_findings, which rewraps it',
         'changelog' => '#696',
     ],
@@ -346,5 +346,12 @@ return [
         'match' => '/^[-+](?: |$)/',
         'reason' => 'audit:run --help describes each argument and option in one short line and rewrites its help text to fit 100 columns.',
         'changelog' => '#755',
+    ],
+    [
+        'scenarios' => ['api/domain-models'],
+        'path' => 'runs.*.stdout.json.types.UNSUPPORTED_PHP_VERSION',
+        'match' => '/^<absent> -> \\{"@class":"[^"]+VulnerabilityType","category\\(\\)":"Vulnerable and Outdated Components",/',
+        'reason' => 'The new unsupported_php_version finding type, a case added to VulnerabilityType.',
+        'changelog' => '#795',
     ],
 ];
