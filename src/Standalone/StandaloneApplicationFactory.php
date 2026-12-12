@@ -58,6 +58,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\YamlStandal
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ProcessCliAgentAccountProbe;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\WorkloadIdentity\WorkloadIdentityFederation;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\OllamaPulledModelList;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevNewerModelFinder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricedModelList;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricingProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportPackage;
@@ -91,6 +92,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\MalformedBaselineFile
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\WorkingDirectoryUnavailableException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\InitCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Mcp\McpServeCommand;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\NewerModelCheck;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ProcessComposerAvailabilityChecker;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ProviderSetupDoctor;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ProviderSetupReader;
@@ -451,6 +453,7 @@ final readonly class StandaloneApplicationFactory
                 ),
                 workloadIdentityFederation: $this->workloadIdentityFederation(),
                 federatedSignInRefusal: $this->federatedSignInRefusal(),
+                newerModelCheck: new NewerModelCheck(new ModelsDevNewerModelFinder(new ModelsDevPricingProvider(new NullLogger(), $this->refreshedCatalogPath()))),
             ), $this->configuredCredentialVariable(), new ProcessCliAgentAccountProbe()),
             new StandaloneConnectionCheck($this->standaloneConfigLoader, $this->xdgConfigPathResolver, $this->standaloneContainerFactory),
         );

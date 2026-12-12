@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Patch;
 
+use Symfony\Component\String\UnicodeString;
+
 use function Symfony\Component\String\u;
 
 /**
@@ -164,7 +166,7 @@ final readonly class UnifiedDiff
 
         return '' !== $segments[0]->toString()
             && !u($segments[0]->toString())->endsWith(':')
-            && [] === array_filter($segments, static fn ($segment): bool => '..' === $segment->toString());
+            && [] === array_filter($segments, static fn (UnicodeString $segment): bool => '..' === $segment->toString());
     }
 
     /**

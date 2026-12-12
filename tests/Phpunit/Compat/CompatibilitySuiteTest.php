@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat;
 
-use Composer\InstalledVersions;
 use JsonException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
@@ -36,8 +35,6 @@ use VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat\Scenario\ScenarioCatalog;
 final class CompatibilitySuiteTest extends TestCase
 {
     private const string SCENARIO_NAME = '/^[a-z0-9][a-z0-9.\/-]*$/';
-
-    private const string MINOR_VERSION = '/^v?(\d+\.\d+)/';
 
     /**
      * @return iterable<string, array{string}>
@@ -106,25 +103,6 @@ final class CompatibilitySuiteTest extends TestCase
         self::assertSame([], array_values(array_diff(array_keys($unrecorded), $refusable)), 'The recorder only leaves out a scenario that writes to the discard device.');
     }
 
-    /**
-     * @throws JsonException
-     */
-    public function test_this_run_replays_on_the_php_and_packages_the_recording_was_made_with(): void
-    {
-        $environment = Recordings::environment();
-        $packages = $environment['packages'] ?? [];
-        self::assertIsArray($packages);
-
-        $recorded = ['php' => $this->minor($environment['php'] ?? null)];
-        $installed = ['php' => $this->minor(\PHP_VERSION)];
-        foreach (array_keys($packages) as $package) {
-            $recorded[$package] = $this->minor($packages[$package]);
-            $installed[$package] = $this->minor(InstalledVersions::isInstalled((string) $package) ? InstalledVersions::getPrettyVersion((string) $package) : null);
-        }
-
-        self::assertSame($recorded, $installed, 'The recordings replay on the PHP and package versions they were recorded with, to the minor version: run the suite as the Compatibility CI job does, with tests/Phpunit/Compat/composer.lock on PHP 8.3 (see CONTRIBUTING.md).');
-    }
-
     public function test_every_scenario_name_is_lower_case(): void
     {
         self::assertSame([], array_values(array_filter(array_keys(ScenarioCatalog::all()), static fn (string $name): bool => 1 !== preg_match(self::SCENARIO_NAME, $name))), 'A scenario name is lower case, so two recordings never collide on a case-insensitive file system.');
@@ -177,9 +155,10 @@ final class CompatibilitySuiteTest extends TestCase
         $stale = array_filter($accepted, static fn (AcceptedDifference $acceptedDifference): bool => [] === array_filter($differences, static fn (Difference $difference): bool => $acceptedDifference->covers($scenario, $difference)));
 
         self::assertSame([], array_values(array_map(static fn (Difference $difference): string => $difference->describe(), $unaccepted)), \sprintf(
-            'Scenario "%s" no longer behaves as in %s. Restore that behaviour, or, for a change the maintainer accepted, list it in tests/Phpunit/Compat/accepted-differences.php with a reason and its CHANGELOG bullet.',
+            'Scenario "%s" no longer behaves as in %s. Restore that behaviour, or, for a change the maintainer accepted, list it in tests/Phpunit/Compat/accepted-differences.php with a reason and its CHANGELOG bullet.%s',
             $scenario,
             Recordings::release(),
+            EnvironmentDrift::since(Recordings::environment()),
         ));
         self::assertSame([], array_values(array_map(static fn (AcceptedDifference $acceptedDifference): string => $acceptedDifference->describe(), $stale)), \sprintf(
             'These accepted differences no longer show in scenario "%s": take the scenario out of their entry in tests/Phpunit/Compat/accepted-differences.php.',
@@ -204,10 +183,5 @@ final class CompatibilitySuiteTest extends TestCase
     private function differFor(Scenario $scenario): ObservationDiffer
     {
         return Runtime::Api === $scenario->runtime ? ObservationDiffer::exact() : ObservationDiffer::forReports();
-    }
-
-    private function minor(mixed $version): ?string
-    {
-        return \is_string($version) && 1 === preg_match(self::MINOR_VERSION, $version, $match) ? $match[1] : null;
     }
 }

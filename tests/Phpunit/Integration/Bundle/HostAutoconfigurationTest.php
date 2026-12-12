@@ -33,6 +33,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\Depend
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\FixSynthesisStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\IngestionStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\MappingStage;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\PhpSupportStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\PoCSynthesisStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Pipeline\Stage\ProjectProfileStage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\TokenEstimatorInterface;
@@ -78,6 +79,7 @@ final class HostAutoconfigurationTest extends TestCase
                 AuditStage::class,
                 PoCSynthesisStage::class,
                 FixSynthesisStage::class,
+                PhpSupportStage::class,
                 DeduplicationStage::class,
                 ExplicitlyTaggedHostStage::class,
             ],
@@ -116,6 +118,7 @@ final class HostAutoconfigurationTest extends TestCase
                     AuditStage::class => [[]],
                     PoCSynthesisStage::class => [[]],
                     FixSynthesisStage::class => [[]],
+                    PhpSupportStage::class => [[]],
                 ],
                 self::TOKEN_ESTIMATOR_TAG => [
                     AcmeTokenEstimator::class => [[]],

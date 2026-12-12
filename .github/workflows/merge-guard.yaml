@@ -7,14 +7,12 @@ on:
       - synchronize
       - reopened
       - edited
-      - labeled
-      - unlabeled
     branches:
       - "*.x"
 
 permissions:
   contents: read
-  pull-requests: read # reads the pull request's commits and labels
+  pull-requests: read # reads the pull request's commits
   actions: read # reads the CI runs of the base branch and of the pull request
 
 concurrency:
@@ -60,10 +58,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      NUMBER: ${{ github.event.pull_request.number }}
       BASE_REF: ${{ github.event.pull_request.base.ref }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      FIX_LABEL: fixes-${{ github.event.pull_request.base.ref }}
       OWN_CI_WAIT_SECONDS: 10200
     steps:
       - name: Wait for the CI run of the pull request to finish
@@ -72,12 +68,13 @@ jobs:
           deadline=$((SECONDS + OWN_CI_WAIT_SECONDS))
           while :; do
             own=$(gh run list --workflow ci.yaml --event pull_request --commit "$HEAD_SHA" --limit 1 \
-              --json status,conclusion,url --jq 'first // empty | "\(.status)/\(.conclusion) \(.url)"')
-            read -r state own_url <<< "$own"
+              --json status,conclusion,databaseId,url --jq 'first // empty | "\(.status)/\(.conclusion) \(.databaseId) \(.url)"')
+            read -r state own_id own_url <<< "$own"
             case "$state" in
               completed/*)
                 echo "The CI run of this pull request ended with ${state#completed/}: $own_url"
                 echo "conclusion=${state#completed/}" >> "$GITHUB_OUTPUT"
+                echo "id=$own_id" >> "$GITHUB_OUTPUT"
                 echo "url=$own_url" >> "$GITHUB_OUTPUT"
                 exit 0
                 ;;
@@ -92,26 +89,33 @@ jobs:
       - name: Check the latest CI run of the base branch
         env:
           OWN_CI_CONCLUSION: ${{ steps.own-ci.outputs.conclusion }}
+          OWN_CI_ID: ${{ steps.own-ci.outputs.id }}
           OWN_CI_URL: ${{ steps.own-ci.outputs.url }}
         run: |
           latest=$(gh run list --branch "$BASE_REF" --workflow ci.yaml --event push --status completed --limit 100 \
-            --json conclusion,url --jq '[.[] | select(.conclusion != "cancelled")] | first // empty | "\(.conclusion) \(.url)"')
-          read -r conclusion url <<< "$latest"
+            --json conclusion,databaseId,url --jq '[.[] | select(.conclusion != "cancelled")] | first // empty | "\(.conclusion) \(.databaseId) \(.url)"')
+          read -r conclusion base_id url <<< "$latest"
           if [ "$conclusion" = success ]; then
             echo "The latest CI run of $BASE_REF passed: $url"
             exit 0
           fi
           if [ -z "$conclusion" ]; then
-            reason="$BASE_REF has no completed CI run yet, so nothing shows it is green."
-          else
-            reason="The latest CI run of $BASE_REF ended with $conclusion: $url"
-          fi
-          if [ "$(gh api "repos/$GH_REPO/pulls/$NUMBER" --jq 'any(.labels[]; .name == env.FIX_LABEL)')" != true ]; then
-            echo "::error::$reason Merge the fix of $BASE_REF first, labelled $FIX_LABEL, then re-run this job."
+            echo "::error::$BASE_REF has no completed CI run yet, so nothing shows it is green."
             exit 1
           fi
+          reason="The latest CI run of $BASE_REF ended with $conclusion: $url"
           if [ "$OWN_CI_CONCLUSION" != success ]; then
-            echo "::error::$reason $FIX_LABEL needs the CI run of this pull request to pass, and it ended with $OWN_CI_CONCLUSION: $OWN_CI_URL"
+            echo "::error::$reason Merge the fix of $BASE_REF first, then re-run this job. The CI run of this pull request ended with $OWN_CI_CONCLUSION: $OWN_CI_URL"
             exit 1
           fi
-          echo "::notice::$reason This pull request is labelled $FIX_LABEL and its CI run passed: $OWN_CI_URL"
+          failed=$(gh run view "$base_id" --json jobs --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name')
+          passed=$(gh run view "$OWN_CI_ID" --json jobs --jq '.jobs[] | select(.conclusion == "success") | .name')
+          missing=$(grep -Fxv -f <(printf '%s\n' "$passed") <<< "$failed" || true)
+          if [ -n "$missing" ]; then
+            while read -r job; do
+              echo "::error title=Not fixed by this pull request::$job failed on $BASE_REF and did not pass in the CI run of this pull request: $OWN_CI_URL"
+            done <<< "$missing"
+            echo "::error::$reason Merge the fix of $BASE_REF first, then re-run this job."
+            exit 1
+          fi
+          echo "::notice::$reason Every job that failed there passed in the CI run of this pull request, which tests it merged into $BASE_REF: $OWN_CI_URL"

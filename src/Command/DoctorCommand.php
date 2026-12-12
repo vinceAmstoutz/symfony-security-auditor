@@ -64,6 +64,7 @@ final readonly class DoctorCommand
 
         match ($doctorCheckResult->status) {
             DoctorCheckStatus::Ok => $symfonyStyle->writeln(\sprintf('<info>[OK]</info> %s', $line)),
+            DoctorCheckStatus::Suggestion => $symfonyStyle->writeln(\sprintf('<fg=cyan>[NEW]</> %s', $line)),
             DoctorCheckStatus::Warning => $symfonyStyle->warning($line),
             DoctorCheckStatus::Failure => $symfonyStyle->error($line),
         };

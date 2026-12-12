@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat;
 
-use Composer\InstalledVersions;
 use JsonException;
 use Symfony\Component\Filesystem\Filesystem;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\WritableFilePath;
@@ -30,8 +29,6 @@ use VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat\Scenario\ScenarioCatalog;
 final readonly class Recorder
 {
     public const int REFUSED = 3;
-
-    private const array RECORDED_PACKAGES = ['symfony/console', 'symfony/config', 'symfony/dependency-injection', 'symfony/yaml', 'symfony/ai-platform', 'symfony/ai-bundle', 'mcp/sdk'];
 
     private const string DEVICE_WRITER = WritableFilePath::class;
 
@@ -124,16 +121,11 @@ final readonly class Recorder
      */
     private function writeEnvironment(array $unrecorded): void
     {
-        $packages = [];
-        foreach (self::RECORDED_PACKAGES as $package) {
-            $packages[$package] = InstalledVersions::isInstalled($package) ? InstalledVersions::getPrettyVersion($package) : null;
-        }
-
         ksort($unrecorded);
         $environment = FixtureSeal::sealed([
             'release' => $this->release,
             'php' => \PHP_VERSION,
-            'packages' => $packages,
+            'packages' => EnvironmentDrift::installed(),
             'recordings' => Recordings::manifest($this->fixtureDir),
             'unrecorded' => $unrecorded,
         ]);

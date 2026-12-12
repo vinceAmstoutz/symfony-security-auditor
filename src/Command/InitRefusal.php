@@ -208,7 +208,7 @@ final readonly class InitRefusal
     private static function forInstanceName(string $instance, string $provider, string $platform): ?string
     {
         if (!ConfigKeyInstanceName::isUsable($instance)) {
-            return self::sentence('"%s" uses an instance name the config file cannot be read back with: "0", ".inf", ".nan", a YAML tag or the merge key are all read back as something else.', $provider, $platform);
+            return self::sentence('"%s" uses an instance name the config file cannot be read back with: "0" is read back as a list entry, not a name.', $provider, $platform);
         }
 
         if (!PlatformServiceId::accepts($instance)) {

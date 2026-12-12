@@ -265,7 +265,7 @@ final class ReviewerPromptBuilderTest extends TestCase
     }
 
     #[DataProvider('vulnerabilityTypeValues')]
-    public function test_system_prompt_lists_every_vulnerability_type_as_corrected_type(string $typeValue): void
+    public function test_system_prompt_lists_every_model_reportable_type_as_corrected_type(string $typeValue): void
     {
         $prompt = $this->reviewerPromptBuilder->buildSystemPrompt();
 
@@ -273,21 +273,21 @@ final class ReviewerPromptBuilderTest extends TestCase
     }
 
     #[DataProvider('vulnerabilityTypeValues')]
-    public function test_batch_system_prompt_lists_every_vulnerability_type_as_corrected_type(string $typeValue): void
+    public function test_batch_system_prompt_lists_every_model_reportable_type_as_corrected_type(string $typeValue): void
     {
         $prompt = $this->reviewerPromptBuilder->buildBatchSystemPrompt();
 
         self::assertStringContainsString($typeValue, $prompt);
     }
 
-    public function test_system_prompt_corrected_type_list_is_exactly_the_vulnerability_type_enum(): void
+    public function test_system_prompt_corrected_type_list_is_exactly_the_model_reportable_types(): void
     {
         $prompt = $this->reviewerPromptBuilder->buildSystemPrompt();
 
         self::assertSame($this->expectedTypeValues(), $this->correctedTypesListedIn($prompt));
     }
 
-    public function test_batch_system_prompt_corrected_type_list_is_exactly_the_vulnerability_type_enum(): void
+    public function test_batch_system_prompt_corrected_type_list_is_exactly_the_model_reportable_types(): void
     {
         $prompt = $this->reviewerPromptBuilder->buildBatchSystemPrompt();
 
@@ -297,7 +297,7 @@ final class ReviewerPromptBuilderTest extends TestCase
     /** @return list<string> */
     private function expectedTypeValues(): array
     {
-        $expected = array_map(static fn (VulnerabilityType $vulnerabilityType): string => $vulnerabilityType->value, VulnerabilityType::cases());
+        $expected = array_map(static fn (VulnerabilityType $vulnerabilityType): string => $vulnerabilityType->value, VulnerabilityType::modelReportable());
         sort($expected);
 
         return $expected;
@@ -317,7 +317,7 @@ final class ReviewerPromptBuilderTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function vulnerabilityTypeValues(): iterable
     {
-        foreach (VulnerabilityType::cases() as $vulnerabilityType) {
+        foreach (VulnerabilityType::modelReportable() as $vulnerabilityType) {
             yield $vulnerabilityType->value => [$vulnerabilityType->value];
         }
     }

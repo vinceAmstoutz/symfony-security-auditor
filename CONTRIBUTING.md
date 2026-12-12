@@ -70,7 +70,7 @@ No suite needs API credentials.
 
 ## Compatibility Checks
 
-A `1.x` upgrade must not break what users built against the last release. This suite compares this tree with fixtures recorded from the last release tag and fails on any difference not accepted. CI runs it as the **Compatibility** job (PHP 8.3, Symfony 7.4).
+A `1.x` upgrade must not break what users built against the last release. This suite compares this tree with fixtures recorded from the last release tag and fails on any difference not accepted. CI runs it as the **Compatibility** job, on every PHP and Symfony version of the test matrix.
 
 ```bash
 docker compose exec php vendor/bin/phpunit -c phpunit.compat.xml
@@ -111,7 +111,7 @@ To accept a break, add the reported line to `.roave-backward-compatibility-check
 
 - The recordings are one normalized JSON file per scenario in `tests/Phpunit/Compat/Fixture/<release>/`.
 - Keep `TMPDIR` at 22 characters or fewer: the suite refuses a longer one.
-- The suite replays only on the PHP and package minor versions in `environment.json`, so CI installs `tests/Phpunit/Compat/composer.lock`. Refresh it with `bin/castor compat:lock` when `composer.json` changes.
+- CI replays the suite on every PHP and Symfony version the test matrix covers, with every other package at its latest version, so the recorded output holds on each of them. `bin/castor compat:install` installs Symfony 7.4, the version the fixtures were recorded on. A paragraph a dependency wraps at another width is not a difference. `environment.json` holds the version of every package the recording was made on: when a scenario fails, the message lists the ones that moved since, as the difference may come from one of them.
 
 **When a scenario fails**, the message lists each difference by its recording path (such as `runs.0.stdout.json.vulnerabilities.1.severity`) or, for text, by the line lost (`-`) or gained (`+`). A key a JSON report gained is not a difference ([Versioning](docs/versioning.md)). Restore the released behaviour, or accept an approved change with an entry in `tests/Phpunit/Compat/accepted-differences.php`:
 
@@ -246,7 +246,7 @@ A custom LLM client, advisory source or provider is wired in the audited applica
 
 All eight CI jobs must pass before merging ([`docs/ci.md`](docs/ci.md)).
 
-Into a version branch, the [Merge guard](.github/workflows/merge-guard.yaml) checks must pass too: `Signed commits` fails when GitHub did not verify a commit of the pull request. `Base branch is green` waits for the CI run of the pull request to finish, then fails while the latest completed, non-cancelled CI run of the base branch did not succeed. A pull request that fixes the base branch passes it once its own CI passes, with the label naming that branch: `fixes-1.x` for `1.x`, `fixes-2.x` for `2.x`. Neither check re-runs when the base branch changes state: push again or re-run the `Base branch is green` job.
+Into a version branch, the [Merge guard](.github/workflows/merge-guard.yaml) checks must pass too: `Signed commits` fails when GitHub did not verify a commit of the pull request. `Base branch is green` waits for the CI run of the pull request to finish, then fails while the latest completed, non-cancelled CI run of the base branch did not succeed. A pull request that fixes the base branch passes it without a label: its own CI run tests it merged into the base branch, so it passes when that run succeeds and every job that failed on the base branch passed in it. Neither check re-runs when the base branch changes state: push again or re-run the `Base branch is green` job.
 
 ## Commit Style
 

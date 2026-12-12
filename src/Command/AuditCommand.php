@@ -30,6 +30,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditReport;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\RiskLevel;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\AuditedProjectPathHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelNotice;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModelNoticeInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\ConsoleProgressReporter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\PlainProgressReporter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\ProgressReporterHolder;
@@ -85,6 +86,7 @@ final readonly class AuditCommand
         private BaselineFilePathsHolder $baselineFilePathsHolder = new BaselineFilePathsHolder(),
         private ?PulledModelNotice $pulledModelNotice = null,
         private CommandOutputHolder $commandOutputHolder = new CommandOutputHolder(),
+        private ?NewerModelNoticeInterface $newerModelNotice = null,
     ) {}
 
     /**
@@ -124,6 +126,21 @@ final readonly class AuditCommand
         $this->warnAboutMinScoreOutsideRange($displayStyle, $auditCommandInput);
 
         return $this->runAuditFlow($input, $symfonyStyle, $auditCommandInput, $projectPath, $scanPaths);
+    }
+
+    /**
+     * Looks newer releases up only for a person watching a run whose report a
+     * person reads.
+     *
+     * @return list<string>
+     */
+    private function newerModelNotices(InputInterface $input, AuditCommandInput $auditCommandInput): array
+    {
+        if (!$input->isInteractive() || !$auditCommandInput->format->isReadByPeople()) {
+            return [];
+        }
+
+        return $this->newerModelNotice?->notices() ?? [];
     }
 
     /**
@@ -196,6 +213,7 @@ final readonly class AuditCommand
                 }
 
                 $this->auditPresenter->preflightWarnings($displayStyle, true, $this->pulledModelNotice?->notices() ?? []);
+                $this->auditPresenter->newerModelNotices($displayStyle, $this->newerModelNotices($input, $auditCommandInput));
                 $this->beginAuditRun($symfonyStyle, $auditCommandInput);
 
                 $this->reviewerFeedbackHolder->set($this->baselineProcessor->feedback($auditCommandInput->baseline));

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/vinceamstoutz/symfony-security-auditor/1.23.0/resources/schema.json",
+  "$id": "https://raw.githubusercontent.com/vinceamstoutz/symfony-security-auditor/1.24.0/resources/schema.json",
   "title": "symfony-security-auditor bundle configuration",
   "description": "Configuration for the symfony_security_auditor bundle (config/packages/symfony_security_auditor.yaml).",
   "type": "object",
@@ -44,6 +44,10 @@
         "provider_json_mode": {
           "type": "boolean",
           "description": "Send response_format: {type: json_object} on every call to a Claude/Anthropic-dialect model (its name contains claude) a gateway serves. Not sent on the anthropic and bedrock platforms, which have no JSON-object mode for Claude, and a no-op for every other model. Default: false."
+        },
+        "notify_new_models": {
+          "type": "boolean",
+          "description": "Name, at most once a week before an interactive audit:run whose report a person reads (console, executive, HTML or Markdown), a newer release of the configured models' family that the pricing catalog lists on the same platform, each release once. Never changes the configuration. Since 1.24. Default: true."
         },
         "cli_agent": {
           "type": "object",
@@ -307,7 +311,8 @@
                   "weak_content_security_policy",
                   "missing_transport_security",
                   "debug_mode_enabled",
-                  "permissive_mercure_topic_selector"
+                  "permissive_mercure_topic_selector",
+                  "unsupported_php_version"
                 ]
               },
               "description": "Vulnerability types dropped from the report and the exit code, even when validated. Mutes a noisy class (e.g. missing_rate_limiting) without per-finding baselines. Wins over included_types. Default: [] (mutes nothing)."
@@ -366,7 +371,8 @@
                   "weak_content_security_policy",
                   "missing_transport_security",
                   "debug_mode_enabled",
-                  "permissive_mercure_topic_selector"
+                  "permissive_mercure_topic_selector",
+                  "unsupported_php_version"
                 ]
               },
               "description": "Allowlist of vulnerability types: when non-empty, only findings whose type is listed are reported and counted toward the exit code. Default: [] (includes every type)."

@@ -74,6 +74,14 @@ final readonly class AuditPresenter implements AuditPresenterInterface
     }
 
     #[Override]
+    public function newerModelNotices(SymfonyStyle $symfonyStyle, array $notices): void
+    {
+        foreach ($notices as $notice) {
+            $symfonyStyle->getErrorStyle()->writeln(\sprintf('<fg=cyan>[NEW]</> %s', OutputFormatter::escape($notice)));
+        }
+    }
+
+    #[Override]
     public function minScoreBelowRange(SymfonyStyle $symfonyStyle, int $minScore): void
     {
         $symfonyStyle->getErrorStyle()->warning(\sprintf('--min-score %d is below 0, the lowest normalized score, so it never fails a run. Use a value from 0 to 100.', $minScore));

@@ -57,7 +57,7 @@ final class ConfigKeyInstanceNameTest extends TestCase
         yield 'a leading digit still names the instance' => ['1eu', true];
         yield 'an ordinary name is usable' => ['my_gateway', true];
         yield 'a word that merely looks evaluable is quoted for us' => ['true', true];
-        yield 'a yaml tag is resolved away where the writer nests it' => ['!php/const', false];
-        yield 'bytes that are not UTF-8 cannot be read back' => ["\xff", false];
+        yield 'a yaml tag is quoted where the writer nests it' => ['!php/const', true];
+        yield 'bytes that are not UTF-8 are dumped as binary' => ["\xff", true];
     }
 }

@@ -64,6 +64,15 @@ final class AuditPresenterTest extends TestCase
         rmdir($this->tmpDir);
     }
 
+    public function test_it_prints_a_newer_model_notice_as_written_on_one_line(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->auditPresenter->newerModelNotices(new SymfonyStyle(new StringInput(''), $bufferedOutput), ['<info>model-2</info> is a newer release of model-1.']);
+
+        self::assertSame("[NEW] <info>model-2</info> is a newer release of model-1.\n", $bufferedOutput->fetch());
+    }
+
     public function test_error_for_invalid_argument_exception_uses_message_as_is(): void
     {
         $bufferedOutput = new BufferedOutput();
