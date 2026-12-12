@@ -6,10 +6,12 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+## [1.24.0] — 2026-12-12 — Horizon
+
 ### New Features ✨
 
-- `doctor` names, on a highlighted `[NEW]` line, a newer release of each configured model's family when the pricing catalog lists one, with how its input price compares, so an upgrade is a choice you make in `config.yaml`. It skips previews, dated snapshots and models of another family
-- `audit:run` names the same newer releases in one line on stderr before an interactive run whose report a person reads (console, executive, HTML or Markdown), at most once a week and each release once; `notify_new_models: false` stops these notices
+- `doctor` names, on a highlighted `[NEW]` line, a newer release of each configured model's family when the pricing catalog lists one, with how its input price compares, so an upgrade is a choice you make in `config.yaml`. It skips previews, dated snapshots, models of another family and catalog ids that are not plain model ids ([#791](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/791), [#796](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/796))
+- `audit:run` names the same newer releases in one line on stderr before an interactive run whose report a person reads (console, executive, HTML or Markdown), at most once a week and each release once; `notify_new_models: false` stops these notices ([#791](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/791))
 - An audit reports a project whose `composer.json` allows only PHP versions past their security support as a `critical` `unsupported_php_version` finding, read from `config.platform.php` or else `require.php` and checked against the PHP release calendar the auditor ships, without a model call. It counts toward the risk score and `audit.fail_on` like any finding; `audit.excluded_types` or a baseline mutes it ([#795](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/795))
 
 ### Bugfixes 🐛
@@ -19,7 +21,6 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 ### Core 🧱
 
 - `symfony/yaml` 7.4.26 or 8.1.14 is now the minimum and `symfony/yaml` 8.0 is no longer supported ([#792](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/792))
-- `doctor` and `audit:run` name a newer model only when its pricing catalog id is a plain model id, so a catalog entry cannot print control characters or console markup ([#796](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/796))
 
 ## [1.23.0] — 2026-11-28 — Passport
 
@@ -1049,6 +1050,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 - The secret scrubber no longer relies on a temporary error handler around its regular expressions ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 - The bundle is meant to be registered in the `dev` and `test` environments only ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 
+[1.24.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.0
 [1.23.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.23.0
 [1.22.1]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.22.1
 [1.22.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.22.0
