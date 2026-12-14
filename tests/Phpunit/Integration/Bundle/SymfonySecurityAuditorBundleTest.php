@@ -143,6 +143,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexCodeSlic
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexStaticPreScanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\SarifImportingPreScanner;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditFailureExitCodeListener;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\RunRefusedException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\OutputFormat;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuardInterface;
@@ -251,7 +252,7 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         $llmClient->complete('sys', 'usr');
 
         self::assertArrayNotHasKey('response_format', OptionsRecordingPlatform::$lastOptions);
-        self::assertSame(4096, OptionsRecordingPlatform::$lastOptions[PlatformOptions::MAX_OUTPUT_TOKENS]);
+        self::assertSame(8192, OptionsRecordingPlatform::$lastOptions[PlatformOptions::MAX_OUTPUT_TOKENS]);
     }
 
     /**
@@ -658,12 +659,12 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         self::assertSame('claude-sonnet', $containerBuilder->getParameter('symfony_security_auditor.reviewer_model'));
     }
 
-    public function test_bundle_defaults_max_output_tokens_to_4096_for_both_agents(): void
+    public function test_bundle_defaults_max_output_tokens_to_8192_for_both_agents(): void
     {
         $containerBuilder = $this->loadParameters(['model' => 'gpt-4o']);
 
-        self::assertSame(4096, $containerBuilder->getParameter('symfony_security_auditor.attacker_max_output_tokens'));
-        self::assertSame(4096, $containerBuilder->getParameter('symfony_security_auditor.reviewer_max_output_tokens'));
+        self::assertSame(8192, $containerBuilder->getParameter('symfony_security_auditor.attacker_max_output_tokens'));
+        self::assertSame(8192, $containerBuilder->getParameter('symfony_security_auditor.reviewer_max_output_tokens'));
     }
 
     public function test_bundle_honors_split_max_output_tokens_overrides(): void
@@ -1365,18 +1366,16 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
 
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
-    public function test_bundle_accepts_deprecated_prompt_caching_key_and_still_exposes_its_value(): void
+    public function test_bundle_rejects_the_removed_prompt_caching_key(): void
     {
-        $this->expectUserDeprecationMessageMatches('/The "prompt_caching" option is deprecated and no longer has any effect/');
+        $this->expectException(InvalidConfigurationException::class);
 
-        $kernel = $this->boot([
+        $this->boot([
             'model' => 'gpt-4o',
             'cache' => [
                 'prompt_caching' => false,
             ],
         ]);
-
-        self::assertFalse($kernel->getContainer()->getParameter('symfony_security_auditor.cache.prompt_caching'));
     }
 
     #[RunInSeparateProcess]
@@ -1478,7 +1477,7 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
 
         self::assertSame('/custom/cache/reviewer', $containerBuilder->getParameter('symfony_security_auditor.cache.reviewer_dir'));
         self::assertSame(
-            \sprintf('claude-haiku-4-5-20251001|reviewer-v%d|prompt-v%d|collect-tool|tools-off|batch-1|max-output-4096', FilesystemReviewerCache::CACHE_VERSION, ReviewerPromptBuilder::PROMPT_VERSION),
+            \sprintf('claude-haiku-4-5-20251001|reviewer-v%d|prompt-v%d|collect-tool|tools-off|batch-1|max-output-8192', FilesystemReviewerCache::CACHE_VERSION, ReviewerPromptBuilder::PROMPT_VERSION),
             $containerBuilder->getParameter('symfony_security_auditor.cache.reviewer_key_salt'),
         );
     }
@@ -1563,7 +1562,7 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
 
         $reviewerKeySalt = $containerBuilder->getParameter('symfony_security_auditor.cache.reviewer_key_salt');
         self::assertIsString($reviewerKeySalt);
-        self::assertStringEndsWith(\sprintf('%sbatch-1|max-output-4096', $reviewerToolsSegment), $reviewerKeySalt);
+        self::assertStringEndsWith(\sprintf('%sbatch-1|max-output-8192', $reviewerToolsSegment), $reviewerKeySalt);
     }
 
     public function test_bundle_propagates_secret_scrubbing_config_to_parameters(): void
@@ -2234,7 +2233,7 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
 
         $expectedPatternHash = substr(hash('sha256', json_encode([], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES)), 0, 16);
         $expectedKeySalt = \sprintf(
-            'gpt-4o|prompt-v%d|prescan-v%d|prescan-on|tools-on-8|patterns-%s|collect-tool|skills-full|slice-off|max-output-4096',
+            'gpt-4o|prompt-v%d|prescan-v%d|prescan-on|tools-on-8|patterns-%s|collect-tool|skills-full|slice-off|max-output-8192',
             AttackerPromptBuilder::PROMPT_VERSION,
             RegexStaticPreScanner::CACHE_VERSION,
             $expectedPatternHash,
@@ -2406,7 +2405,7 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
     {
         $defaultKeySalt = $this->loadParameters(['model' => 'gpt-4o'])
             ->getParameter('symfony_security_auditor.cache.key_salt');
-        $raisedKeySalt = $this->loadParameters(['model' => 'gpt-4o', 'attacker_max_output_tokens' => 8192])
+        $raisedKeySalt = $this->loadParameters(['model' => 'gpt-4o', 'attacker_max_output_tokens' => 16384])
             ->getParameter('symfony_security_auditor.cache.key_salt');
 
         self::assertNotSame($defaultKeySalt, $raisedKeySalt);
@@ -2416,7 +2415,7 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
     {
         $defaultKeySalt = $this->loadParameters(['model' => 'gpt-4o'])
             ->getParameter('symfony_security_auditor.cache.reviewer_key_salt');
-        $raisedKeySalt = $this->loadParameters(['model' => 'gpt-4o', 'reviewer_max_output_tokens' => 8192])
+        $raisedKeySalt = $this->loadParameters(['model' => 'gpt-4o', 'reviewer_max_output_tokens' => 16384])
             ->getParameter('symfony_security_auditor.cache.reviewer_key_salt');
 
         self::assertNotSame($defaultKeySalt, $raisedKeySalt);
@@ -2539,11 +2538,20 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         self::assertSame('.security-baseline.json', $containerBuilder->getParameter('symfony_security_auditor.audit.baseline'));
     }
 
-    public function test_bundle_fail_on_parameter_defaults_to_critical(): void
+    public function test_bundle_registers_the_audit_failure_exit_code_listener_on_console_error(): void
     {
         $containerBuilder = $this->loadParameters(['model' => 'gpt-4o']);
 
-        self::assertSame('critical', $containerBuilder->getParameter('symfony_security_auditor.audit.fail_on'));
+        $tags = $containerBuilder->getDefinition(AuditFailureExitCodeListener::class)->getTag('kernel.event_listener');
+
+        self::assertSame([['event' => 'console.error']], $tags);
+    }
+
+    public function test_bundle_fail_on_parameter_defaults_to_high(): void
+    {
+        $containerBuilder = $this->loadParameters(['model' => 'gpt-4o']);
+
+        self::assertSame('high', $containerBuilder->getParameter('symfony_security_auditor.audit.fail_on'));
     }
 
     #[DataProvider('failOnLevelCases')]

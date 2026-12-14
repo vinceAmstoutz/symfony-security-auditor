@@ -112,6 +112,25 @@ final class AuditCommandEndToEndTest extends TestCase
     }
 
     /**
+     * A project directory with no PHP file at all: the scan discovers nothing,
+     * so the report's SAFE/100/grade-A is about no code whatsoever. That must
+     * read as a failed run, not as a clean bill of health.
+     *
+     * @throws InvalidTokenUsageException
+     */
+    public function test_command_reports_no_verdict_when_the_scan_discovers_no_file(): void
+    {
+        mkdir($this->fixtureDir.'/src', 0o777, true);
+
+        $commandTester = $this->makeCommandTester('[]', '{}');
+        $commandTester->execute(['project-path' => $this->fixtureDir]);
+
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->getStatusCode());
+        self::assertStringContainsString('The scan found no file to audit, so the run has no verdict.', $commandTester->getDisplay());
+        self::assertStringNotContainsString('Audit complete. Risk:', $commandTester->getDisplay());
+    }
+
+    /**
      * @throws InvalidTokenUsageException
      */
     public function test_an_output_file_ending_in_html_gets_an_html_report_without_a_format(): void
@@ -274,12 +293,12 @@ final class AuditCommandEndToEndTest extends TestCase
     /**
      * @throws InvalidTokenUsageException
      */
-    public function test_command_exits_failure_for_nonexistent_project_path(): void
+    public function test_command_exits_audit_failed_for_nonexistent_project_path(): void
     {
         $commandTester = $this->makeCommandTester('[]', '{}');
         $commandTester->execute(['project-path' => '/nonexistent/path/that/does/not/exist']);
 
-        self::assertSame(Command::FAILURE, $commandTester->getStatusCode());
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->getStatusCode());
     }
 
     /**
@@ -680,7 +699,7 @@ final class AuditCommandEndToEndTest extends TestCase
             '--format' => $format,
         ]);
 
-        self::assertSame(Command::FAILURE, $commandTester->getStatusCode());
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->getStatusCode());
         self::assertStringContainsString('fingerprint strings', $commandTester->getDisplay());
     }
 
@@ -1106,12 +1125,12 @@ final class AuditCommandEndToEndTest extends TestCase
     /**
      * @throws InvalidTokenUsageException
      */
-    public function test_command_exits_failure_and_shows_error_for_invalid_directory(): void
+    public function test_command_exits_audit_failed_and_shows_error_for_invalid_directory(): void
     {
         $commandTester = $this->makeCommandTester('[]', '{}');
         $commandTester->execute(['project-path' => '/nonexistent/path/that/does/not/exist']);
 
-        self::assertSame(Command::FAILURE, $commandTester->getStatusCode());
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->getStatusCode());
         self::assertStringContainsString('[ERROR]', $commandTester->getDisplay());
         self::assertStringContainsString('Project path', $commandTester->getDisplay());
     }
@@ -1124,7 +1143,7 @@ final class AuditCommandEndToEndTest extends TestCase
         $commandTester = $this->makeCommandTester('[]', '{}');
         $commandTester->execute(['project-path' => '/nonexistent/src/Command', '--show-scanned' => true]);
 
-        self::assertSame(Command::FAILURE, $commandTester->getStatusCode());
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->getStatusCode());
         self::assertStringContainsString('Project path "/nonexistent/src/Command" is not a valid directory', $commandTester->getDisplay());
         self::assertStringNotContainsString('No files matched', $commandTester->getDisplay());
     }
@@ -1156,7 +1175,7 @@ final class AuditCommandEndToEndTest extends TestCase
         $commandTester = $this->makeCommandTester('[]', '{}');
         $commandTester->execute(['project-path' => $this->fixtureDir, '--path' => ['/somewhere/else'], '--show-scanned' => true]);
 
-        self::assertSame(Command::FAILURE, $commandTester->getStatusCode());
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->getStatusCode());
         self::assertStringContainsString('The --path "/somewhere/else" lies outside the project', $commandTester->getDisplay());
         self::assertStringNotContainsString('No files matched', $commandTester->getDisplay());
     }
@@ -1834,7 +1853,7 @@ final class AuditCommandEndToEndTest extends TestCase
 
         $commandTester = $this->makeCommandTesterWithLLM($failingAttacker, self::createStub(LLMClientInterface::class));
 
-        self::assertSame(Command::FAILURE, $commandTester->execute(['project-path' => $this->fixtureDir]));
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->execute(['project-path' => $this->fixtureDir]));
         self::assertStringContainsString('none of the 1 file(s) in scope could be analyzed, so the run has no verdict', (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()));
     }
 

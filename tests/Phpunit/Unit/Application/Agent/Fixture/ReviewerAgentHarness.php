@@ -29,6 +29,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilitySeverit
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityType;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMClientInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\ReviewerPromptBuilder;
 
 final class ReviewerAgentHarness
@@ -47,11 +48,9 @@ final class ReviewerAgentHarness
 
     public static function registryOf(mixed $request): ToolRegistry
     {
-        Assert::assertIsArray($request);
-        $toolRegistry = $request['tools'] ?? null;
-        Assert::assertInstanceOf(ToolRegistry::class, $toolRegistry);
+        Assert::assertInstanceOf(ToolLLMRequest::class, $request);
 
-        return $toolRegistry;
+        return $request->tools;
     }
 
     /**

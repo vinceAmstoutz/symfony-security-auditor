@@ -15,7 +15,6 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat;
 
 use JsonException;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat\Diff\AcceptedDifference;
@@ -45,35 +44,12 @@ final class CompatibilitySuiteTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string}>
-     */
-    public static function scenariosCallingDeprecatedApi(): iterable
-    {
-        return self::recorded(static fn (Scenario $scenario): bool => [] !== $scenario->deprecations());
-    }
-
-    /**
      * @throws JsonException
      */
     #[DataProvider('scenarios')]
     #[RunInSeparateProcess]
     public function test_the_scenario_behaves_as_in_the_recorded_release(string $scenario): void
     {
-        $this->assertBehavesAsRecorded($scenario);
-    }
-
-    /**
-     * @throws JsonException
-     */
-    #[DataProvider('scenariosCallingDeprecatedApi')]
-    #[RunInSeparateProcess]
-    #[IgnoreDeprecations('vinceamstoutz/symfony-security-auditor')]
-    public function test_the_deprecated_api_still_behaves_as_in_the_recorded_release(string $scenario): void
-    {
-        foreach (ScenarioCatalog::get($scenario)->deprecations() as $deprecation) {
-            $this->expectUserDeprecationMessage($deprecation);
-        }
-
         $this->assertBehavesAsRecorded($scenario);
     }
 

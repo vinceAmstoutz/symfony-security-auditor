@@ -39,6 +39,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportPacka
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\ModelsDevCatalogRefresher;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\NullPricingCatalogRefresher;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\ExitCode;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Mcp\McpServeCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Standalone\FederatedAnthropicAccess;
 use VinceAmstoutz\SymfonySecurityAuditor\Standalone\StandaloneApplicationFactory;
@@ -721,7 +722,7 @@ final class StandaloneApplicationFactoryTest extends TestCase
 
         [$statusCode, $display] = $this->audit('audited', '--dry-run');
 
-        self::assertSame(Command::FAILURE, $statusCode, $display);
+        self::assertSame(ExitCode::AuditFailed->value, $statusCode, $display);
         self::assertStringContainsString('Failedtodeterminecurrentworkingdirectory', $display);
         self::assertStringContainsString('audit:run[-f|--formatFORMAT]', $display);
     }

@@ -20,6 +20,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFile;
  * (relative path, content hash) pairs. A hit skips the LLM call. Payloads go
  * to VulnerabilityFactory::fromList(), which drops malformed entries, so an
  * implementation validates nothing beyond JSON.
+ *
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 interface AttackerCacheInterface
 {

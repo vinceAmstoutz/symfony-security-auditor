@@ -37,6 +37,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegis
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformAccountingConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformBinding;
@@ -116,7 +117,7 @@ final class SymfonyAiLLMClientOutputCapRaiseTest extends TestCase
     {
         $scriptedTokenUsagePlatform = new ScriptedTokenUsagePlatform([new MaxOutputTokensException('cut off'), new TextResult('done')], [new TokenUsage(), new TokenUsage()]);
 
-        $llmResponses = $this->client($scriptedTokenUsagePlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'usr', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 4, 3);
+        $llmResponses = $this->client($scriptedTokenUsagePlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'usr', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 4, 3);
 
         self::assertSame(['done', [4096, 8192]], [$llmResponses[0]->content(), array_column($scriptedTokenUsagePlatform->invokedOptions, PlatformOptions::MAX_OUTPUT_TOKENS)]);
     }
@@ -168,7 +169,7 @@ final class SymfonyAiLLMClientOutputCapRaiseTest extends TestCase
     {
         $scriptedTokenUsagePlatform = new ScriptedTokenUsagePlatform([new MaxOutputTokensException('cut off'), new BadRequestException('max_tokens: 8192 > 4096, which is the maximum allowed')], [new TokenUsage(), new TokenUsage()]);
 
-        $llmResponses = $this->client($scriptedTokenUsagePlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'usr', 'tools' => $this->lookupTool()]], 4, 3);
+        $llmResponses = $this->client($scriptedTokenUsagePlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'usr', $this->lookupTool())], 4, 3);
 
         self::assertSame(['length', 2], [$llmResponses[0]->stopReason(), $scriptedTokenUsagePlatform->invocations]);
     }
@@ -202,7 +203,7 @@ final class SymfonyAiLLMClientOutputCapRaiseTest extends TestCase
     {
         $scriptedTokenUsagePlatform = new ScriptedTokenUsagePlatform([new MaxOutputTokensException('cut off'), new ToolCallResult([new ToolCall('call_1', 'lookup')]), new MaxOutputTokensException('cut off again'), new TextResult('done')], [new TokenUsage(), new TokenUsage(), new TokenUsage(), new TokenUsage()]);
 
-        $llmResponses = $this->client($scriptedTokenUsagePlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'usr', 'tools' => $this->lookupTool()]], 4, 3);
+        $llmResponses = $this->client($scriptedTokenUsagePlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'usr', $this->lookupTool())], 4, 3);
 
         self::assertSame(['length', [4096, 8192, 8192]], [$llmResponses[0]->stopReason(), array_column($scriptedTokenUsagePlatform->invokedOptions, PlatformOptions::MAX_OUTPUT_TOKENS)]);
     }

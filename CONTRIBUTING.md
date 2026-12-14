@@ -84,7 +84,7 @@ docker compose exec php vendor/bin/phpunit -c phpunit.compat.xml
 
 `tests/Phpunit/Compat/Configuration/` compares each configuration path with the last release's snapshot (kind, default, choices, bounds, required, accepted values, `%env()%` support, whether a project's `.symfony-security-auditor.yaml` may set it) plus the container parameters of the default configuration and of each `profile`.
 
-- A narrowed path is a `MAJOR` change ([Versioning](docs/versioning.md)): restore the released contract.
+- A narrowed or removed path is a `MAJOR` change ([Versioning](docs/versioning.md)): restore the released contract. On the branch of the next major release, accept it like a changed default below; a removed path reports the narrowing `it was removed`.
 - A parameter changed on purpose (such as a cache key salt after a prompt change): add it to `tests/Phpunit/Compat/Configuration/accepted-differences.php` with its `parameters` (`*` matches any run of characters), a one-line `reason` and its `changelog` bullet.
 - A changed default the maintainer rules is no break (such as a newer default `model` priced no higher): add it to the same file with the `paths` it changes, the exact `narrowings` the test reports, a `reason` and its `changelog` bullet.
 - A key added since the release: list it in `docs/versioning.md` and describe it in `resources/schema.json`.
@@ -161,7 +161,23 @@ bin/castor eval --target=path/to/app --ground-truth=path/to/manifest.json \
     --min-precision=0.8 --min-recall=0.9
 ```
 
-The harness lives in [`tools/Eval/`](tools/Eval/), outside the shipped bundle and the coverage and mutation scope.
+### Certifying a refactor with a recorded baseline
+
+A minimum threshold catches a collapse; it does not catch a refactor that quietly trades two findings for two others. For a change that is supposed to alter no behaviour at all (a file move, a namespace change, a package split), record the scores **before** the change and require an exact match after:
+
+```bash
+# Before the change, on the pre-change tree:
+bin/castor eval --write-baseline
+
+# After the change:
+bin/castor eval
+```
+
+`--write-baseline` writes precision and recall, overall and per class, to `examples/vulnerable-app/eval-baseline.json` (override with `--baseline`). A later `bin/castor eval` compares against that file and **fails on any difference**, in either direction: on a pure move an improvement is as much a signal as a regression. Re-recording is a deliberate act with its own commit. With no baseline file present the run warns and continues, so the gate announces its own absence instead of passing silently.
+
+The JSON and SARIF report schemas have their own, cheaper gate: `ReportSchemaFreezeTest` pins every key path and value type of both documents against a committed snapshot, plus the finding-fingerprint algorithm against a known input. `audit:diff` and `audit:trend` read reports written by older releases keyed by fingerprint, so those documents are a cross-version data contract. The test runs in the ordinary suite and fails on any added, renamed, removed or retyped key.
+
+The harness lives in [`tools/Eval/`](tools/Eval/), outside the shipped bundle and the coverage and mutation scope. `EvalBaseline` records and compares a baseline.
 
 ## Code Quality
 

@@ -25,10 +25,12 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\BatchCapableLLMClientInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ReviewerPromptBuilderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolBatchCapableLLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 
 /**
  * Sends several review batches in one call of a client that takes several
@@ -136,7 +138,7 @@ final readonly class ConcurrentReviewWindow
     private function dispatch(array $window, array $sessions, array $codeContexts, int $maxConcurrent): array
     {
         $requests = array_map(
-            fn (array $batch): array => ['system' => $this->reviewerPromptBuilder->buildBatchSystemPrompt(), 'user' => $this->reviewerPromptBuilder->buildBatchUserMessage($batch, $codeContexts)],
+            fn (array $batch): LLMRequest => new LLMRequest($this->reviewerPromptBuilder->buildBatchSystemPrompt(), $this->reviewerPromptBuilder->buildBatchUserMessage($batch, $codeContexts)),
             $window,
         );
 
@@ -147,7 +149,7 @@ final readonly class ConcurrentReviewWindow
         \assert($this->llmClient instanceof ToolBatchCapableLLMClientInterface);
 
         return $this->llmClient->completeBatchWithTools(
-            array_map(static fn (array $request, StructuredReviewCollectionSession $structuredReviewCollectionSession): array => [...$request, 'tools' => $structuredReviewCollectionSession->toolRegistry], $requests, $sessions),
+            array_map(static fn (LLMRequest $llmRequest, StructuredReviewCollectionSession $structuredReviewCollectionSession): ToolLLMRequest => new ToolLLMRequest($llmRequest->system, $llmRequest->user, $structuredReviewCollectionSession->toolRegistry), $requests, $sessions),
             $maxConcurrent,
             $this->maxToolIterations,
         );

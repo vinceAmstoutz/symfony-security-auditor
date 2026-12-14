@@ -39,6 +39,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolDefin
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegistryException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformAccountingConfig;
@@ -177,7 +178,7 @@ final class SymfonyAiLLMClientOneHourCacheWriteTest extends TestCase
             $this->anthropicAnswer(new TextResult('[]'), fiveMinuteWrites: 0, oneHourWrites: 1000),
         ]);
 
-        $this->client($scriptedDeferredPlatform)->completeBatch([['system' => 'sys', 'user' => 'first'], ['system' => 'sys', 'user' => 'second']], 2);
+        $this->client($scriptedDeferredPlatform)->completeBatch([new LLMRequest('sys', 'first'), new LLMRequest('sys', 'second')], 2);
 
         self::assertSame(0.252072, $this->budgetTracker->costUsdUsed());
     }

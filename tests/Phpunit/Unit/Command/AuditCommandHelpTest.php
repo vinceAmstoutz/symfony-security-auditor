@@ -53,9 +53,9 @@ final class AuditCommandHelpTest extends TestCase
         self::assertStringContainsString('2 a token or cost budget stopped the run (partial report)', $this->flattened());
     }
 
-    public function test_exit_code_one_documentation_covers_a_run_with_no_verdict(): void
+    public function test_exit_code_four_documentation_covers_a_run_with_no_verdict(): void
     {
-        self::assertStringContainsString('or no verdict: no file found, or none analyzed and no finding', $this->flattened());
+        self::assertStringContainsString('4 no verdict: the audit failed or never started (details on stderr), or no file was found, or none was analyzed and nothing was found', $this->flattened());
     }
 
     public function test_the_baseline_example_says_baselined_findings_leave_the_exit_code_alone(): void

@@ -16,9 +16,11 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixt
 use Override;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidTokenUsageException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\TokenUsageSnapshot;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolBatchCapableLLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 
 /**
  * Test fake: a tool-batch-capable LLMClientInterface that records the user
@@ -56,7 +58,7 @@ final class RecordingBatchLLMClient implements ToolBatchCapableLLMClientInterfac
     }
 
     /**
-     * @param list<array{system: string, user: string}> $requests
+     * @param list<LLMRequest> $requests
      *
      * @return list<LLMResponse>
      *
@@ -67,14 +69,14 @@ final class RecordingBatchLLMClient implements ToolBatchCapableLLMClientInterfac
     {
         $responses = [];
         foreach ($requests as $request) {
-            $responses[] = $this->complete($request['system'], $request['user']);
+            $responses[] = $this->complete($request->system, $request->user);
         }
 
         return $responses;
     }
 
     /**
-     * @param list<array{system: string, user: string, tools: ToolRegistry}> $requests
+     * @param list<ToolLLMRequest> $requests
      *
      * @return list<LLMResponse>
      *
@@ -85,7 +87,7 @@ final class RecordingBatchLLMClient implements ToolBatchCapableLLMClientInterfac
     {
         $responses = [];
         foreach ($requests as $request) {
-            $responses[] = $this->completeWithTools($request['system'], $request['user'], $request['tools'], $maxToolIterations);
+            $responses[] = $this->completeWithTools($request->system, $request->user, $request->tools, $maxToolIterations);
         }
 
         return $responses;

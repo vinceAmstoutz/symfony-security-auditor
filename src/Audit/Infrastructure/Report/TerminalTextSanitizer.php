@@ -13,9 +13,6 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report;
 
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\ConsoleProgressReporter;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\PlainProgressReporter;
-
 /**
  * Strips the control characters and bidirectional overrides of model-written
  * text before {@see ConsoleReportRenderer}, {@see ConsoleProgressReporter} or

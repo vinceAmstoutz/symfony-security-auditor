@@ -39,20 +39,14 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonT
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\TransientLLMFailureException;
 
 /**
- * Runs the tool conversations of a concurrency window round by round,
- * dispatching the next call of every pending conversation before resolving
- * any. A conversation still reading on its last round gets one closing
- * request; one that reads again ends as `max_tool_iterations`.
- *
- * A failed call is retried through `RetryingPlatformInvoker`; when every
- * attempt fails transiently, the audit aborts. On any other retry failure, a
- * conversation that ran no tool restarts through completeWithTools(); one
- * that ran a tool rethrows a non-transient failure (never masking it as a
- * SAFE result) and otherwise ends as `empty_content`. A degraded answer is
- * never retried: it ends the conversation as that degraded response. A prompt
- * the model cannot take in ends it as `request_too_large` before any tool
- * ran, as `empty_content` after. A conversation that ran a tool keeps what it
- * recorded. A failure that ends the round cancels the requests in flight.
+ * Runs the tool conversations of a window round by round, dispatching the
+ * next call of every pending conversation before resolving any; one still
+ * reading after its closing request ends as `max_tool_iterations`. Every
+ * transient retry failing aborts the audit. Otherwise a conversation that
+ * ran no tool restarts through completeWithTools(); one that did rethrows a
+ * non-transient failure, else ends as `empty_content` keeping what it
+ * recorded. A degraded answer ends it unretried, an oversized prompt as
+ * `request_too_large` before any tool ran and as `empty_content` after.
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */

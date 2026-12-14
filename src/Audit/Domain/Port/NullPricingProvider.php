@@ -36,6 +36,18 @@ final readonly class NullPricingProvider implements PricingProviderInterface
     }
 
     #[Override]
+    public function cacheReadPricePerMillionTokens(string $model): float
+    {
+        return 0.0;
+    }
+
+    #[Override]
+    public function cacheCreationPricePerMillionTokens(string $model): float
+    {
+        return 0.0;
+    }
+
+    #[Override]
     public function hasModel(string $model): bool
     {
         return false;

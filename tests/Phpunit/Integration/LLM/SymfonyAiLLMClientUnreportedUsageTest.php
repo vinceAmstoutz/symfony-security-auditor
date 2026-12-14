@@ -29,8 +29,10 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidTokenUsag
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegistryException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformAccountingConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformBinding;
@@ -108,7 +110,7 @@ final class SymfonyAiLLMClientUnreportedUsageTest extends TestCase
 
         $message = null;
         try {
-            $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u'], ['system' => 's', 'user' => 'u']], 2);
+            $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u'), new LLMRequest('s', 'u')], 2);
         } catch (BudgetExceededException $budgetExceededException) {
             $message = $budgetExceededException->getMessage();
         }
@@ -163,7 +165,7 @@ final class SymfonyAiLLMClientUnreportedUsageTest extends TestCase
             new TextResult('done'),
         ]));
 
-        $responses = $symfonyAiLLMClient->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => $this->toolRegistry()]], 2, 3);
+        $responses = $symfonyAiLLMClient->completeBatchWithTools([new ToolLLMRequest('s', 'u', $this->toolRegistry())], 2, 3);
 
         self::assertSame([500, 0], [$responses[0]->inputTokens(), $responses[0]->outputTokens()]);
         self::assertSame(500, $this->budgetTracker->tokensUsed());

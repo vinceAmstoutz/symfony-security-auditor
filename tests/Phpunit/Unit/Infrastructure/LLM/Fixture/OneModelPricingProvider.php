@@ -36,6 +36,18 @@ final readonly class OneModelPricingProvider implements PricingProviderInterface
     }
 
     #[Override]
+    public function cacheReadPricePerMillionTokens(string $model): float
+    {
+        return $this->pricePerMillionInputTokens($model);
+    }
+
+    #[Override]
+    public function cacheCreationPricePerMillionTokens(string $model): float
+    {
+        return $this->pricePerMillionInputTokens($model);
+    }
+
+    #[Override]
     public function hasModel(string $model): bool
     {
         return self::PRICED_MODEL === $model;

@@ -27,4 +27,6 @@ enum ExitCode: int
     case BudgetAborted = 2;
 
     case Incomplete = 3;
+
+    case AuditFailed = 4;
 }

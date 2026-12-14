@@ -74,6 +74,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\SelfUpd
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\ThrottledUpdateAvailabilityNotifier;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommandInput;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditFailureExitCodeListener;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditTarget;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuthRemoveCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuthSetCommand;
@@ -276,7 +277,7 @@ final readonly class StandaloneApplicationFactory
         $standaloneApplication->addCommand(new TrendCommand(new ReportTrendAnalyzer(new ReportDiffer()), new TrendPresenter()));
         $standaloneApplication->addCommand(new BaselineCommand(new BaselineMerger(new ReportFindingsLoader(), new Baseline())));
         $standaloneApplication->addCommand($this->lazyMcpServeCommand($standaloneApplication));
-        $this->registerUpdateAvailabilityNotice($standaloneApplication);
+        $this->registerConsoleListeners($standaloneApplication);
 
         return $standaloneApplication;
     }
@@ -420,14 +421,14 @@ final readonly class StandaloneApplicationFactory
         return new FilesystemUpdateCheckStore($xdgConfigPathResolver, new Filesystem(), new NullLogger());
     }
 
-    private function registerUpdateAvailabilityNotice(Application $application): void
+    private function registerConsoleListeners(Application $application): void
     {
-        if (!$this->updateAvailabilityConsoleListener instanceof UpdateAvailabilityConsoleListener) {
-            return;
-        }
-
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener(ConsoleEvents::TERMINATE, $this->updateAvailabilityConsoleListener);
+        $eventDispatcher->addListener(ConsoleEvents::ERROR, new AuditFailureExitCodeListener());
+
+        if ($this->updateAvailabilityConsoleListener instanceof UpdateAvailabilityConsoleListener) {
+            $eventDispatcher->addListener(ConsoleEvents::TERMINATE, $this->updateAvailabilityConsoleListener);
+        }
 
         $application->setDispatcher($eventDispatcher);
     }

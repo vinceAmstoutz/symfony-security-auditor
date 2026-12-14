@@ -354,4 +354,18 @@ return [
         'reason' => 'The new unsupported_php_version finding type, a case added to VulnerabilityType.',
         'changelog' => '#795',
     ],
+    [
+        'scenarios' => ['format/unknown', 'gate/fail-on-bogus', 'gate/fail-on-upper-case-high', 'gate/min-score-abc', 'option/baseline-malformed-file', 'option/project-path-missing', 'option/since-without-git', 'output/directory', 'run/empty-project', 'run/empty-project-console', 'run/path-glob', 'run/path-missing', 'run/path-tilde', 'run/path-upper-case', 'run/provider-retried', 'run/provider-unauthorized', 'run/provider-error', 'run/provider-error-fail-on-incomplete'],
+        'path' => 'runs.0.exit',
+        'match' => '/^1 -> 4$/',
+        'reason' => 'A run that produced no verdict (an option, a path or a baseline the command refuses, a provider failure, a scan that found no file) exits 4, the new audit-failed code, instead of the 1 a tripped gate exits.',
+        'changelog' => '#342',
+    ],
+    [
+        'scenarios' => ['api/domain-models'],
+        'path' => 'runs.0.stdout.json.deprecatedCreate',
+        'match' => '/ -> <absent>$/',
+        'reason' => 'Vulnerability::create(), deprecated since 1.13, is removed, so the probe no longer calls it.',
+        'changelog' => '#342',
+    ],
 ];

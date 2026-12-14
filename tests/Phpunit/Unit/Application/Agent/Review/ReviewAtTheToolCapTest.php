@@ -47,6 +47,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\NullProgressReporter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolBatchCapableLLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\ReviewerPromptBuilder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Tool\RecordReviewToolFactory;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\RecordingReviewerCache;
@@ -119,9 +120,8 @@ final class ReviewAtTheToolCapTest extends TestCase
         $vulnerability = $this->vulnerabilityAt('src/A.php');
         $llmClient = self::createStub(ToolBatchCapableLLMClientInterface::class);
         $llmClient->method('completeBatchWithTools')->willReturnCallback(static function (array $requests) use ($vulnerability): array {
-            self::assertIsArray($requests[0]);
-            self::assertInstanceOf(ToolRegistry::class, $requests[0]['tools']);
-            $requests[0]['tools']->execute('record_review', ['id' => $vulnerability->id(), 'accepted' => false, 'reviewer_notes' => self::PARTIAL_LOOK]);
+            self::assertInstanceOf(ToolLLMRequest::class, $requests[0]);
+            $requests[0]->tools->execute('record_review', ['id' => $vulnerability->id(), 'accepted' => false, 'reviewer_notes' => self::PARTIAL_LOOK]);
 
             return [self::cappedAnswer('')];
         });

@@ -41,6 +41,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditExitCodeResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditPresenter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Baseline;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineProcessor;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\ExitCode;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\FindingTypeFilter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportWriter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuard;
@@ -212,7 +213,7 @@ final class AuditCommandIncompleteRunTest extends TestCase
             '--output' => $reportFile,
         ]);
 
-        self::assertSame(Command::FAILURE, $exitCode);
+        self::assertSame(ExitCode::AuditFailed->value, $exitCode);
         self::assertStringEqualsFile($baselineFile, $baseline);
         self::assertFileExists($reportFile);
         self::assertStringContainsString(
@@ -226,7 +227,7 @@ final class AuditCommandIncompleteRunTest extends TestCase
         $baselineFile = $this->fixtureDir.'/baseline.json';
         $commandTester = $this->commandTester(self::createStub(PipelineInterface::class));
 
-        self::assertSame(Command::FAILURE, $commandTester->execute(['project-path' => $this->fixtureDir, '--generate-baseline' => $baselineFile]));
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->execute(['project-path' => $this->fixtureDir, '--generate-baseline' => $baselineFile]));
         self::assertFileDoesNotExist($baselineFile);
         self::assertStringContainsString('The scan found no file to audit, so the run has no verdict.', $this->flattened($commandTester->getDisplay()));
     }
@@ -237,7 +238,7 @@ final class AuditCommandIncompleteRunTest extends TestCase
 
         $exitCode = $commandTester->execute(['project-path' => $this->fixtureDir]);
 
-        self::assertSame(Command::FAILURE, $exitCode);
+        self::assertSame(ExitCode::AuditFailed->value, $exitCode);
         $display = $this->flattened($commandTester->getDisplay());
         self::assertStringContainsString('RISK LEVEL: UNKNOWN (no file was analyzed)', $display);
         self::assertStringContainsString('[ERROR] The scan found no file to audit, so the run has no verdict. A run with no verdict cannot pass, so it fails.', $display);
@@ -251,7 +252,7 @@ final class AuditCommandIncompleteRunTest extends TestCase
 
         $exitCode = $commandTester->execute(['project-path' => $this->fixtureDir, '--format' => 'json'], ['capture_stderr_separately' => true]);
 
-        self::assertSame(Command::FAILURE, $exitCode);
+        self::assertSame(ExitCode::AuditFailed->value, $exitCode);
         self::assertStringContainsString('[ERROR] The scan found no file to audit, so the run has no verdict. A run with no verdict cannot pass, so it fails.', $this->flattened($commandTester->getErrorOutput()));
     }
 

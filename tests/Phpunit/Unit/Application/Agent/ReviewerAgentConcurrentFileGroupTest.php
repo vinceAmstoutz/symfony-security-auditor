@@ -40,12 +40,14 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilitySeverit
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityType;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\BatchCapableLLMClientInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\NullProgressReporter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ProgressReporterInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistryFactoryInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolBatchCapableLLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\ReviewerPromptBuilder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Tool\RecordReviewToolFactory;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\ReviewerAgentHarness;
@@ -198,7 +200,7 @@ final class ReviewerAgentConcurrentFileGroupTest extends TestCase
         $llmClient = $this->createMock(BatchCapableLLMClientInterface::class);
         $llmClient->expects(self::never())->method('completeBatch');
         $llmClient->expects(self::exactly(2))->method('completeWithTools')->willReturnCallback(
-            static fn (string $system, string $user, ToolRegistry $toolRegistry): LLMResponse => self::recordEach(['user' => $user, 'tools' => $toolRegistry]),
+            static fn (string $system, string $user, ToolRegistry $toolRegistry): LLMResponse => self::recordEach(new ToolLLMRequest($system, $user, $toolRegistry)),
         );
 
         $reviewed = $this->agent($llmClient, structured: true)->reviewByFile($this->findingsIn('src/A.php', 'src/B.php'), [], AuditContext::forProject(sys_get_temp_dir()), false, null);
@@ -482,10 +484,13 @@ final class ReviewerAgentConcurrentFileGroupTest extends TestCase
 
     private static function userOf(mixed $request): string
     {
-        self::assertIsArray($request);
-        self::assertIsString($request['user'] ?? null);
+        if ($request instanceof ToolLLMRequest) {
+            return $request->user;
+        }
 
-        return $request['user'];
+        self::assertInstanceOf(LLMRequest::class, $request);
+
+        return $request->user;
     }
 
     /**

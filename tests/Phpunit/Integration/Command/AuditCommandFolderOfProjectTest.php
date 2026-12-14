@@ -40,6 +40,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditExitCodeResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditPresenter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Baseline;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineProcessor;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\ExitCode;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\FindingTypeFilter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportWriter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuard;
@@ -223,7 +224,7 @@ final class AuditCommandFolderOfProjectTest extends TestCase
 
         $commandTester->execute(['project-path' => $this->project.'/srcc', '--show-scanned' => true]);
 
-        self::assertSame(Command::FAILURE, $commandTester->getStatusCode());
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->getStatusCode());
         self::assertStringContainsString(\sprintf('Project path "%s/srcc" is not a valid directory', $this->project), $this->display($commandTester));
     }
 

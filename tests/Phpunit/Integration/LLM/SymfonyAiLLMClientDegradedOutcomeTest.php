@@ -50,9 +50,11 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidTokenUsag
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegistryException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\RateLimiterInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\TokenEstimatorInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
@@ -181,7 +183,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
             platformAccountingConfig: new PlatformAccountingConfig(budgetTracker: $budgetTracker),
         );
 
-        $responses = $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'thinking'], ['system' => 's', 'user' => 'sibling']], 2);
+        $responses = $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'thinking'), new LLMRequest('s', 'sibling')], 2);
 
         self::assertCount(2, $responses);
         self::assertSame(['length', ''], [$responses[0]->stopReason(), $responses[0]->content()]);
@@ -258,7 +260,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->contentFilterRefusal()]);
 
-        $responses = $this->client($scriptedDeferredPlatform, new NullLogger())->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $responses = $this->client($scriptedDeferredPlatform, new NullLogger())->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame('content-filter', $responses[0]->stopReason());
         self::assertSame(1, $scriptedDeferredPlatform->invocations);
@@ -277,7 +279,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->contentFilterRefusal()]);
 
-        $responses = $this->client($scriptedDeferredPlatform, new NullLogger())->completeBatch([['system' => 's', 'user' => 'u']], 2);
+        $responses = $this->client($scriptedDeferredPlatform, new NullLogger())->completeBatch([new LLMRequest('s', 'u')], 2);
 
         self::assertSame('content-filter', $responses[0]->stopReason());
         self::assertSame(1, $scriptedDeferredPlatform->invocations);
@@ -343,7 +345,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
         $scriptedTokenUsagePlatform = new ScriptedTokenUsagePlatform([new MaxOutputTokensException('cut off')], []);
         $messageCollectingLogger = new MessageCollectingLogger();
 
-        $responses = $this->client($scriptedTokenUsagePlatform, $messageCollectingLogger)->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $responses = $this->client($scriptedTokenUsagePlatform, $messageCollectingLogger)->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame('length', $responses[0]->stopReason());
         self::assertSame(1, $scriptedTokenUsagePlatform->invocations);
@@ -367,7 +369,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
             new DeferredResult(new ThrowingConverter($this->contentFiltered()), new RawHttpResult(self::createStub(ResponseInterface::class)), []),
         ]);
 
-        $responses = $this->client($scriptedDeferredPlatform, new NullLogger())->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $responses = $this->client($scriptedDeferredPlatform, new NullLogger())->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame('content-filter', $responses[0]->stopReason());
         self::assertSame(1, $scriptedDeferredPlatform->invocations);
@@ -389,7 +391,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
         ], []);
         $messageCollectingLogger = new MessageCollectingLogger();
 
-        $responses = $this->client($scriptedTokenUsagePlatform, $messageCollectingLogger)->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $responses = $this->client($scriptedTokenUsagePlatform, $messageCollectingLogger)->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame('content-filter', $responses[0]->stopReason());
         self::assertSame(2, $scriptedTokenUsagePlatform->invocations);
@@ -414,7 +416,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
             new TextResult('[]'),
         ], []);
 
-        $responses = $this->client($scriptedTokenUsagePlatform, new NullLogger())->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $responses = $this->client($scriptedTokenUsagePlatform, new NullLogger())->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame('[]', $responses[0]->content());
         self::assertSame(2, $scriptedTokenUsagePlatform->invocations);
@@ -437,7 +439,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
         ]);
         $messageCollectingLogger = new MessageCollectingLogger();
 
-        $responses = $this->client($scriptedDeferredPlatform, $messageCollectingLogger)->completeBatch([['system' => 's', 'user' => 'fits'], ['system' => 's', 'user' => 'cut off']], 2);
+        $responses = $this->client($scriptedDeferredPlatform, $messageCollectingLogger)->completeBatch([new LLMRequest('s', 'fits'), new LLMRequest('s', 'cut off')], 2);
 
         self::assertSame('ok', $responses[0]->content());
         self::assertSame('length', $responses[1]->stopReason());
@@ -462,7 +464,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
             new DeferredResult(new ThrowingConverter($this->contentFiltered()), new RawHttpResult(self::createStub(ResponseInterface::class)), []),
         ]);
 
-        $responses = $this->client($scriptedDeferredPlatform, new NullLogger())->completeBatch([['system' => 's', 'user' => 'u']], 2);
+        $responses = $this->client($scriptedDeferredPlatform, new NullLogger())->completeBatch([new LLMRequest('s', 'u')], 2);
 
         self::assertSame('content-filter', $responses[0]->stopReason());
         self::assertSame(1, $scriptedDeferredPlatform->invocations);
@@ -485,7 +487,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
         ]);
         $messageCollectingLogger = new MessageCollectingLogger();
 
-        $responses = $this->client($scriptedDeferredPlatform, $messageCollectingLogger)->completeBatch([['system' => 's', 'user' => 'does not fit'], ['system' => 's', 'user' => 'fits']], 2);
+        $responses = $this->client($scriptedDeferredPlatform, $messageCollectingLogger)->completeBatch([new LLMRequest('s', 'does not fit'), new LLMRequest('s', 'fits')], 2);
 
         self::assertTrue($responses[0]->isRequestTooLarge());
         self::assertSame(self::PROMPT_TOO_LONG, $responses[0]->content());
@@ -511,7 +513,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
             new BadRequestException(self::PROMPT_TOO_LONG),
         ]);
 
-        $responses = $this->client($scriptedDeferredPlatform, new NullLogger())->completeBatch([['system' => 's', 'user' => 'u']], 2);
+        $responses = $this->client($scriptedDeferredPlatform, new NullLogger())->completeBatch([new LLMRequest('s', 'u')], 2);
 
         self::assertTrue($responses[0]->isRequestTooLarge());
         self::assertSame('The model cannot fit the request: '.self::PROMPT_TOO_LONG, $responses[0]->content());
@@ -544,7 +546,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
             platformResilienceConfig: new PlatformResilienceConfig(sleeper: new FakeSleeper(), rateLimiter: $rateLimiter),
         );
 
-        $responses = $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => str_repeat('x', 4000)], ['system' => 's', 'user' => 'fits']], 2);
+        $responses = $symfonyAiLLMClient->completeBatch([new LLMRequest('s', str_repeat('x', 4000)), new LLMRequest('s', 'fits')], 2);
 
         self::assertCount(1, array_filter($messageCollectingLogger->records, static fn (array $record): bool => self::TOO_LARGE_DEBUG === $record[0]));
         self::assertTrue($responses[0]->isRequestTooLarge());
@@ -597,10 +599,10 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
         $caught = null;
         try {
             $symfonyAiLLMClient->completeBatch([
-                ['system' => 's', 'user' => 'answered'],
-                ['system' => 's', 'user' => 'refused'],
-                ['system' => 's', 'user' => 'never dispatched'],
-                ['system' => 's', 'user' => 'in flight'],
+                new LLMRequest('s', 'answered'),
+                new LLMRequest('s', 'refused'),
+                new LLMRequest('s', 'never dispatched'),
+                new LLMRequest('s', 'in flight'),
             ], 4);
         } catch (Throwable $throwable) {
             $caught = $throwable;
@@ -671,7 +673,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
     {
         [$symfonyAiLLMClient, $budgetTracker, , $tokenUsageRecorder] = $this->accountingClient(new ScriptedTokenUsagePlatform([new MaxOutputTokensException('cut off')], []));
 
-        $symfonyAiLLMClient->completeBatchWithTools([['system' => 'sys', 'user' => 'user', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $symfonyAiLLMClient->completeBatchWithTools([new ToolLLMRequest('sys', 'user', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame(7, $budgetTracker->tokensUsed());
         self::assertSame(7, $tokenUsageRecorder->snapshot()->inputTokens());
@@ -694,7 +696,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
             new DeferredResult(new ThrowingConverter(new MaxOutputTokensException('cut off')), new RawHttpResult(self::createStub(ResponseInterface::class)), []),
         ]));
 
-        $symfonyAiLLMClient->completeBatch([['system' => 'sys', 'user' => 'user']], 2);
+        $symfonyAiLLMClient->completeBatch([new LLMRequest('sys', 'user')], 2);
 
         self::assertSame(7, $budgetTracker->tokensUsed());
         self::assertSame(7, $tokenUsageRecorder->snapshot()->inputTokens());
@@ -721,7 +723,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
 
         $caught = null;
         try {
-            $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'refused'], ['system' => 's', 'user' => 'never dispatched']], 2);
+            $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'refused'), new LLMRequest('s', 'never dispatched')], 2);
         } catch (Throwable $throwable) {
             $caught = $throwable;
         }
@@ -751,8 +753,8 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
         $caught = null;
         try {
             $symfonyAiLLMClient->completeBatchWithTools([
-                ['system' => 's', 'user' => 'refused', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-                ['system' => 's', 'user' => 'never dispatched', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
+                new ToolLLMRequest('s', 'refused', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+                new ToolLLMRequest('s', 'never dispatched', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
             ], 2, 3);
         } catch (Throwable $throwable) {
             $caught = $throwable;
@@ -818,7 +820,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
 
         $this->clientLimitedBy(new ScriptedDeferredPlatform([
             new DeferredResult(new ThrowingConverter(new MaxOutputTokensException('cut off')), new RawHttpResult(self::createStub(ResponseInterface::class)), []),
-        ]), $fakeRateLimiter)->completeBatch([['system' => 's', 'user' => 'cut off']], 2);
+        ]), $fakeRateLimiter)->completeBatch([new LLMRequest('s', 'cut off')], 2);
 
         self::assertGreaterThan(0, $fakeRateLimiter->acquired[0]);
         self::assertSame([[$fakeRateLimiter->acquired[0], 0]], $fakeRateLimiter->recorded);
@@ -838,7 +840,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
 
         $this->clientLimitedBy(new ScriptedDeferredPlatform([
             new DeferredResult(new ThrowingConverter($this->contentFiltered()), new RawHttpResult(self::createStub(ResponseInterface::class)), []),
-        ]), $fakeRateLimiter)->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        ]), $fakeRateLimiter)->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertGreaterThan(0, $fakeRateLimiter->acquired[0]);
         self::assertSame([[$fakeRateLimiter->acquired[0], 0]], $fakeRateLimiter->recorded);
@@ -858,7 +860,7 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
 
         $this->clientLimitedBy(new ScriptedDeferredPlatform([
             $this->contentFiltered(),
-        ]), $fakeRateLimiter)->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        ]), $fakeRateLimiter)->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertGreaterThan(0, $fakeRateLimiter->acquired[0]);
         self::assertSame([[$fakeRateLimiter->acquired[0], 0]], $fakeRateLimiter->recorded);
@@ -931,6 +933,18 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
             public function pricePerMillionOutputTokens(string $model): float
             {
                 return 0.0;
+            }
+
+            #[Override]
+            public function cacheReadPricePerMillionTokens(string $model): float
+            {
+                return $this->pricePerMillionInputTokens($model);
+            }
+
+            #[Override]
+            public function cacheCreationPricePerMillionTokens(string $model): float
+            {
+                return $this->pricePerMillionInputTokens($model);
             }
 
             #[Override]

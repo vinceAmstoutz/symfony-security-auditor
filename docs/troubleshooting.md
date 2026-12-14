@@ -158,8 +158,14 @@ Exit `1` also means:
 
 - `audit.fail_on` (or `--fail-on`) is `low` or `safe`.
 - The score fell below `--min-score` (or `audit.min_score`).
+
+### Audit exits with code `4`
+
+Since 2.0, exit `4` means the audit never produced a verdict, so the absence of findings proves nothing about the code. Causes:
+
 - The run has no verdict: the scan found no file (see above), or no file could be analyzed and nothing was found (`Audit incomplete: none of the N file(s) in scope could be analyzed`, see [`Audit incomplete`](#audit-incomplete-n-files-could-not-be-fully-analyzed)). A `--since` run with no changed file exits `0`.
-- The project path or an option is invalid (e.g. `--format`, see [Options](configuration.md#options)), or the pipeline threw (read stderr).
+- The project path or an option is invalid (e.g. `--format`, see [Options](configuration.md#options)), two options conflict (e.g. `--generate-baseline` with `--dry-run`), or the pipeline threw (read stderr).
+- A non-transient LLM provider abort (a partial report is still written).
 
 See [Exit codes](configuration.md#exit-codes). In a Symfony application, rerun with `-v` or `-vv` to see more of the log. The standalone binary writes no log: read its `✗ chunk N/M failed` lines and the error it prints.
 
@@ -207,7 +213,7 @@ The endpoint closed the connection mid-answer. The call is retried on a fresh co
 - Raise the endpoint's or proxy's `keepalive_timeout` above the longest gap between calls. Raise `proxy_read_timeout` / `proxy_send_timeout` above the longest generation.
 - Set `audit.attacker_max_concurrent` and `audit.reviewer_max_concurrent` to `1` for a server with few workers (the `fast` profile opens four of each).
 
-When every retry fails, the run exits `1` with an incomplete report. Rerun: the cache serves the chunks already analyzed.
+When every retry fails, the run exits `4` with an incomplete report. Rerun: the cache serves the chunks already analyzed.
 
 ### `Idle timeout reached for "…"` / HTTP `499` in the gateway log
 
@@ -261,14 +267,14 @@ The answer held no JSON the parser could recover. The chunk is skipped and the `
 
 The model answered with nothing usable. Once a tool round has run, this logs at `debug`, so search by message text. A log entry names the cause:
 
-- **`LLM response was truncated by the output token limit`**: raise `max_output_tokens` (default `4096`) or its per-agent variants. Raise `audit.rate_limit.output_tokens_per_minute` with them. A thinking model that spends the limit on reasoning needs the same, or a lower reasoning effort. `max_output_tokens` applies to Claude models; for another model see [Model Options](configuration.md#model-options).
+- **`LLM response was truncated by the output token limit`**: raise `max_output_tokens` (`8192` for a Claude model when unset) or its per-agent variants. Raise `audit.rate_limit.output_tokens_per_minute` with them. A thinking model that spends the limit on reasoning needs the same, or a lower reasoning effort. `max_output_tokens` applies to Claude models; for another model see [Model Options](configuration.md#model-options).
 - **`LLM response was suppressed by the provider content filter`** (or Azure's HTTP 400 `content_filter`, `Unsupported finish reason "content_filter".`): try another model or deployment.
 - **`LLM response ended abnormally with no content`** (Gemini, Vertex AI: `MALFORMED_FUNCTION_CALL`, `RECITATION`, `OTHER`, … in `finish_reason`): the file is retried on the next run.
 
 ```yaml
 symfony_security_auditor:
-    max_output_tokens: 4096
-    attacker_max_output_tokens: 8192 # optional, for chunks with many findings
+    max_output_tokens: 16384
+    attacker_max_output_tokens: 24576 # optional, for chunks with many findings
     reviewer_max_output_tokens: 2048 # optional, reviewer needs less headroom
 ```
 
@@ -317,7 +323,7 @@ Some file was not fully analyzed, so the report does not call it safe (JSON `com
 
 Files the scan skipped (over `scan.max_file_size_kb`, unreadable, symlinked) are listed as `skipped` under `scan`, with a `The scan left a file out, so it is not analyzed` warning, but keep the report complete: `--fail-on-incomplete` does not fire. Raise `scan.max_file_size_kb` to audit a large one.
 
-When no file was analyzed and nothing was found, the run exits `1` and reads `RISK LEVEL: UNKNOWN  (no file was analyzed)`. Otherwise the risk level covers only the analyzed files. Set `--fail-on-incomplete` (exit `3`) to fail CI on a partial run.
+When no file was analyzed and nothing was found, the run exits `4` and reads `RISK LEVEL: UNKNOWN  (no file was analyzed)`. Otherwise the risk level covers only the analyzed files. Set `--fail-on-incomplete` (exit `3`) to fail CI on a partial run.
 
 ### `File content is not valid UTF-8` / `File name is not valid UTF-8` warnings
 

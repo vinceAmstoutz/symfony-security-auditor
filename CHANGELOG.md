@@ -6,6 +6,25 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+### Breaking Changes 💥
+
+- `cache.prompt_caching` is removed and a configuration that still sets it fails validation; set `cache_retention` on the `anthropic` platform in `ai.yaml` instead ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+- `Vulnerability::create()`, `SymfonyMapping::create()` and `LLMResponse::create()` are removed; use `Vulnerability::of()`, `SymfonyMapping::of()` and `LLMResponse::of()` ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+- `audit.fail_on` and `--fail-on` default to `high` instead of `critical`, so a HIGH risk level fails the run; set `audit.fail_on: critical` to keep the 1.x gate ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+- `audit:run` exits `4` instead of `1` when the audit produces no verdict: no file found or none analyzed, an invalid `project-path`, an option the console rejects, conflicting options, an LLM provider abort, an unexpected error or a subscription run that refuses to start; `1` now means only that a gate tripped ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+- `max_output_tokens` gives a Claude model `8192` output tokens when unset instead of `4096`; set it to `4096` to keep the 1.x cap ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+- `CacheAwarePricingProviderInterface` is removed: `PricingProviderInterface` declares `cacheReadPricePerMillionTokens()` and `cacheCreationPricePerMillionTokens()`, which a provider without cache rates implements by returning `pricePerMillionInputTokens()` ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+- Eight Domain ports leave the backward compatibility promise and become `@internal`: `AttackerPromptBuilderInterface`, `ReviewerPromptBuilderInterface`, `AttackerCacheInterface`, `ContextAwareAttackerCacheInterface`, `ReviewerCacheInterface`, `ReviewerFeedbackSnapshotInterface`, `BatchCapableLLMClientInterface` and `ToolBatchCapableLLMClientInterface` ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+
+### Bugfixes 🐛
+
+- `max_output_tokens` and `provider_json_mode` recognize a Claude model by its id, bare, gateway-qualified or a Bedrock cross-region id, instead of any model name containing `claude` ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+
+### Core 🧱
+
+- `bin/castor eval --write-baseline` records detection quality and a later `bin/castor eval` fails on any drift from it; a test pins the JSON and SARIF report schemas ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+- PHPStan fails on a docblock with more than 8 lines of prose ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+
 ## [1.24.0] — 2026-12-12 — Horizon
 
 ### New Features ✨

@@ -28,10 +28,12 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\TokenUsageSnapshot;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\BatchCapableLLMClientInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolBatchCapableLLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformBinding;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SymfonyAiLLMClient;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\UnpricedCostCapWarning;
@@ -90,7 +92,7 @@ final class UsageBookingClientFactoryTest extends TestCase
      */
     public function test_a_batch_capable_client_stays_one_and_has_every_answer_of_a_batch_booked(): void
     {
-        $requests = [['system' => 's', 'user' => 'a'], ['system' => 's', 'user' => 'b']];
+        $requests = [new LLMRequest('s', 'a'), new LLMRequest('s', 'b')];
         $answers = [$this->answer(10, 2), $this->answer(30, 4)];
         $llmClient = $this->createMock(BatchCapableLLMClientInterface::class);
         $llmClient->expects(self::once())->method('completeBatch')->with($requests, 3)->willReturn($answers);
@@ -114,8 +116,8 @@ final class UsageBookingClientFactoryTest extends TestCase
     public function test_a_tool_batch_capable_client_stays_one_and_has_every_answer_it_gives_booked(): void
     {
         $toolRegistry = new ToolRegistry([], new NullLogger());
-        $toolRequests = [['system' => 's', 'user' => 'a', 'tools' => $toolRegistry]];
-        $requests = [['system' => 's', 'user' => 'b']];
+        $toolRequests = [new ToolLLMRequest('s', 'a', $toolRegistry)];
+        $requests = [new LLMRequest('s', 'b')];
         $llmClient = $this->createMock(ToolBatchCapableLLMClientInterface::class);
         $llmClient->expects(self::once())->method('completeBatchWithTools')->with($toolRequests, 2, 5)->willReturn([$this->answer(1000, 0)]);
         $llmClient->expects(self::once())->method('completeBatch')->with($requests, 2)->willReturn([$this->answer(200, 0)]);

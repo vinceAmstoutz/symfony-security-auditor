@@ -28,4 +28,31 @@ return [
         'reason' => 'Left unset, max_output_tokens caps a Claude model at 4096 as before; set, it also caps another model, so the configuration tree tells the two apart.',
         'changelog' => '#742',
     ],
+    [
+        'paths' => ['audit.fail_on'],
+        'narrowings' => ['its default changed to {"value":"high"}'],
+        'reason' => 'audit.fail_on defaults to high, so a HIGH-risk report fails the run where 1.x let it pass.',
+        'changelog' => '#342',
+    ],
+    [
+        'paths' => ['cache.prompt_caching'],
+        'narrowings' => ['it was removed'],
+        'reason' => 'cache.prompt_caching, a no-op since 1.7, is removed and its key now fails validation.',
+        'changelog' => '#342',
+    ],
+    [
+        'parameters' => ['symfony_security_auditor.audit.fail_on'],
+        'reason' => 'audit.fail_on defaults to high.',
+        'changelog' => '#342',
+    ],
+    [
+        'parameters' => ['symfony_security_auditor.cache.prompt_caching'],
+        'reason' => 'cache.prompt_caching is removed, so its parameter is no longer published.',
+        'changelog' => '#342',
+    ],
+    [
+        'parameters' => ['symfony_security_auditor.attacker_max_output_tokens', 'symfony_security_auditor.reviewer_max_output_tokens'],
+        'reason' => 'Left unset, max_output_tokens caps a Claude model at 8192 instead of 4096.',
+        'changelog' => '#342',
+    ],
 ];

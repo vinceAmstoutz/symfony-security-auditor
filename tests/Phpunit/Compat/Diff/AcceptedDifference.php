@@ -22,9 +22,8 @@ use InvalidArgumentException;
  * where (a dotted path, `*` standing for one segment and `**` for any number,
  * none included), optionally what (a regular expression matched against the
  * `-line` or `+line` of a text, or `recorded -> replayed` of a value, as
- * JSON), why and the pull requests a CHANGELOG bullet announcing it links. A
- * difference in what the scripted provider received (`llm.*`) is marked
- * `internal` instead of citing a bullet.
+ * JSON), why and the pull requests its CHANGELOG bullet links. A difference in
+ * what the scripted provider received (`llm.*`) is marked `internal` instead.
  */
 final readonly class AcceptedDifference
 {

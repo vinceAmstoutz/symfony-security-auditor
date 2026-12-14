@@ -56,10 +56,12 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidTokenUsag
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegistryException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMRequestTooLargeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\RateLimiterInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\BackoffSchedule;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
@@ -181,7 +183,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         $platform = $this->scriptedPlatform([$textResult]);
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'test-model', new NullLogger()));
 
-        $responses = $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 4);
+        $responses = $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 4);
 
         self::assertSame('length', $responses[0]->stopReason());
     }
@@ -204,7 +206,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'test-model', new NullLogger()));
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => new ToolRegistry([$this->makeTool('record', 'd')], new NullLogger())],
+            new ToolLLMRequest('s', 'u', new ToolRegistry([$this->makeTool('record', 'd')], new NullLogger())),
         ], 4, 3);
 
         self::assertSame('length', $responses[0]->stopReason());
@@ -459,6 +461,54 @@ final class SymfonyAiLLMClientTest extends TestCase
 
         self::assertNotNull($invocationOptionsCapture->options);
         self::assertSame(4096, $invocationOptionsCapture->options['max_tokens']);
+    }
+
+    /**
+     * @throws BudgetExceededException
+     * @throws MissingAiPlatformException
+     * @throws TransientLLMFailureException
+     * @throws NonTransientLLMFailureException
+     * @throws InvalidTokenUsageException
+     * @throws NegativeTokenCountException
+     * @throws InvalidRetryConfigurationException
+     * @throws LLMRequestTooLargeException
+     */
+    public function test_complete_omits_max_output_tokens_for_a_model_that_merely_contains_claude(): void
+    {
+        $invocationOptionsCapture = new InvocationOptionsCapture();
+        $platform = $this->scriptedPlatformCapturingOptions(new TextResult('out'), $invocationOptionsCapture);
+
+        $symfonyAiLLMClient = new SymfonyAiLLMClient(
+            new PlatformBinding($platform, 'openrouter/not-claude-at-all', new NullLogger(), maxOutputTokens: 8192),
+        );
+        $symfonyAiLLMClient->complete('s', 'u');
+
+        self::assertNotNull($invocationOptionsCapture->options);
+        self::assertArrayNotHasKey('max_tokens', $invocationOptionsCapture->options);
+    }
+
+    /**
+     * @throws BudgetExceededException
+     * @throws MissingAiPlatformException
+     * @throws TransientLLMFailureException
+     * @throws NonTransientLLMFailureException
+     * @throws InvalidTokenUsageException
+     * @throws NegativeTokenCountException
+     * @throws InvalidRetryConfigurationException
+     * @throws LLMRequestTooLargeException
+     */
+    public function test_complete_sends_max_output_tokens_for_a_bedrock_anthropic_model_id(): void
+    {
+        $invocationOptionsCapture = new InvocationOptionsCapture();
+        $platform = $this->scriptedPlatformCapturingOptions(new TextResult('out'), $invocationOptionsCapture);
+
+        $symfonyAiLLMClient = new SymfonyAiLLMClient(
+            new PlatformBinding($platform, 'us.anthropic.claude-opus-5-v1:0', new NullLogger(), maxOutputTokens: 8192),
+        );
+        $symfonyAiLLMClient->complete('s', 'u');
+
+        self::assertNotNull($invocationOptionsCapture->options);
+        self::assertSame(8192, $invocationOptionsCapture->options['max_tokens']);
     }
 
     /**
@@ -758,7 +808,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         $this->expectException(MissingAiPlatformException::class);
         $this->expectExceptionMessageContaining('No AI platform is configured');
 
-        $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 2);
+        $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 2);
     }
 
     /**
@@ -791,9 +841,9 @@ final class SymfonyAiLLMClientTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding(MockPlatformFactory::createPlatform('batched'), 'm', new NullLogger()));
 
         $responses = $symfonyAiLLMClient->completeBatch([
-            ['system' => 's1', 'user' => 'u1'],
-            ['system' => 's2', 'user' => 'u2'],
-            ['system' => 's3', 'user' => 'u3'],
+            new LLMRequest('s1', 'u1'),
+            new LLMRequest('s2', 'u2'),
+            new LLMRequest('s3', 'u3'),
         ], 2);
 
         self::assertCount(3, $responses);
@@ -817,7 +867,7 @@ final class SymfonyAiLLMClientTest extends TestCase
 
         $requests = [];
         for ($i = 0; $i < 5; ++$i) {
-            $requests[] = ['system' => 'sys'.$i, 'user' => 'usr'.$i];
+            $requests[] = new LLMRequest('sys'.$i, 'usr'.$i);
         }
 
         $responses = $symfonyAiLLMClient->completeBatch($requests, 2);
@@ -839,8 +889,8 @@ final class SymfonyAiLLMClientTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding(MockPlatformFactory::createPlatform('ok'), 'm', new NullLogger()));
 
         $responses = $symfonyAiLLMClient->completeBatch([
-            ['system' => 's', 'user' => 'u'],
-            ['system' => 's', 'user' => 'u'],
+            new LLMRequest('s', 'u'),
+            new LLMRequest('s', 'u'),
         ], 0);
 
         self::assertCount(2, $responses);
@@ -869,8 +919,8 @@ final class SymfonyAiLLMClientTest extends TestCase
         );
 
         $responses = $symfonyAiLLMClient->completeBatch([
-            ['system' => 's1', 'user' => 'u1'],
-            ['system' => 's2', 'user' => 'u2'],
+            new LLMRequest('s1', 'u1'),
+            new LLMRequest('s2', 'u2'),
         ], 2);
 
         self::assertSame(11, $responses[0]->inputTokens());
@@ -898,9 +948,9 @@ final class SymfonyAiLLMClientTest extends TestCase
         );
 
         $symfonyAiLLMClient->completeBatch([
-            ['system' => 's1', 'user' => 'u1'],
-            ['system' => 's2', 'user' => 'u2'],
-            ['system' => 's3', 'user' => 'u3'],
+            new LLMRequest('s1', 'u1'),
+            new LLMRequest('s2', 'u2'),
+            new LLMRequest('s3', 'u3'),
         ], 2);
 
         self::assertSame([246, 246, 246], $fakeRateLimiter->acquired);
@@ -925,7 +975,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', new NullLogger()));
 
         $responses = $symfonyAiLLMClient->completeBatch([
-            ['system' => 's', 'user' => 'u'],
+            new LLMRequest('s', 'u'),
         ], 4);
 
         self::assertCount(1, $responses);
@@ -955,7 +1005,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         );
 
         $symfonyAiLLMClient->completeBatch([
-            ['system' => 's', 'user' => 'u'],
+            new LLMRequest('s', 'u'),
         ], 4);
 
         self::assertCount(2, $fakeRateLimiter->recorded);
@@ -1131,7 +1181,7 @@ final class SymfonyAiLLMClientTest extends TestCase
             platformResilienceConfig: new PlatformResilienceConfig(rateLimiter: $fakeRateLimiter),
         );
 
-        $responses = $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 4);
+        $responses = $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 4);
 
         self::assertSame('recovered', $responses[0]->content());
         self::assertSame([[0, 0], [9, 4]], $fakeRateLimiter->recorded);
@@ -1159,7 +1209,7 @@ final class SymfonyAiLLMClientTest extends TestCase
             platformResilienceConfig: new PlatformResilienceConfig(rateLimiter: $fakeRateLimiter),
         );
 
-        $responses = $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 4);
+        $responses = $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 4);
 
         self::assertSame('recovered', $responses[0]->content());
         self::assertSame([[0, 0], [5, 2]], $fakeRateLimiter->recorded);
@@ -1181,7 +1231,7 @@ final class SymfonyAiLLMClientTest extends TestCase
 
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', new NullLogger()));
 
-        $symfonyAiLLMClient->completeBatch([['system' => 'sys-prompt', 'user' => 'usr-prompt']], 4);
+        $symfonyAiLLMClient->completeBatch([new LLMRequest('sys-prompt', 'usr-prompt')], 4);
 
         $messages = $platformInvocationLog->messageSnapshots[0];
         self::assertInstanceOf(SystemMessage::class, $messages[0]);
@@ -1216,7 +1266,7 @@ final class SymfonyAiLLMClientTest extends TestCase
 
         $this->expectException(BudgetExceededException::class);
 
-        $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 4);
+        $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 4);
     }
 
     /**
@@ -1256,8 +1306,8 @@ final class SymfonyAiLLMClientTest extends TestCase
         );
 
         $symfonyAiLLMClient->completeBatch([
-            ['system' => 's1', 'user' => 'u1'],
-            ['system' => 's2', 'user' => 'u2'],
+            new LLMRequest('s1', 'u1'),
+            new LLMRequest('s2', 'u2'),
         ], 1);
 
         // A window of one acquires and resolves each request before the next.
@@ -1301,7 +1351,7 @@ final class SymfonyAiLLMClientTest extends TestCase
 
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', new NullLogger()));
 
-        $responses = $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 4);
+        $responses = $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 4);
 
         self::assertSame('recovered', $responses[0]->content());
     }
@@ -1348,7 +1398,7 @@ final class SymfonyAiLLMClientTest extends TestCase
 
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', $logger));
 
-        $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 4);
+        $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 4);
 
         self::assertCount(1, $warnings);
         self::assertSame('Batch-window response failed to resolve after dispatch; falling back to a fresh complete() call that may duplicate provider billing for the already-dispatched request', $warnings[0][0]);
@@ -1401,7 +1451,7 @@ final class SymfonyAiLLMClientTest extends TestCase
 
         $budgetExceeded = false;
         try {
-            $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 4);
+            $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 4);
         } catch (BudgetExceededException) {
             $budgetExceeded = true;
         }
@@ -2215,7 +2265,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         $budgetTracker = $this->budgetTrackerPricingReportedModelAboveConfiguredOne();
         $symfonyAiLLMClient = $this->clientBilling($budgetTracker, [new TextResult('a'), new TextResult('b')]);
 
-        $symfonyAiLLMClient->completeBatch([['system' => 's1', 'user' => 'u1'], ['system' => 's2', 'user' => 'u2']], 4);
+        $symfonyAiLLMClient->completeBatch([new LLMRequest('s1', 'u1'), new LLMRequest('s2', 'u2')], 4);
 
         self::assertSame(20.0, $budgetTracker->costUsdUsed());
     }
@@ -2258,8 +2308,8 @@ final class SymfonyAiLLMClientTest extends TestCase
         $toolRegistry = new ToolRegistry([$this->makeTool('record', 'd')], new NullLogger());
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's1', 'user' => 'u1', 'tools' => $toolRegistry],
-            ['system' => 's2', 'user' => 'u2', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s1', 'u1', $toolRegistry),
+            new ToolLLMRequest('s2', 'u2', $toolRegistry),
         ], 4, 3);
 
         self::assertSame(20.0, $budgetTracker->costUsdUsed());
@@ -2298,6 +2348,18 @@ final class SymfonyAiLLMClientTest extends TestCase
                 public function pricePerMillionOutputTokens(string $model): float
                 {
                     return 0.0;
+                }
+
+                #[Override]
+                public function cacheReadPricePerMillionTokens(string $model): float
+                {
+                    return $this->pricePerMillionInputTokens($model);
+                }
+
+                #[Override]
+                public function cacheCreationPricePerMillionTokens(string $model): float
+                {
+                    return $this->pricePerMillionInputTokens($model);
                 }
 
                 #[Override]
@@ -2480,7 +2542,7 @@ final class SymfonyAiLLMClientTest extends TestCase
         $this->expectException(TransientLLMFailureException::class);
         $this->expectExceptionMessageContaining('LLM call failed after 4 attempts: HTTP 503 Service Unavailable');
 
-        $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 2);
+        $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 2);
     }
 
     /**

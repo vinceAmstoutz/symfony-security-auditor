@@ -14,14 +14,21 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port;
 
 /**
- * USD per million tokens of an LLM model. Implementations SHOULD return `0.0`
- * for an unknown model rather than throw.
+ * USD per million tokens of an LLM model, prompt-cache traffic included.
+ * Implementations SHOULD return `0.0` for an unknown model rather than throw.
+ *
+ * For an unpriced or cache-free model the cache methods SHOULD return the base
+ * input rate, so cache traffic is never priced below plain input.
  */
 interface PricingProviderInterface
 {
     public function pricePerMillionInputTokens(string $model): float;
 
     public function pricePerMillionOutputTokens(string $model): float;
+
+    public function cacheReadPricePerMillionTokens(string $model): float;
+
+    public function cacheCreationPricePerMillionTokens(string $model): float;
 
     public function hasModel(string $model): bool;
 }

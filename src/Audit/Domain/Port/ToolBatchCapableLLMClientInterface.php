@@ -13,8 +13,6 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port;
 
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
-
 /**
  * Optional extension of {@see BatchCapableLLMClientInterface}, checked with
  * `instanceof`: resolves several independent tool conversations concurrently.
@@ -23,14 +21,16 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
  * exactly like one `completeWithTools()` per request, each running its tools
  * against its own registry. One that cannot parallelise may resolve them
  * sequentially.
+ *
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 interface ToolBatchCapableLLMClientInterface extends BatchCapableLLMClientInterface
 {
     /**
-     * @param list<array{system: string, user: string, tools: ToolRegistry}> $requests
-     * @param int                                                            $maxConcurrent     maximum in-flight requests; the batch is
-     *                                                                                          processed in windows of this size
-     * @param int                                                            $maxToolIterations per-request cap on tool-using rounds
+     * @param list<ToolLLMRequest> $requests
+     * @param int                  $maxConcurrent     maximum in-flight requests; the batch is
+     *                                                processed in windows of this size
+     * @param int                  $maxToolIterations per-request cap on tool-using rounds
      *
      * @return list<LLMResponse> responses in the same order as $requests
      */

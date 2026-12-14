@@ -14,7 +14,7 @@ For its PHP API surface it additionally adheres to the [Symfony Backward Compati
 | `MINOR` | Adds public API in a backward-compatible way (new config keys, new ports, new commands). |
 | `PATCH` | Bug fixes and internal changes only: no public API additions or removals. |
 
-Every `MAJOR` release ships a migration note in [`CHANGELOG.md`](../CHANGELOG.md) explaining what changed and how to adapt.
+Every `MAJOR` release ships a migration note in [`CHANGELOG.md`](../CHANGELOG.md) explaining what changed and how to adapt, plus an `UPGRADE-<MAJOR>.0.md` at the repository root collecting every break in one place: see [`UPGRADE-2.0.md`](../UPGRADE-2.0.md).
 
 ## Public API: what is covered by the BC promise
 
@@ -28,12 +28,10 @@ Every key under `symfony_security_auditor:` documented in [`docs/configuration.m
 - `scan.included_paths`, `scan.respect_gitignore`, `scan.include_tracked_ignored` (_since 1.22_), `scan.include_dotfiles` (_since 1.22_), `scan.max_file_size_kb`, `scan.secret_scrubbing.enabled`, `scan.secret_scrubbing.additional_patterns`, `scan.custom_risk_patterns`, `scan.import_sarif`
 - `profile`
 - `audit.max_iterations`, `audit.min_confidence`, `audit.reviewer_batch_size`, `audit.tools_enabled`, `audit.report_static_findings` (_since 1.23_), `audit.tools_scope` (_since 1.22_), `audit.structured_collection`, `audit.reviewer_structured_collection`, `audit.stable_system_prompt`, `audit.max_tool_iterations`, `audit.reviewer_tools_enabled`, `audit.reviewer_max_tool_iterations`, `audit.reviewer_max_concurrent`, `audit.attacker_max_concurrent`, `audit.static_prescan.enabled`, `audit.static_prescan.lean_mode`, `audit.chunking.strategy`, `audit.code_slicing.enabled`, `audit.code_slicing.min_lines_before_slicing`, `audit.poc_synthesis.enabled`, `audit.poc_synthesis.severity_floor`, `audit.fix_synthesis.enabled`, `audit.fix_synthesis.severity_floor`, `audit.escalation.enabled`, `audit.escalation.cheap_model`, `audit.baseline`, `audit.triage_memory`, `audit.fail_on`, `audit.min_score`, `audit.fail_on_incomplete`, `audit.format`, `audit.output`, `audit.report_path_prefix`, `audit.since_closure`, `audit.excluded_types`, `audit.included_types`, `audit.custom_skills`, `audit.retry.max_attempts`, `audit.retry.initial_delay_ms`, `audit.retry.backoff_multiplier`, `audit.retry.jitter_ratio`, `audit.budget.max_tokens`, `audit.budget.max_cost_usd`, `audit.rate_limit.requests_per_minute`, `audit.rate_limit.input_tokens_per_minute`, `audit.rate_limit.output_tokens_per_minute`
-- `cache.enabled`, `cache.dir`, `cache.prompt_caching` (the last is **deprecated since 1.7**, still accepted but ignored; see [Deprecation policy](#deprecation-policy))
+- `cache.enabled`, `cache.dir`
 - `privacy.offline_only`
 
 Default values for these keys are also part of the contract. Changing a default is a `MAJOR` change.
-
-> **Planned default change.** `audit.fail_on` ships with the default `critical` (only a `CRITICAL` aggregate risk level fails the build), which preserves the historical exit-code behaviour. The default is **planned to become `high`** in the next `MAJOR` release so a HIGH-risk audit fails CI by default. Pin `audit.fail_on: critical` (or `high`) explicitly now to make your intent immune to that change.
 
 ### CLI surface
 
@@ -46,10 +44,11 @@ Default values for these keys are also part of the contract. Changing a default 
 - The `--fail-on-incomplete` option (since 1.21; exits `3` when some file could not be fully analyzed and no gate tripped) and its negation `--no-fail-on-incomplete` (since 1.22), which switches a configured `audit.fail_on_incomplete` off for one run.
 - The `--no-output` option (since 1.22): it prints the report instead of writing it, which switches a configured `audit.output` off for one run; it cannot be combined with `--output`.
 - Exit codes (see [CLI Reference → Exit codes](configuration.md#exit-codes)):
-  - `0`: audit ran to its end; aggregate risk level is below the `fail_on` threshold (default `critical`, so `SAFE`/`LOW`/`MEDIUM`/`HIGH` by default) and, when `--min-score` is given, the normalized score is at or above it.
-  - `1`: aggregate risk level is at or above the `fail_on` threshold (default `critical`), the normalized score is below `--min-score`, no file in scope could be analyzed and nothing was found (since 1.21), or the audit itself failed, including (since 1.23) an audit on a subscription that never started because the CLI is not logged in or would bill an API key in place of the subscription.
+  - `0`: audit ran to its end; aggregate risk level is below the `fail_on` threshold (default `high`, so `SAFE`/`LOW`/`MEDIUM` by default) and, when `--min-score` is given, the normalized score is at or above it.
+  - `1`: audit completed and either gate tripped: the aggregate risk level is at or above the `fail_on` threshold (default `high`), or the normalized score is below `--min-score`.
   - `2`: the audit budget could not be honored. Either it aborted mid-run because the configured token or cost budget was exceeded (partial report still emitted), or it never started because an unpriced model makes `audit.budget.max_cost_usd` unenforceable and either the user declined the interactive confirmation or the run is non-interactive (no report emitted in that case).
   - `3` (since 1.21): `--fail-on-incomplete` is set, no gate tripped and some file could not be fully analyzed.
+  - `4` (since 2.0): the audit never produced a verdict: no file in scope was found, or none could be analyzed and nothing was found; an invalid `project-path`, an option value the console rejects, conflicting options, an LLM provider abort, an unhandled exception, or an audit on a subscription that never started because the CLI is not logged in or would bill an API key in place of the subscription. Through 1.x these paths shared `1` with the gate.
 - The command name `audit:diff` (see [CLI Reference → `audit:diff`](configuration.md#auditdiff-comparing-two-reports)), its `previous-report` and `current-report` arguments, its `--format` option (`console` or `json`) and its exit codes (`0` on a successful comparison, `1` when a report file is missing or is not valid JSON).
 - The command name `audit:trend` (see [CLI Reference → `audit:trend`](configuration.md#audittrend-tracking-findings-across-reports)), its `reports` argument, its `--format` option (`console`, `json` or `html`), its JSON output shape (the `points` array) and its exit codes (`0` on a successful trend, `1` when fewer than two reports are given or a report file is missing or is not valid JSON).
 - The command name `audit:baseline` (see [CLI Reference → `audit:baseline`](configuration.md#auditbaseline-maintaining-the-accepted-finding-baseline)), its arguments, options and exit codes.
@@ -95,23 +94,20 @@ The bundle remains a fully supported install method; neither method is deprecate
 
 ### Domain ports (extension points)
 
-All interfaces under `src/Audit/Domain/Port/` plus the documented Domain pipeline interfaces. Implementing one of these in your own application and overriding the alias in `config/services.yaml` is a supported integration path:
+The ports listed below plus the documented Domain pipeline interfaces. Implementing one of these in your own application and overriding the alias in `config/services.yaml` is a supported integration path.
 
-- `LLMClientInterface`
-- `BatchCapableLLMClientInterface`: opt-in extension of `LLMClientInterface` for clients that resolve several prompts concurrently. Consumers check `instanceof` and fall back to looping `complete()`, so it never breaks an existing client.
-- `AttackerPromptBuilderInterface`, `ReviewerPromptBuilderInterface`
+**An enumerated list, not a directory glob.** Before 2.0 the promise covered _every_ interface under `src/Audit/Domain/Port/`, which froze internal collaboration seams (prompt builders, cache plumbing, capability-detection interfaces) as public API. `PricingProviderInterface` could not gain a cache-rate method without a `MAJOR`, so 1.x had to carry a parallel `CacheAwarePricingProviderInterface` plus an `instanceof` branch. 2.0 narrows the promise to the ports below. Everything else under `Port/` is tagged `@internal` and may change in a `MINOR`.
+
+- `LLMClientInterface`: the Application to LLM seam (see [`.claude/rules/llm-seam.md`](../.claude/rules/llm-seam.md)).
 - `ProjectFileScannerInterface`: the bundled `ProjectFileScanner` also implements `ReadSharingProjectFileScannerInterface` and `ProbingProjectFileScannerInterface` (since 1.22), so a run reads and scrubs each file once and tells whether a directory holding no `composer.json` holds a file without reading one; both companions are `@internal` and outside this promise, so a custom scanner keeps working without them.
 - `ScopedProjectFileScannerInterface`: opt-in extension of `ProjectFileScannerInterface` for scanners that can be told which paths to scan, so that the `--path` values of a run are scanned in place of the configured scope. Consumers check `instanceof` and otherwise keep the result of `scan()` narrowed to the paths, as before, so it never breaks an existing scanner.
 - `SkippedFileReportingProjectFileScannerInterface`: opt-in extension of `ProjectFileScannerInterface` (since 1.22) for scanners that know which files they matched and still left out, because they were over the size limit, could not be read, or read as another file's name, or as more than one text, once their invalid UTF-8 bytes are repaired. `IngestionStage` checks `instanceof` and lists each in the report's `coverage` under the `scan` stage: a file over the size limit or unreadable as `skipped`, which informs and gates nothing (the report stays complete, as it did when such a file was dropped); a file left out for an ambiguous name or content as `errored`, which leaves the report incomplete. A scanner that does not implement it keeps working and reports nothing.
-- `AttackerCacheInterface`
-- `ReviewerCacheInterface`: host applications may implement this and alias it to back the reviewer-verdict cache with their own store (Redis, a shared filesystem, …).
 - `StaticPreScannerInterface`: host applications may implement this and alias it to supply their own deterministic risk-marker scan.
 - `CodeSlicerInterface`: implement and alias to control how files are trimmed before reaching the LLM.
 - `GitChangedFilesResolverInterface`: implement and alias to change how `--since` resolves the changed-file set.
 - `AdvisoryDatabaseInterface`: host applications may implement this and alias it to swap the CVE feed (Snyk, internal database, …). See [`docs/extending.md`](extending.md).
 - `SecretScrubberInterface`: the scanner hands every file to `scrub()`. The bundled `RegexSecretScrubber` also implements `PathAwareSecretScrubberInterface` (since 1.22) to read the file's path as well; that companion is `@internal` and outside this promise, so a custom scrubber keeps working through `scrub()` alone.
-- `PricingProviderInterface`
-- `CacheAwarePricingProviderInterface`: opt-in extension of `PricingProviderInterface` for providers that expose real per-model prompt-cache rates. `CostCalculator` checks `instanceof` and falls back to the base input rate, so it never breaks an existing pricing provider.
+- `PricingProviderInterface`: one cache-aware port since 2.0. Alongside the input and output rates it reports `cacheReadPricePerMillionTokens()` and `cacheCreationPricePerMillionTokens()`.
 - `ServingPlatformPricingProviderInterface`: opt-in extension of `PricingProviderInterface` (since 1.21) for providers that know the platform the audit runs against. `CostCalculator` bills the model a provider reports answering a call as that model only when `hasServingPlatformPrice()` is `true`; without the interface it falls back to `hasModel()`, so it never breaks an existing pricing provider.
 - `ProductionAwareSecurityConfigParserInterface`: opt-in extension of `SecurityConfigParserInterface` (since 1.21) for parsers that know which configuration files the application loads in production. `MappingStage` checks `instanceof ProductionAwareSecurityConfigParserInterface` and reads access control and firewalls only from those files; a parser that does not implement it keeps reading every configuration file.
 - `LoadOrderAwareSecurityConfigParserInterface`: opt-in extension of `ProductionAwareSecurityConfigParserInterface` (since 1.22) for parsers that know the order in which the application loads those files, since it applies the first matching `access_control` rule. `MappingStage` checks `instanceof LoadOrderAwareSecurityConfigParserInterface` and reads the files by `loadRank()`, then by path; a parser that does not implement it is handed the files in the order the scan lists them.
@@ -122,7 +118,9 @@ All interfaces under `src/Audit/Domain/Port/` plus the documented Domain pipelin
 - Domain models: `AuditBudget`, `AuditCost`, `TokenUsageSnapshot`
 - Domain exceptions: `LLMProviderException` (signals non-transient platform failure; callers may catch this to detect misconfigured or retired models) and its subclass `LLMRequestTooLargeException` (since 1.21; a prompt the model cannot fit, which a custom `LLMClientInterface` throws to have the chunk split; see [`docs/extending.md`](extending.md#contract))
 - `Tool\ToolInterface`, `Tool\RecordingToolInterface` (since 1.22), `Tool\ToolRegistryFactoryInterface`
-- `Pipeline\PipelineInterface`, `Pipeline\StageInterface`, `Pipeline\CoverageRecorderInterface`
+- `Pipeline\PipelineInterface`, `Pipeline\StageInterface` (`Pipeline\CoverageRecorderInterface` and `Pipeline\NullCoverageRecorder` are `@internal`: a stage never receives one, so implementing `StageInterface` does not depend on their shape)
+
+Ports that left the promise in 2.0, now `@internal`: `AttackerPromptBuilderInterface`, `ReviewerPromptBuilderInterface`, `AttackerCacheInterface`, `ContextAwareAttackerCacheInterface`, `ReviewerCacheInterface`, `ReviewerFeedbackSnapshotInterface`, `BatchCapableLLMClientInterface` and `ToolBatchCapableLLMClientInterface`. The last two are capability-detection interfaces (how _this bundle_ discovers what a client can do, not how you implement one). Demoting them is what let `completeBatch()`/`completeBatchWithTools()` take `LLMRequest`/`ToolLLMRequest` value objects instead of raw array shapes. You may still implement them for the concurrency win; their signatures are simply no longer frozen. `CacheAwarePricingProviderInterface` is removed: its methods moved onto `PricingProviderInterface`.
 
 ### Domain models and exceptions
 
@@ -169,7 +167,7 @@ Every deprecated public-API element emits a **runtime deprecation** for the rest
 
 > [!WARNING]
 >
-> The **resolved root package version** must stay below the oldest not-yet-removed deprecation. `staabm/phpstan-todo-by`'s `todoBy.sfDeprecation` rule reads it through `Composer\InstalledVersions` and reports every `trigger_deprecation()` whose since-version it satisfies, so a root version at or above `1.13` fails PHPStan (and every `Tests + Mutation` leg with it, since Infection runs PHPStan as its static-analysis tool).
+> The **resolved root package version** must stay below the oldest not-yet-removed deprecation. `staabm/phpstan-todo-by`'s `todoBy.sfDeprecation` rule reads it through `Composer\InstalledVersions` and reports every `trigger_deprecation()` whose since-version it satisfies, so a root version at or above `1.19` fails PHPStan (and every `Tests + Mutation` leg with it, since Infection runs PHPStan as its static-analysis tool).
 >
 > CI therefore pins `COMPOSER_ROOT_VERSION: 1.0.x-dev` in `.github/workflows/ci.yaml` rather than relying on Composer to guess. The guess depends on the checked-out branch name and on tags being reachable. It holds for neither on a depth-1 detached-HEAD checkout. `extra.branch-alias` alone is not enough, because an alias only applies when its key matches the branch Composer manages to infer. The `Lint` job asserts the resolved version before running PHPStan, so a drift reports itself instead of surfacing as three unexplained deprecation errors.
 >
@@ -177,8 +175,6 @@ Every deprecated public-API element emits a **runtime deprecation** for the rest
 
 ### Currently deprecated
 
-- **`cache.prompt_caching`** (since 1.7): it once set `cache_control: ephemeral` on every LLM call, but current `symfony/ai` bridges no longer read that option. Anthropic caching is driven by `cache_retention` on the platform in `ai.yaml` (default `short`) and OpenAI/Gemini cache automatically. The key is still accepted and emits a Symfony deprecation when set; it has no effect. Remove it from your config and, if you want a longer Anthropic cache window, set `cache_retention: long` on the `anthropic` platform in `ai.yaml`. Scheduled for removal in the next `MAJOR`.
-- **`Vulnerability::create()`, `SymfonyMapping::create()` and `LLMResponse::create()`** (since 1.13): superseded by the value-object factories `Vulnerability::of()`, `SymfonyMapping::of()` and `LLMResponse::of()` (taking `VulnerabilityClassification`/`CodeLocation`/`VulnerabilityNarrative`, `ProjectFileInventory`/`AccessControlMap` and `TokenUsageSnapshot` respectively). The old methods still work, delegate to the new factories and emit a runtime deprecation when called. Scheduled for removal in the next `MAJOR`.
 - **A `scan.custom_risk_patterns` bucket that names no file type** (since 1.22): a bucket is matched against a file's type as written, so `controlers` or `Controller` never matches a file and its patterns never run. Such a bucket is still accepted: `audit:run` prints a notice naming it and the file types; loading the configuration emits a deprecation. Key the patterns by a file type (`controller`, `voter`, `php`, …; see the list under [`scan.*`](configuration.md#scan-file-discovery)). An unknown bucket will be refused in `2.0`.
 - **An `audit:run --output` file name without extension while no format is chosen** (since 1.23): without `--format`, while `audit.format` is written or left at `console`, the extension of the output file picks the report format, so a name such as `report` or `csv` names none. It still gets the console report: `audit:run` warns before the audit runs. Give the file an extension (`.html`, `.json`, `.sarif`, `.md`, `.xml`) or choose the format with `--format`. Such a name will be refused in `2.0`.
 

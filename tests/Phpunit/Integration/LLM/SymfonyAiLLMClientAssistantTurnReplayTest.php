@@ -31,6 +31,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidTokenUsag
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegistryException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMRequestTooLargeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
@@ -81,7 +82,7 @@ final class SymfonyAiLLMClientAssistantTurnReplayTest extends TestCase
     {
         $scriptedResultPlatform = $this->platformAnsweringWithAThinkingTurnThenText();
 
-        $this->client($scriptedResultPlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'user', 'tools' => $this->registry()]], 1, 4);
+        $this->client($scriptedResultPlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'user', $this->registry())], 1, 4);
 
         $this->assertTheTurnWasReplayedWhole($scriptedResultPlatform);
     }

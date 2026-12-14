@@ -75,7 +75,7 @@ final class AuditCommandOutputPreflightTest extends TestCase
             '--output' => $blockingFile.'/report.json',
         ]);
 
-        self::assertSame(ExitCode::Failure->value, $exitCode);
+        self::assertSame(ExitCode::AuditFailed->value, $exitCode);
         self::assertStringContainsString('before the audit spends anything', (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()));
     }
 
@@ -90,7 +90,7 @@ final class AuditCommandOutputPreflightTest extends TestCase
             '--output' => $this->fixtureDir.'/report.json',
         ]);
 
-        self::assertSame(ExitCode::Failure->value, $exitCode);
+        self::assertSame(ExitCode::AuditFailed->value, $exitCode);
         self::assertStringContainsString('symlink', $commandTester->getDisplay());
     }
 
@@ -104,7 +104,7 @@ final class AuditCommandOutputPreflightTest extends TestCase
             '--output' => $this->fixtureDir.'/reports/',
         ]);
 
-        self::assertSame(ExitCode::Failure->value, $exitCode);
+        self::assertSame(ExitCode::AuditFailed->value, $exitCode);
         self::assertStringContainsString('names a directory', (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()));
     }
 
@@ -118,7 +118,7 @@ final class AuditCommandOutputPreflightTest extends TestCase
             '--generate-baseline' => $this->fixtureDir.'/.security-baseline.json',
         ]);
 
-        self::assertSame(ExitCode::Failure->value, $exitCode);
+        self::assertSame(ExitCode::AuditFailed->value, $exitCode);
         self::assertStringContainsString('Refusing to write baseline through symlinked path', (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()));
     }
 
@@ -136,7 +136,7 @@ final class AuditCommandOutputPreflightTest extends TestCase
                 '--generate-baseline' => $this->fixtureDir.'/security/baselines/baseline.json',
             ]);
 
-            self::assertSame(ExitCode::Failure->value, $exitCode);
+            self::assertSame(ExitCode::AuditFailed->value, $exitCode);
             self::assertStringContainsString('Refusing to write baseline through symlinked path', (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()));
             self::assertDirectoryDoesNotExist($outsideDir.'/baselines');
         } finally {
@@ -153,7 +153,7 @@ final class AuditCommandOutputPreflightTest extends TestCase
             '--generate-baseline' => $this->fixtureDir.'/baselines/',
         ]);
 
-        self::assertSame(ExitCode::Failure->value, $exitCode);
+        self::assertSame(ExitCode::AuditFailed->value, $exitCode);
         self::assertStringContainsString('before the audit spends anything', (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()));
     }
 

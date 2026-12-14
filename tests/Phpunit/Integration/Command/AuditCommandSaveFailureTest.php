@@ -107,7 +107,7 @@ final class AuditCommandSaveFailureTest extends TestCase
 
         $exitCode = $commandTester->execute(['project-path' => $this->fixtureDir, '--format' => 'json', '--output' => $reportFile, '--generate-baseline' => $this->fixtureDir.'/baseline.json']);
 
-        self::assertSame(ExitCode::Failure->value, $exitCode);
+        self::assertSame(ExitCode::AuditFailed->value, $exitCode);
         self::assertFileExists($reportFile);
         self::assertStringContainsString(UnsavableBaseline::FAILURE, (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()));
     }

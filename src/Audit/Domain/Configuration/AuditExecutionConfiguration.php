@@ -50,7 +50,7 @@ final readonly class AuditExecutionConfiguration
         public bool $reviewerStructuredCollection = true,
         public bool $stableSystemPrompt = true,
         public ?string $baseline = null,
-        public RiskLevel $failOn = RiskLevel::Critical,
+        public RiskLevel $failOn = RiskLevel::High,
         public array $excludedTypes = [],
         public array $includedTypes = [],
         public array $customSkills = [],
@@ -73,6 +73,11 @@ final readonly class AuditExecutionConfiguration
      * False while the static pre-scanner is disabled: with no risk markers,
      * lean mode would drop every file.
      */
+    public function effectiveEscalationCheapModel(string $reviewerModel): string
+    {
+        return $this->escalationCheapModel ?? $reviewerModel;
+    }
+
     public function effectiveStaticPreScanLeanMode(): bool
     {
         return $this->staticPreScanLeanMode && $this->staticPreScanEnabled;

@@ -29,7 +29,7 @@
         "max_output_tokens": {
           "type": ["integer", "null"],
           "minimum": 1,
-          "description": "Maximum output tokens per LLM call. A Claude model gets 4096 when unset; another model gets a cap only when one is set, and only on a platform whose bridge takes symfony/ai's max_output_tokens."
+          "description": "Maximum output tokens per LLM call. A Claude model gets 8192 when unset; another model gets a cap only when one is set, and only on a platform whose bridge takes symfony/ai's max_output_tokens."
         },
         "attacker_max_output_tokens": {
           "type": ["integer", "null"],
@@ -43,7 +43,7 @@
         },
         "provider_json_mode": {
           "type": "boolean",
-          "description": "Send response_format: {type: json_object} on every call to a Claude/Anthropic-dialect model (its name contains claude) a gateway serves. Not sent on the anthropic and bedrock platforms, which have no JSON-object mode for Claude, and a no-op for every other model. Default: false."
+          "description": "Send response_format: {type: json_object} on every call to a Anthropic-dialect model (a Claude model id, bare or gateway-qualified) a gateway serves. Not sent on the anthropic and bedrock platforms, which have no JSON-object mode for Claude, and a no-op for every other model. Default: false."
         },
         "notify_new_models": {
           "type": "boolean",
@@ -219,7 +219,7 @@
             },
             "fail_on": {
               "enum": ["safe", "low", "medium", "high", "critical"],
-              "description": "Minimum aggregate risk level that makes audit:run exit 1 (the CI gate). Default: critical (only a CRITICAL risk level fails; planned to become high in the next major). The --fail-on CLI option overrides this."
+              "description": "Minimum aggregate risk level that makes audit:run exit 1 (the CI gate). Default: high (a HIGH or CRITICAL risk level fails). The --fail-on CLI option overrides this."
             },
             "min_score": {
               "type": ["integer", "null"],
@@ -586,10 +586,6 @@
             "dir": {
               "type": "string",
               "description": "Cache storage path. Default: %kernel.cache_dir%/symfony_security_auditor/attacker."
-            },
-            "prompt_caching": {
-              "type": "boolean",
-              "description": "Deprecated since 1.7 and ignored. Configure prompt caching on the AI platform in ai.yaml instead."
             }
           }
         },

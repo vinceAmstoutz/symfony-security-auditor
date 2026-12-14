@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\ExitCode;
 
 /**
  * Runs the real `bin/symfony-security-auditor` entry script in a process of
@@ -438,7 +439,7 @@ final class StandaloneAuditFromOutsideProjectEndToEndTest extends TestCase
         $process = $this->audit(['src/Command', '--show-scanned'], $this->elsewhere);
 
         $output = $this->withoutWhitespace($this->displayOf($process));
-        self::assertSame(1, $process->getExitCode());
+        self::assertSame(ExitCode::AuditFailed->value, $process->getExitCode());
         self::assertStringContainsString($this->withoutWhitespace(\sprintf('Project path "%s/src/Command" is not a valid directory', $this->elsewhere)), $output);
         self::assertStringNotContainsString('Nofilesmatched', $output);
     }
@@ -449,7 +450,7 @@ final class StandaloneAuditFromOutsideProjectEndToEndTest extends TestCase
         $process = $this->audit([$this->project, '--path', $this->base.'/elsewhere', '--show-scanned'], $this->elsewhere);
 
         $output = $this->withoutWhitespace($this->displayOf($process));
-        self::assertSame(1, $process->getExitCode());
+        self::assertSame(ExitCode::AuditFailed->value, $process->getExitCode());
         self::assertStringContainsString($this->withoutWhitespace(\sprintf('The --path "%s/elsewhere" lies outside the project "%s"', $this->base, $this->project)), $output);
         self::assertStringContainsString('relativetotheprojectroot', $output);
     }

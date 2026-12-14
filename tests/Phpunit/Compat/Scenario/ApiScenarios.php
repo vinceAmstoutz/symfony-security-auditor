@@ -27,7 +27,7 @@ final readonly class ApiScenarios
         $scenario = Scenario::api('api/run-audit-use-case')->withProjectFiles(ProjectFixtures::base());
 
         return [
-            Scenario::api('api/domain-models')->running(new Step('api:models'))->expectingDeprecations('Since vinceamstoutz/symfony-security-auditor 1.13: Vulnerability::create() is deprecated, use Vulnerability::of() instead.'),
+            Scenario::api('api/domain-models')->running(new Step('api:models')),
             $scenario->running(new Step('api:run-audit')),
             $scenario->renamed('api/run-audit-use-case-scan-paths')->running(new Step('api:run-audit', ['scan-paths' => ['src/Controller']])),
             $scenario->renamed('api/run-audit-use-case-bypass-cache')->withConfig(['cache' => ['enabled' => true, 'dir' => '{workspace}/shared-cache']])->running(new Step('api:run-audit'), new Step('api:run-audit', ['bypass-cache' => true])),

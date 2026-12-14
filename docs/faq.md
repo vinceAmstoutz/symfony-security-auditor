@@ -174,7 +174,7 @@ Tips: set `profile: fast` (one attacker iteration, lean pre-scan, code slicing, 
 
 By default, the Attacker groups files by feature (`audit.chunking.strategy: feature`): a controller together with its related entity/repository/form/voter/templates, capped at 10 files per chunk. It computes a content hash per chunk. Identical chunks (same files, same content) skip the LLM entirely: `cache.enabled: true` (the default) gives ~80% cost reduction on repeated CI runs of unchanged code.
 
-Provider-side **prompt caching** stacks on top of that for a ~90% **input-token** discount on prompts that share a long system message. It is configured on the `symfony/ai` platform, not by the auditor itself: set `cache_retention` (`short`/`long`) on the `anthropic` platform in `ai.yaml` (default `short` already enables it); OpenAI and Gemini cache automatically. The old `cache.prompt_caching` flag is deprecated since 1.7 and ignored.
+Provider-side **prompt caching** stacks on top of that for a ~90% **input-token** discount on prompts that share a long system message. It is configured on the `symfony/ai` platform, not by the auditor itself: set `cache_retention` (`short`/`long`) on the `anthropic` platform in `ai.yaml` (default `short` already enables it); OpenAI and Gemini cache automatically. The old `cache.prompt_caching` bundle flag was removed in 2.0.
 
 ## Privacy & Data Handling
 
@@ -275,13 +275,13 @@ A note on recall: recent Claude models follow strict instructions literally, so 
 
 ### Can I tune model parameters (temperature, max_tokens)?
 
-Yes. For `max_tokens`, use the dedicated `max_output_tokens` key: a Claude model gets `4096` when it is unset, which avoids `symfony/ai`'s built-in ~1000-token cap. Left unset, it caps Claude models only; set, it also caps other models on a platform that takes `symfony/ai`'s output cap (see [Configuration → Top-level](configuration.md#top-level)):
+Yes. For `max_tokens`, use the dedicated `max_output_tokens` key: a Claude model gets `8192` when it is unset, which avoids `symfony/ai`'s built-in ~1000-token cap. Left unset, it caps Claude models only; set, it also caps other models on a platform that takes `symfony/ai`'s output cap (see [Configuration → Top-level](configuration.md#top-level)):
 
 ```yaml
 symfony_security_auditor:
-    max_output_tokens: 4096
+    max_output_tokens: 16384
     # or, split per agent:
-    attacker_max_output_tokens: 8192
+    attacker_max_output_tokens: 24576
     reviewer_max_output_tokens: 2048
 ```
 

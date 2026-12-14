@@ -18,6 +18,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\AttackerAgent;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\AuditOrchestrator;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\ReviewerAgent;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Configuration\ConfigurationNotices;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Configuration\LLMConfiguration;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFileType;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityType;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\ProjectFileScanner;
@@ -43,7 +44,7 @@ final readonly class AuditConfigurationDefinition
     {
         $nodeBuilder
                 ->append((new OptionalModelNodeDefinition('model', null))
-                    ->defaultValue('claude-opus-5-5')
+                    ->defaultValue(LLMConfiguration::DEFAULT_MODEL)
                     ->cannotBeEmpty()
                     ->info('Model name for both Attacker and Reviewer. Must be supported by the configured platform.'))
                 ->enumNode('profile')
@@ -59,7 +60,7 @@ final readonly class AuditConfigurationDefinition
                 ->append((new NullableIntegerNodeDefinition('max_output_tokens'))
                     ->defaultNull()
                     ->min(1)
-                    ->info("Maximum output tokens per LLM call for both Attacker and Reviewer. A Claude model gets it, 4096 when unset, as symfony/ai's `max_output_tokens` on a platform whose bridge translates it and as `max_tokens` elsewhere; another model gets it only when it is set and only on a platform whose bridge translates it, since its cap also counts the reasoning tokens. A tool call it cuts off is asked again with twice the cap, once per conversation, which keeps the raised cap; a raised cap the provider refuses ends the call as the answer the cap cut off. Without it, symfony/ai's Anthropic bridge would apply a much smaller default (~1000) that silently truncates findings."))
+                    ->info("Maximum output tokens per LLM call for both Attacker and Reviewer. A Claude model gets it, 8192 when unset, as symfony/ai's `max_output_tokens` on a platform whose bridge translates it and as `max_tokens` elsewhere; another model gets it only when it is set and only on a platform whose bridge translates it, since its cap also counts the reasoning tokens. A tool call it cuts off is asked again with twice the cap, once per conversation, which keeps the raised cap; a raised cap the provider refuses ends the call as the answer the cap cut off. Without it, symfony/ai's Anthropic bridge would apply a much smaller default (~1000) that silently truncates findings."))
                 ->append((new NullableIntegerNodeDefinition('attacker_max_output_tokens'))
                     ->defaultNull()
                     ->min(1)
@@ -70,7 +71,7 @@ final readonly class AuditConfigurationDefinition
                     ->info('Override: dedicated max output tokens for the Reviewer role. Falls back to `max_output_tokens` when null.'))
                 ->booleanNode('provider_json_mode')
                     ->defaultFalse()
-                    ->info('Opt into the provider-native JSON mode by sending `response_format: {type: json_object}` on every LLM call. Sent only to a Claude/Anthropic-dialect model (its name contains `claude`) a gateway serves, never on the `anthropic` and `bedrock` platforms, which have no JSON-object mode for Claude, and currently a no-op for every other model, for the same bridge-compatibility reason as `max_output_tokens`. Default false. The prompt contract ("Return ONLY the JSON array") remains authoritative.')
+                    ->info('Opt into the provider-native JSON mode by sending `response_format: {type: json_object}` on every LLM call. Sent only to an Anthropic-dialect model (a Claude model id, bare or gateway-qualified) a gateway serves, never on the `anthropic` and `bedrock` platforms, which have no JSON-object mode for Claude, and currently a no-op for every other model, for the same bridge-compatibility reason as `max_output_tokens`. Default false. The prompt contract ("Return ONLY the JSON array") remains authoritative.')
                 ->end()
                 ->booleanNode(NewerModelNoticeConfig::KEY)
                     ->defaultTrue()
@@ -246,9 +247,9 @@ final readonly class AuditConfigurationDefinition
                         ->end()
                         ->enumNode('fail_on')
                             ->values(['safe', 'low', 'medium', 'high', 'critical'])
-                            ->defaultValue('critical')
+                            ->defaultValue('high')
                             ->attribute(self::REFUSES_ENV_PLACEHOLDER, true)
-                            ->info("Minimum aggregate risk level that makes `audit:run` exit 1 (the CI gate). The audit exits 1 when the report's risk level is at or above this threshold, 0 otherwise (a budget abort still exits 2). Default `critical` preserves the historical behaviour (only a CRITICAL risk level fails). Set `high`/`medium`/`low` to fail PRs earlier. `safe` fails on every completed audit. The --fail-on CLI option overrides this per run.")
+                            ->info("Minimum aggregate risk level that makes `audit:run` exit 1 (the CI gate). The audit exits 1 when the report's risk level is at or above this threshold, 0 otherwise (a budget abort still exits 2). Default `high`, so a HIGH-risk audit fails CI. Set `medium`/`low` to fail PRs earlier, `critical` for the pre-2.0 behaviour where only a CRITICAL risk level fails, or `safe` to fail on every completed audit. The --fail-on CLI option overrides this per run.")
                         ->end()
                         ->append((new NullableIntegerNodeDefinition('min_score'))
                             ->defaultNull()
@@ -471,14 +472,6 @@ final readonly class AuditConfigurationDefinition
                         ->append((new TextNodeDefinition('dir', false))
                             ->defaultValue('%kernel.cache_dir%/symfony_security_auditor/attacker')
                             ->info('Filesystem path for the attacker cache. Created on first write.'))
-                        ->booleanNode('prompt_caching')
-                            ->defaultTrue()
-                            ->setDeprecated(
-                                'vinceamstoutz/symfony-security-auditor',
-                                '1.7',
-                                'The "%node%" option is deprecated and no longer has any effect. Prompt caching is controlled by your Symfony AI platform: set `cache_retention` (none|short|long) on the anthropic platform in `ai.yaml` (default `short` already enables it); OpenAI and Gemini cache automatically.',
-                            )
-                            ->info('Deprecated and ignored since 1.7. Prompt caching is configured on the Symfony AI platform, not here: set `cache_retention` (none|short|long) on the anthropic platform in `ai.yaml`. OpenAI and Gemini cache automatically.')
                         ->end()
                     ->end()
                 ->end()

@@ -38,10 +38,12 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegis
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMRequestTooLargeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\RateLimiterInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\TokenEstimatorInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\RateLimitRequestTooLargeException;
@@ -136,7 +138,7 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->gatewayPayloadTooLarge()]);
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($scriptedDeferredPlatform, 'm', new NullLogger()), platformResilienceConfig: new PlatformResilienceConfig(sleeper: new FakeSleeper()));
 
-        $responses = $symfonyAiLLMClient->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $responses = $symfonyAiLLMClient->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertTrue($responses[0]->isRequestTooLarge());
         self::assertSame(self::GATEWAY_REFUSAL, $responses[0]->content());
@@ -155,7 +157,7 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->gatewayPayloadTooLarge()]);
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($scriptedDeferredPlatform, 'm', new NullLogger()), platformResilienceConfig: new PlatformResilienceConfig(sleeper: new FakeSleeper()));
 
-        $responses = $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 2);
+        $responses = $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 2);
 
         self::assertTrue($responses[0]->isRequestTooLarge());
         self::assertSame(self::GATEWAY_REFUSAL, $responses[0]->content());
@@ -224,8 +226,8 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         $symfonyAiLLMClient = $this->client($scriptedTokenUsagePlatform, $messageCollectingLogger);
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'fits', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-            ['system' => 's', 'user' => 'does not fit', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
+            new ToolLLMRequest('s', 'fits', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+            new ToolLLMRequest('s', 'does not fit', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
         ], 2, 3);
 
         self::assertSame('ok', $responses[0]->content());
@@ -259,8 +261,8 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         );
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'fits', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-            ['system' => 's', 'user' => 'does not fit', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
+            new ToolLLMRequest('s', 'fits', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+            new ToolLLMRequest('s', 'does not fit', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
         ], 2, 3);
 
         self::assertSame('ok', $responses[0]->content());
@@ -286,7 +288,7 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         $messageCollectingLogger = new MessageCollectingLogger();
         $symfonyAiLLMClient = $this->client($scriptedTokenUsagePlatform, $messageCollectingLogger);
 
-        $responses = $symfonyAiLLMClient->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $responses = $symfonyAiLLMClient->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame('empty_content', $responses[0]->stopReason());
         self::assertSame(2, $scriptedTokenUsagePlatform->invocations);
@@ -310,8 +312,8 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         $symfonyAiLLMClient = $this->clientRefusingEstimatesAbove(100, $scriptedTokenUsagePlatform, new NullLogger());
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => str_repeat('x', 4000), 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-            ['system' => 's', 'user' => 'fits', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
+            new ToolLLMRequest('s', str_repeat('x', 4000), StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+            new ToolLLMRequest('s', 'fits', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
         ], 2, 1);
 
         self::assertTrue($responses[0]->isRequestTooLarge());
@@ -337,8 +339,8 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         $symfonyAiLLMClient = $this->clientRefusingEstimatesAbove(100, $scriptedTokenUsagePlatform, new NullLogger());
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => str_repeat('x', 4000), 'tools' => new ToolRegistry([new FixedResultTool('lookup', 'a file')], new NullLogger())],
-            ['system' => 's', 'user' => 'fits', 'tools' => new ToolRegistry([new FixedResultTool('lookup', 'a file')], new NullLogger())],
+            new ToolLLMRequest('s', str_repeat('x', 4000), new ToolRegistry([new FixedResultTool('lookup', 'a file')], new NullLogger())),
+            new ToolLLMRequest('s', 'fits', new ToolRegistry([new FixedResultTool('lookup', 'a file')], new NullLogger())),
         ], 2, 1);
 
         self::assertSame(['ok', 'end_turn', 2], [$responses[1]->content(), $responses[1]->stopReason(), $scriptedTokenUsagePlatform->invocations]);
@@ -362,7 +364,7 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         $symfonyAiLLMClient = $this->clientRefusingEstimatesAbove(100, $scriptedTokenUsagePlatform, $messageCollectingLogger);
         $toolRegistry = new ToolRegistry([new FixedResultTool('read_big', str_repeat('x', 8000))], new NullLogger());
 
-        $responses = $symfonyAiLLMClient->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => $toolRegistry]], 2, 3);
+        $responses = $symfonyAiLLMClient->completeBatchWithTools([new ToolLLMRequest('s', 'u', $toolRegistry)], 2, 3);
 
         self::assertSame('empty_content', $responses[0]->stopReason());
         self::assertSame(1, $scriptedTokenUsagePlatform->invocations);
@@ -385,7 +387,7 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         ], []);
         $symfonyAiLLMClient = $this->client($scriptedTokenUsagePlatform, new NullLogger());
 
-        $responses = $symfonyAiLLMClient->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $responses = $symfonyAiLLMClient->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertTrue($responses[0]->isRequestTooLarge());
         self::assertSame(2, $scriptedTokenUsagePlatform->invocations);
@@ -408,7 +410,7 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         ], []);
         $symfonyAiLLMClient = $this->client($scriptedTokenUsagePlatform, new NullLogger());
 
-        $responses = $symfonyAiLLMClient->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $responses = $symfonyAiLLMClient->completeBatchWithTools([new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertTrue($responses[0]->isRequestTooLarge());
         self::assertSame(3, $scriptedTokenUsagePlatform->invocations);
@@ -453,10 +455,10 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         $caught = null;
         try {
             $symfonyAiLLMClient->completeBatchWithTools([
-                ['system' => 's', 'user' => 'answered', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-                ['system' => 's', 'user' => 'refused', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-                ['system' => 's', 'user' => 'never dispatched', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-                ['system' => 's', 'user' => 'in flight', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
+                new ToolLLMRequest('s', 'answered', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+                new ToolLLMRequest('s', 'refused', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+                new ToolLLMRequest('s', 'never dispatched', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+                new ToolLLMRequest('s', 'in flight', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
             ], 4, 3);
         } catch (NonTransientLLMFailureException $nonTransientLLMFailureException) {
             $caught = $nonTransientLLMFailureException;
@@ -497,8 +499,8 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
         $caught = null;
         try {
             $symfonyAiLLMClient->completeBatchWithTools([
-                ['system' => 's', 'user' => 'refused', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-                ['system' => 's', 'user' => 'in flight', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
+                new ToolLLMRequest('s', 'refused', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+                new ToolLLMRequest('s', 'in flight', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
             ], 2, 3);
         } catch (NonTransientLLMFailureException $nonTransientLLMFailureException) {
             $caught = $nonTransientLLMFailureException;
@@ -546,6 +548,18 @@ final class SymfonyAiLLMClientRequestTooLargeTest extends TestCase
             public function pricePerMillionOutputTokens(string $model): float
             {
                 return 0.0;
+            }
+
+            #[Override]
+            public function cacheReadPricePerMillionTokens(string $model): float
+            {
+                return $this->pricePerMillionInputTokens($model);
+            }
+
+            #[Override]
+            public function cacheCreationPricePerMillionTokens(string $model): float
+            {
+                return $this->pricePerMillionInputTokens($model);
             }
 
             #[Override]

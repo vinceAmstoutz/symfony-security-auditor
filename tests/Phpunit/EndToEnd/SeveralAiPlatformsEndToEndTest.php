@@ -27,6 +27,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpKernel\Kernel;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\ExitCode;
 use VinceAmstoutz\SymfonySecurityAuditor\SymfonySecurityAuditorBundle;
 
 /**
@@ -51,7 +52,7 @@ final class SeveralAiPlatformsEndToEndTest extends TestCase
     {
         $commandTester = $this->auditWith(null);
 
-        self::assertSame(1, $commandTester->getStatusCode());
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->getStatusCode());
         self::assertStringContainsString(
             'Several AI platforms are configured (ai.platform.generic.primary, ai.platform.generic.secondary) and none is selected: alias Symfony\AI\Platform\PlatformInterface to the one to audit with under "services:" in config/services.yaml, e.g. "Symfony\AI\Platform\PlatformInterface: \'@ai.platform.generic.primary\'".',
             (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()),

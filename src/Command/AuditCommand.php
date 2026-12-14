@@ -79,7 +79,7 @@ final readonly class AuditCommand
         private bool $secretScrubbingEnabled,
         private FindingTypeFilterInterface $findingTypeFilter,
         private array $configNotices = [],
-        private RiskLevel $riskLevel = RiskLevel::Critical,
+        private RiskLevel $riskLevel = RiskLevel::High,
         private bool $pocSynthesisEnabled = false,
         private bool $fixSynthesisEnabled = false,
         private AuditCommandDefaults $auditCommandDefaults = new AuditCommandDefaults(),
@@ -115,7 +115,7 @@ final readonly class AuditCommand
         } catch (InvalidAuditContextException|ScanPathOutsideProjectException $exception) {
             $this->auditPresenter->error($displayStyle, $exception);
 
-            return ExitCode::Failure->value;
+            return ExitCode::AuditFailed->value;
         }
 
         if (null !== $auditTarget->folder) {
@@ -233,7 +233,7 @@ final readonly class AuditCommand
         } catch (Throwable $throwable) {
             $this->auditPresenter->error($displayStyle, $throwable);
 
-            return ExitCode::Failure->value;
+            return ExitCode::AuditFailed->value;
         }
     }
 
@@ -247,7 +247,7 @@ final readonly class AuditCommand
 
     /**
      * Returns how a run the guard refuses to start exits: `2` for a budget it
-     * cannot enforce, `1` for any other refusal. Null when the run may start.
+     * cannot enforce, `4` for any other refusal. Null when the run may start.
      */
     private function refusedStart(InputInterface $input, SymfonyStyle $symfonyStyle): ?ExitCode
     {
@@ -256,7 +256,7 @@ final readonly class AuditCommand
         } catch (RunRefusedException $runRefusedException) {
             $symfonyStyle->getErrorStyle()->error($runRefusedException->getMessage());
 
-            return ExitCode::Failure;
+            return ExitCode::AuditFailed;
         }
     }
 
@@ -389,7 +389,7 @@ final readonly class AuditCommand
             $this->reportWriter->write($auditReport, $auditCommandInput->format, $auditCommandInput->output, $symfonyStyle);
             $this->auditPresenter->baselineKept($this->displayStyle($symfonyStyle, $auditCommandInput), $generateBaseline, $auditReport);
 
-            return ExitCode::Failure->value;
+            return ExitCode::AuditFailed->value;
         }
 
         try {
@@ -472,6 +472,6 @@ final readonly class AuditCommand
 
         $this->auditPresenter->error($displayStyle, $auditAbortedException);
 
-        return $auditAbortedException instanceof AuditAbortedByBudgetException ? ExitCode::BudgetAborted->value : ExitCode::Failure->value;
+        return $auditAbortedException instanceof AuditAbortedByBudgetException ? ExitCode::BudgetAborted->value : ExitCode::AuditFailed->value;
     }
 }

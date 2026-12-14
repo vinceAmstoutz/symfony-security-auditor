@@ -54,6 +54,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterf
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\RateLimiterInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\BackoffSchedule;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
@@ -117,8 +118,8 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', new NullLogger()));
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's0', 'user' => 'u0', 'tools' => $firstRegistry],
-            ['system' => 's1', 'user' => 'u1', 'tools' => $secondRegistry],
+            new ToolLLMRequest('s0', 'u0', $firstRegistry),
+            new ToolLLMRequest('s1', 'u1', $secondRegistry),
         ], 4, 3);
 
         self::assertCount(2, $responses);
@@ -173,7 +174,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         );
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 'sys', 'user' => 'usr', 'tools' => $toolRegistry],
+            new ToolLLMRequest('sys', 'usr', $toolRegistry),
         ], 1, 5);
 
         self::assertSame([20, 30], $fakeRateLimiter->acquired);
@@ -213,7 +214,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', $logger));
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 2);
 
         self::assertSame('max_tool_iterations', $responses[0]->stopReason());
@@ -247,7 +248,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', new NullLogger()));
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 'sys-prompt', 'user' => 'usr-prompt', 'tools' => $toolRegistry],
+            new ToolLLMRequest('sys-prompt', 'usr-prompt', $toolRegistry),
         ], 4, 2);
 
         $messages = $platformInvocationLog->messageSnapshots[0];
@@ -296,7 +297,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', $logger));
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 2);
 
         $capContexts = array_values(array_map(
@@ -330,7 +331,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         );
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertSame('recovered', $responses[0]->content());
@@ -362,7 +363,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         );
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertSame('recovered-via-full-restart', $responses[0]->content());
@@ -394,7 +395,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         );
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertCount(2, $fakeRateLimiter->recorded);
@@ -446,7 +447,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         );
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertSame('recovered', $responses[0]->content());
@@ -478,7 +479,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         );
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertSame('recovered', $responses[0]->content());
@@ -544,7 +545,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', new NullLogger()));
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertSame('recovered', $responses[0]->content());
@@ -584,7 +585,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $caught = null;
         try {
             $symfonyAiLLMClient->completeBatchWithTools([
-                ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+                new ToolLLMRequest('s', 'u', $toolRegistry),
             ], 4, 3);
         } catch (TransientLLMFailureException $transientllmFailureException) {
             $caught = $transientllmFailureException;
@@ -625,7 +626,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $this->expectException(NonTransientLLMFailureException::class);
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
     }
 
@@ -662,7 +663,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         );
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertSame('recovered-through-retry', $responses[0]->content());
@@ -739,7 +740,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $this->expectException(BudgetExceededException::class);
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
     }
 
@@ -804,7 +805,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         );
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertSame('empty_content', $responses[0]->stopReason());
@@ -839,7 +840,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', new NullLogger()));
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertSame('done', $responses[0]->content());
@@ -874,7 +875,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         );
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertCount(2, $fakeRateLimiter->recorded);
@@ -903,7 +904,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
 
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', new NullLogger()));
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
 
         self::assertSame(2, $platformInvocationLog->invocations);
@@ -963,8 +964,8 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', new NullLogger()), platformResilienceConfig: new PlatformResilienceConfig(rateLimiter: $rateLimiter));
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's0', 'user' => 'u0', 'tools' => $toolRegistry],
-            ['system' => 's1', 'user' => 'u1', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s0', 'u0', $toolRegistry),
+            new ToolLLMRequest('s1', 'u1', $toolRegistry),
         ], 1, 3);
 
         self::assertSame(['acquire', 'record', 'acquire', 'record'], $rateLimiter->events);
@@ -994,8 +995,8 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $symfonyAiLLMClient = new SymfonyAiLLMClient(new PlatformBinding($platform, 'm', new NullLogger()));
 
         $responses = $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's0', 'user' => 'u0', 'tools' => $firstRegistry],
-            ['system' => 's1', 'user' => 'u1', 'tools' => $secondRegistry],
+            new ToolLLMRequest('s0', 'u0', $firstRegistry),
+            new ToolLLMRequest('s1', 'u1', $secondRegistry),
         ], 4, 3);
 
         self::assertCount(2, $responses);
@@ -1034,7 +1035,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $this->expectException(BudgetExceededException::class);
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s', 'u', $toolRegistry),
         ], 4, 3);
     }
 
@@ -1059,8 +1060,8 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         );
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's1', 'user' => 'u1', 'tools' => $toolRegistry],
-            ['system' => 's2', 'user' => 'u2', 'tools' => $toolRegistry],
+            new ToolLLMRequest('s1', 'u1', $toolRegistry),
+            new ToolLLMRequest('s2', 'u2', $toolRegistry),
         ], 4, 3);
 
         self::assertSame([246, 246], $fakeRateLimiter->acquired);
@@ -1103,7 +1104,7 @@ final class SymfonyAiLLMClientBatchToolLoopTest extends TestCase
         $this->expectExceptionMessageContaining('LLM call failed after 4 attempts: HTTP 503 Service Unavailable');
 
         $symfonyAiLLMClient->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => new ToolRegistry([$this->makeTool('record', 'd')], new NullLogger())],
+            new ToolLLMRequest('s', 'u', new ToolRegistry([$this->makeTool('record', 'd')], new NullLogger())),
         ], 2, 3);
     }
 

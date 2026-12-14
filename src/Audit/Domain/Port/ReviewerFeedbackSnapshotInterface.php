@@ -17,6 +17,8 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port;
  * Drops the reviewer feedback a provider froze for one run when the next run
  * begins, so a long-lived process (`mcp:serve`) never serves later audits the
  * first run's feedback.
+ *
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 interface ReviewerFeedbackSnapshotInterface
 {

@@ -32,8 +32,10 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegis
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\TokenUsageSnapshot;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\BackoffSchedule;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformAccountingConfig;
@@ -123,7 +125,7 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
 
         $aborted = false;
         try {
-            $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u'], ['system' => 's', 'user' => 'u']], 4);
+            $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u'), new LLMRequest('s', 'u')], 4);
         } catch (BudgetExceededException) {
             $aborted = true;
         }
@@ -148,8 +150,8 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
         $aborted = false;
         try {
             $symfonyAiLLMClient->completeBatchWithTools([
-                ['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-                ['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
+                new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+                new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
             ], 4, 3);
         } catch (BudgetExceededException) {
             $aborted = true;
@@ -223,7 +225,7 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
 
         $message = null;
         try {
-            $symfonyAiLLMClient->completeBatch(array_fill(0, 3, ['system' => 's', 'user' => 'u']), 4);
+            $symfonyAiLLMClient->completeBatch(array_fill(0, 3, new LLMRequest('s', 'u')), 4);
         } catch (BudgetExceededException $budgetExceededException) {
             $message = $budgetExceededException->getMessage();
         }
@@ -252,7 +254,7 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
 
         $message = null;
         try {
-            $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u'], ['system' => 's', 'user' => 'u']], 4);
+            $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u'), new LLMRequest('s', 'u')], 4);
         } catch (BudgetExceededException $budgetExceededException) {
             $message = $budgetExceededException->getMessage();
         }
@@ -278,7 +280,7 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
 
         $message = null;
         try {
-            $symfonyAiLLMClient->completeBatchWithTools(array_fill(0, 3, ['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]), 4, 1);
+            $symfonyAiLLMClient->completeBatchWithTools(array_fill(0, 3, new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)), 4, 1);
         } catch (BudgetExceededException $budgetExceededException) {
             $message = $budgetExceededException->getMessage();
         }
@@ -308,8 +310,8 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
         $message = null;
         try {
             $symfonyAiLLMClient->completeBatchWithTools([
-                ['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-                ['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
+                new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+                new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
             ], 4, 1);
         } catch (BudgetExceededException $budgetExceededException) {
             $message = $budgetExceededException->getMessage();
@@ -342,7 +344,7 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
 
         $message = null;
         try {
-            $symfonyAiLLMClient->completeBatchWithTools([['system' => 's', 'user' => 'u', 'tools' => $structuredVulnerabilityCollectionSession->toolRegistry]], 4, 2);
+            $symfonyAiLLMClient->completeBatchWithTools([new ToolLLMRequest('s', 'u', $structuredVulnerabilityCollectionSession->toolRegistry)], 4, 2);
         } catch (BudgetExceededException $budgetExceededException) {
             $message = $budgetExceededException->getMessage();
         }
@@ -371,8 +373,8 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
         $aborted = false;
         try {
             $symfonyAiLLMClient->completeBatchWithTools([
-                ['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
-                ['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
+                new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
+                new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
             ], 4, 1);
         } catch (BudgetExceededException) {
             $aborted = true;
@@ -402,7 +404,7 @@ final class SymfonyAiLLMClientBudgetGuardTest extends TestCase
         $aborted = false;
         try {
             $symfonyAiLLMClient->completeBatchWithTools([
-                ['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry],
+                new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry),
             ], 4, 3);
         } catch (BudgetExceededException) {
             $aborted = true;

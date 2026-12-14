@@ -33,6 +33,8 @@ final class ConfigurationCompatibilityTest extends TestCase
 
     private const string ROOT = 'symfony_security_auditor';
 
+    private const string REMOVED = 'it was removed';
+
     /**
      * @return iterable<string, array{string, array<string, mixed>}>
      *
@@ -52,11 +54,9 @@ final class ConfigurationCompatibilityTest extends TestCase
     public function test_a_recorded_path_keeps_its_contract(string $path, array $recorded): void
     {
         $nodes = ConfigurationTree::nodes();
-        self::assertArrayHasKey($path, $nodes, \sprintf('"%s" was removed.', $path));
+        $narrowings = \array_key_exists($path, $nodes) ? ContractComparison::narrowings($recorded, ConfigurationSnapshot::ofPath($nodes, $path)) : [self::REMOVED];
 
-        $current = ConfigurationSnapshot::ofPath($nodes, $path);
-
-        self::assertSame([], $this->unacceptedNarrowings($path, ContractComparison::narrowings($recorded, $current)), \sprintf('"%s" no longer takes what the recorded release took: restore it, or accept the change in tests/Phpunit/Compat/Configuration/accepted-differences.php with the CHANGELOG.md bullet that announces it.', $path));
+        self::assertSame([], $this->unacceptedNarrowings($path, $narrowings), \sprintf('"%s" no longer takes what the recorded release took: restore it, or accept the change in tests/Phpunit/Compat/Configuration/accepted-differences.php with the CHANGELOG.md bullet that announces it.', $path));
     }
 
     /**
@@ -195,7 +195,11 @@ final class ConfigurationCompatibilityTest extends TestCase
         $nodes = ConfigurationTree::nodes();
         $recorded = self::recording()['paths'];
 
-        return \array_key_exists($path, $recorded) && \array_key_exists($path, $nodes) ? ContractComparison::narrowings($recorded[$path], ConfigurationSnapshot::ofPath($nodes, $path)) : [];
+        return match (true) {
+            !\array_key_exists($path, $recorded) => [],
+            !\array_key_exists($path, $nodes) => [self::REMOVED],
+            default => ContractComparison::narrowings($recorded[$path], ConfigurationSnapshot::ofPath($nodes, $path)),
+        };
     }
 
     /**

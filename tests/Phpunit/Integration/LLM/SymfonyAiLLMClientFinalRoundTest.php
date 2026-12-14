@@ -38,6 +38,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\RecordingToolInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
@@ -329,8 +330,8 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         ]);
 
         $responses = $this->client($scriptedResultPlatform)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'recording', 'tools' => $this->registry($recordingCounter)],
-            ['system' => 's', 'user' => 'reading', 'tools' => $this->registry($readingCounter)],
+            new ToolLLMRequest('s', 'recording', $this->registry($recordingCounter)),
+            new ToolLLMRequest('s', 'reading', $this->registry($readingCounter)),
         ], 4, 2);
 
         self::assertSame(['end_turn', 'max_tool_iterations'], [$responses[0]->stopReason(), $responses[1]->stopReason()]);
@@ -358,8 +359,8 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         ]);
 
         $this->client($scriptedResultPlatform)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'first', 'tools' => $this->registry(new ToolCallCounter())],
-            ['system' => 's', 'user' => 'second', 'tools' => $this->registry(new ToolCallCounter())],
+            new ToolLLMRequest('s', 'first', $this->registry(new ToolCallCounter())),
+            new ToolLLMRequest('s', 'second', $this->registry(new ToolCallCounter())),
         ], 4, 2);
 
         self::assertSame(
@@ -386,7 +387,7 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         ]);
 
         $responses = $this->client($scriptedResultPlatform)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $this->registry(new ToolCallCounter())],
+            new ToolLLMRequest('s', 'u', $this->registry(new ToolCallCounter())),
         ], 4, 3);
 
         self::assertSame('done', $responses[0]->content());
@@ -487,7 +488,7 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         ]);
 
         $responses = $this->client($scriptedResultPlatform)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $this->refusingRegistry()],
+            new ToolLLMRequest('s', 'u', $this->refusingRegistry()),
         ], 4, 2);
 
         self::assertSame('max_tool_iterations', $responses[0]->stopReason());
@@ -513,7 +514,7 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         ]);
 
         $responses = $this->client($scriptedResultPlatform)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $this->refusingRegistry($toolCallCounter)],
+            new ToolLLMRequest('s', 'u', $this->refusingRegistry($toolCallCounter)),
         ], 4, 2);
 
         self::assertSame('end_turn', $responses[0]->stopReason());
@@ -699,7 +700,7 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         $scriptedResultPlatform = new ScriptedResultPlatform($answers);
 
         $responses = $this->client($scriptedResultPlatform)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $this->registry(new ToolCallCounter())],
+            new ToolLLMRequest('s', 'u', $this->registry(new ToolCallCounter())),
         ], 4, $maxToolIterations);
 
         self::assertFalse($responses[0]->reachedToolCap());
@@ -730,7 +731,7 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         $scriptedResultPlatform = new ScriptedResultPlatform([$this->callOf('lookup'), $this->callOf('record')]);
 
         $responses = $this->client($scriptedResultPlatform)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $this->registry(new ToolCallCounter())],
+            new ToolLLMRequest('s', 'u', $this->registry(new ToolCallCounter())),
         ], 4, 2);
 
         self::assertTrue($responses[0]->reachedToolCap());
@@ -806,8 +807,8 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         ]);
 
         $responses = $this->client($scriptedResultPlatform)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'answers', 'tools' => $this->countingRegistry($readings, new ToolCallCounter())],
-            ['system' => 's', 'user' => 'records', 'tools' => $this->countingRegistry(new ToolCallCounter(), $toolCallCounter)],
+            new ToolLLMRequest('s', 'answers', $this->countingRegistry($readings, new ToolCallCounter())),
+            new ToolLLMRequest('s', 'records', $this->countingRegistry(new ToolCallCounter(), $toolCallCounter)),
         ], 4, 2);
 
         self::assertSame([['[]', 'end_turn', true], ['', 'end_turn', true]], array_map(static fn (LLMResponse $llmResponse): array => [$llmResponse->content(), $llmResponse->stopReason(), $llmResponse->reachedToolCap()], $responses));
@@ -835,7 +836,7 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         ]);
 
         $responses = $this->client($scriptedResultPlatform)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $this->registry(new ToolCallCounter())],
+            new ToolLLMRequest('s', 'u', $this->registry(new ToolCallCounter())),
         ], 4, 2);
 
         self::assertSame(['max_tool_iterations', false], [$responses[0]->stopReason(), $responses[0]->reachedToolCap()]);
@@ -863,8 +864,8 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         ]);
 
         $responses = $this->client($scriptedResultPlatform)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'early', 'tools' => $this->registry(new ToolCallCounter())],
-            ['system' => 's', 'user' => 'last', 'tools' => $this->registry(new ToolCallCounter())],
+            new ToolLLMRequest('s', 'early', $this->registry(new ToolCallCounter())),
+            new ToolLLMRequest('s', 'last', $this->registry(new ToolCallCounter())),
         ], 4, 3);
 
         self::assertSame([false, true], [$responses[0]->reachedToolCap(), $responses[1]->reachedToolCap()]);
@@ -887,7 +888,7 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
 
         try {
             $this->budgetedClient($scriptedResultPlatform, new BudgetTracker(AuditBudget::forTokens(150), new CostCalculator(new FixedPricingProvider(0.0, 0.0))))->completeBatchWithTools([
-                ['system' => 's', 'user' => 'u', 'tools' => $this->registry(new ToolCallCounter())],
+                new ToolLLMRequest('s', 'u', $this->registry(new ToolCallCounter())),
             ], 4, 1);
             self::fail('The closing request must be held to the budget.');
         } catch (BudgetExceededException) {
@@ -912,7 +913,7 @@ final class SymfonyAiLLMClientFinalRoundTest extends TestCase
         $scriptedResultPlatform = new ScriptedResultPlatform([$this->callOf('lookup'), new MultiPartResult([new TextResult('[]')])], new TokenUsage(promptTokens: 100, completionTokens: 10));
 
         $this->budgetedClient($scriptedResultPlatform, $budgetTracker)->completeBatchWithTools([
-            ['system' => 's', 'user' => 'u', 'tools' => $this->registry(new ToolCallCounter())],
+            new ToolLLMRequest('s', 'u', $this->registry(new ToolCallCounter())),
         ], 4, 1);
 
         self::assertSame(220, $budgetTracker->tokensUsed());

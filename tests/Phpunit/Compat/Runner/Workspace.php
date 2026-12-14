@@ -17,8 +17,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use UnexpectedValueException;
 
 /**
- * The directory a scenario runs in, created afresh for each run under a unique
- * name of constant length, which the normalizer writes `<WORKSPACE>`:
+ * A scenario's fresh per-run directory of constant-length name, `<WORKSPACE>`:
  *
  * - `project/` the audited project
  * - `home/` the standalone binary's XDG directories (`config/`, `cache/`, `data/`)

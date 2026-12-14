@@ -18,7 +18,6 @@ use OutOfBoundsException;
 use Override;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Filesystem\Path;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\CacheAwarePricingProviderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ServingPlatformPricingProviderInterface;
 
 /**
@@ -31,7 +30,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ServingPlatformPricin
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */
-final class ModelsDevPricingProvider implements CacheAwarePricingProviderInterface, ServingPlatformPricingProviderInterface
+final class ModelsDevPricingProvider implements ServingPlatformPricingProviderInterface
 {
     public const string CATALOG_PACKAGE = 'symfony/models-dev';
 

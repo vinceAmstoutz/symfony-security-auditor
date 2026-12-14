@@ -31,7 +31,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidTokenUsag
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegistryException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMRequestTooLargeException;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\TransientLLMFailureException;
@@ -237,7 +238,7 @@ final class SymfonyAiLLMClientCredentialRedactionTest extends TestCase
             platformResilienceConfig: new PlatformResilienceConfig(sleeper: new FakeSleeper()),
         );
 
-        $responses = $symfonyAiLLMClient->completeBatch([['system' => 's', 'user' => 'u']], 2);
+        $responses = $symfonyAiLLMClient->completeBatch([new LLMRequest('s', 'u')], 2);
 
         self::assertTrue($responses[0]->isRequestTooLarge());
         self::assertSame(self::TOO_LONG_WITHOUT_THE_KEY, $responses[0]->content());
@@ -265,13 +266,11 @@ final class SymfonyAiLLMClientCredentialRedactionTest extends TestCase
     }
 
     /**
-     * @return array{system: string, user: string, tools: ToolRegistry}
-     *
      * @throws InvalidToolRegistryException
      */
-    private function toolRequest(): array
+    private function toolRequest(): ToolLLMRequest
     {
-        return ['system' => 's', 'user' => 'u', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry];
+        return new ToolLLMRequest('s', 'u', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry);
     }
 
     /**

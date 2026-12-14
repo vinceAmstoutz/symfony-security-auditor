@@ -23,8 +23,8 @@ final class NullPricingProviderTest extends TestCase
         $nullPricingProvider = new NullPricingProvider();
 
         self::assertSame(
-            [false, 0.0, 0.0],
-            [$nullPricingProvider->hasModel('claude-opus-5-5'), $nullPricingProvider->pricePerMillionInputTokens('claude-opus-5-5'), $nullPricingProvider->pricePerMillionOutputTokens('claude-opus-5-5')],
+            [false, 0.0, 0.0, 0.0, 0.0],
+            [$nullPricingProvider->hasModel('claude-opus-5-5'), $nullPricingProvider->pricePerMillionInputTokens('claude-opus-5-5'), $nullPricingProvider->pricePerMillionOutputTokens('claude-opus-5-5'), $nullPricingProvider->cacheReadPricePerMillionTokens('claude-opus-5-5'), $nullPricingProvider->cacheCreationPricePerMillionTokens('claude-opus-5-5')],
         );
     }
 }

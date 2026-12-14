@@ -23,6 +23,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
  * Payloads are the raw review dicts (`accepted`, `adjusted_severity`,
  * `corrected_type`, …). The agent tolerates partial payloads, so an
  * implementation validates nothing beyond JSON.
+ *
+ * @internal not part of the BC promise, see docs/versioning.md
  */
 interface ReviewerCacheInterface
 {

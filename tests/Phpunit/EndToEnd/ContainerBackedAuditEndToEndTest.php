@@ -439,7 +439,7 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
             ConnectionCutAfterToolAuditPlatform::class,
         )));
 
-        self::assertSame(ExitCode::Failure->value, $commandTester->execute(['project-path' => $this->fixtureDir, '--format' => 'json']));
+        self::assertSame(ExitCode::AuditFailed->value, $commandTester->execute(['project-path' => $this->fixtureDir, '--format' => 'json']));
     }
 
     #[DataProvider('scopedRunFromOutsideCases')]
@@ -676,7 +676,7 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
 
         $exitCode = $commandTester->execute(['project-path' => $this->fixtureDir, '--no-output' => true, '--output' => $output]);
 
-        self::assertSame(ExitCode::Failure->value, $exitCode);
+        self::assertSame(ExitCode::AuditFailed->value, $exitCode);
         self::assertStringContainsString('--output and --no-output cannot be combined', preg_replace('/\s+/', ' ', $commandTester->getDisplay()) ?? '');
         self::assertFileDoesNotExist($output);
     }

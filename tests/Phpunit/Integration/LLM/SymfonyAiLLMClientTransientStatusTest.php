@@ -39,7 +39,9 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegis
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMRequestTooLargeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
@@ -147,7 +149,7 @@ final class SymfonyAiLLMClientTransientStatusTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->failedWithStatus(503, self::OLLAMA_EMPTY_ANSWER), $this->answer()]);
 
-        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatch([['system' => 'sys', 'user' => 'user']], 2);
+        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatch([new LLMRequest('sys', 'user')], 2);
 
         self::assertSame('[]', $llmResponses[0]->content());
         self::assertSame(2, $scriptedDeferredPlatform->invocations);
@@ -165,7 +167,7 @@ final class SymfonyAiLLMClientTransientStatusTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->failedWithStatus(503, self::OLLAMA_EMPTY_ANSWER), $this->answer()]);
 
-        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'user', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'user', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame('[]', $llmResponses[0]->content());
         self::assertSame(2, $scriptedDeferredPlatform->invocations);
@@ -285,7 +287,7 @@ final class SymfonyAiLLMClientTransientStatusTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform($this->alwaysFailingWithStatus(503, self::OLLAMA_EMPTY_ANSWER));
 
-        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatch([['system' => 'sys', 'user' => 'user']], 2);
+        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatch([new LLMRequest('sys', 'user')], 2);
 
         self::assertSame('empty_content', $llmResponses[0]->stopReason());
         self::assertSame(4, $scriptedDeferredPlatform->invocations);
@@ -303,7 +305,7 @@ final class SymfonyAiLLMClientTransientStatusTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform($this->alwaysFailingWithStatus(503, self::OLLAMA_EMPTY_ANSWER));
 
-        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'user', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'user', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame('empty_content', $llmResponses[0]->stopReason());
         self::assertSame(4, $scriptedDeferredPlatform->invocations);
@@ -365,6 +367,18 @@ final class SymfonyAiLLMClientTransientStatusTest extends TestCase
             public function pricePerMillionOutputTokens(string $model): float
             {
                 return 0.0;
+            }
+
+            #[Override]
+            public function cacheReadPricePerMillionTokens(string $model): float
+            {
+                return $this->pricePerMillionInputTokens($model);
+            }
+
+            #[Override]
+            public function cacheCreationPricePerMillionTokens(string $model): float
+            {
+                return $this->pricePerMillionInputTokens($model);
             }
 
             #[Override]

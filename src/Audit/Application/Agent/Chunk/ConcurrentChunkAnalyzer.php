@@ -34,6 +34,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ProgressReporterInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolBatchCapableLLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 
 /**
  * Analyzes cache-miss chunks concurrently through the tool-batch-capable
@@ -286,12 +287,12 @@ final readonly class ConcurrentChunkAnalyzer
     /**
      * @param array<int, PendingChunk> $window
      *
-     * @return list<array{system: string, user: string, tools: ToolRegistry}>
+     * @return list<ToolLLMRequest>
      */
     private function requestsOf(array $window): array
     {
         return array_values(array_map(
-            static fn (PendingChunk $pendingChunk): array => ['system' => $pendingChunk->chunkContext->systemPrompt, 'user' => $pendingChunk->chunkContext->userMessage, 'tools' => $pendingChunk->session->toolRegistry],
+            static fn (PendingChunk $pendingChunk): ToolLLMRequest => new ToolLLMRequest($pendingChunk->chunkContext->systemPrompt, $pendingChunk->chunkContext->userMessage, $pendingChunk->session->toolRegistry),
             $window,
         ));
     }

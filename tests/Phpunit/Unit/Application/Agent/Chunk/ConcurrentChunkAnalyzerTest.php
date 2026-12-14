@@ -39,6 +39,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ProgressReporterInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolBatchCapableLLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Chunk\Fixture\ChunkAnalysisInputs;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Chunk\Fixture\ConcurrentChunkAnalyzerHarness;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Chunk\Fixture\CountingAttackerPromptBuilder;
@@ -494,11 +495,9 @@ final class ConcurrentChunkAnalyzerTest extends TestCase
 
     private static function fileNamed(mixed $request): string
     {
-        Assert::assertIsArray($request);
-        $userMessage = $request['user'] ?? null;
-        Assert::assertIsString($userMessage);
+        Assert::assertInstanceOf(ToolLLMRequest::class, $request);
 
-        return str_contains($userMessage, 'src/B.php') ? 'B' : 'C';
+        return str_contains($request->user, 'src/B.php') ? 'B' : 'C';
     }
 
     private function request(): AttackerAnalysisRequest

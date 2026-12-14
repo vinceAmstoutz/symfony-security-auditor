@@ -44,6 +44,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMRequestTooLar
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
@@ -621,7 +622,7 @@ final class SymfonyAiLLMClientStreamingTest extends TestCase
             new PlatformBinding(new StreamingPlatform($platform), self::MODEL, new NullLogger()),
             platformResilienceConfig: new PlatformResilienceConfig(sleeper: new FakeSleeper()),
             platformAccountingConfig: new PlatformAccountingConfig(budgetTracker: $budgetTracker),
-        ))->completeBatchWithTools([['system' => 'system', 'user' => 'user', 'tools' => new ToolRegistry([new CallbackTool('lookup', 'lookup')], new NullLogger())]], 2, 3);
+        ))->completeBatchWithTools([new ToolLLMRequest('system', 'user', new ToolRegistry([new CallbackTool('lookup', 'lookup')], new NullLogger()))], 2, 3);
 
         self::assertSame(1, $budgetTracker->interruptedCalls());
     }
@@ -732,8 +733,8 @@ final class SymfonyAiLLMClientStreamingTest extends TestCase
         $toolRegistry = new ToolRegistry([new CallbackTool('lookup', 'lookup')], new NullLogger());
 
         $llmResponses = $this->streamingClient($platform)->completeBatchWithTools([
-            ['system' => 'system', 'user' => 'first', 'tools' => $toolRegistry],
-            ['system' => 'system', 'user' => 'second', 'tools' => $toolRegistry],
+            new ToolLLMRequest('system', 'first', $toolRegistry),
+            new ToolLLMRequest('system', 'second', $toolRegistry),
         ], 2, 3);
 
         self::assertSame(['one', 'two'], array_map(static fn (LLMResponse $llmResponse): string => $llmResponse->content(), $llmResponses));

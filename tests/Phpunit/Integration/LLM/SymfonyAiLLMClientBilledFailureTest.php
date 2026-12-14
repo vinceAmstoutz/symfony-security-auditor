@@ -45,8 +45,10 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegis
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMRequestTooLargeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\TokenEstimatorInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
@@ -177,7 +179,7 @@ final class SymfonyAiLLMClientBilledFailureTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->toolCallCutOffByTheOutputLimit()]);
 
-        $responses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'user', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $responses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'user', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame('length', $responses[0]->stopReason());
         self::assertSame(1, $scriptedDeferredPlatform->invocations);
@@ -270,7 +272,7 @@ final class SymfonyAiLLMClientBilledFailureTest extends TestCase
      */
     public function test_complete_batch_books_an_answer_the_bridge_reports_as_an_error_at_the_usage_the_provider_reported(): void
     {
-        $llmResponses = $this->client(new ScriptedDeferredPlatform([$this->contentFilterFinishReason()]))->completeBatch([['system' => 'sys', 'user' => 'user']], 2);
+        $llmResponses = $this->client(new ScriptedDeferredPlatform([$this->contentFilterFinishReason()]))->completeBatch([new LLMRequest('sys', 'user')], 2);
 
         self::assertSame('content-filter', $llmResponses[0]->stopReason());
         self::assertSame(1250, $this->budgetTracker->tokensUsed());
@@ -319,7 +321,7 @@ final class SymfonyAiLLMClientBilledFailureTest extends TestCase
 
         $aborted = false;
         try {
-            $this->client($scriptedDeferredPlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'user', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+            $this->client($scriptedDeferredPlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'user', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
         } catch (BudgetExceededException) {
             $aborted = true;
         }
@@ -390,7 +392,7 @@ final class SymfonyAiLLMClientBilledFailureTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->gatewayRefusalWithAJsonBody()]);
 
-        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'user', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'user', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertTrue($llmResponses[0]->isRequestTooLarge());
         self::assertSame(1, $scriptedDeferredPlatform->invocations);
@@ -410,7 +412,7 @@ final class SymfonyAiLLMClientBilledFailureTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->gatewayRefusalWithAJsonBody()]);
 
-        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatch([['system' => 'sys', 'user' => 'user']], 2);
+        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatch([new LLMRequest('sys', 'user')], 2);
 
         self::assertTrue($llmResponses[0]->isRequestTooLarge());
         self::assertSame(1, $scriptedDeferredPlatform->invocations);
@@ -476,7 +478,7 @@ final class SymfonyAiLLMClientBilledFailureTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->gatewayRefusal(404, ['detail' => 'Not Found']), $this->gatewayRefusal(404, ['detail' => 'Not Found'])]);
 
-        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatch([['system' => 'sys', 'user' => 'user']], 2);
+        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatch([new LLMRequest('sys', 'user')], 2);
 
         self::assertSame('empty_content', $llmResponses[0]->stopReason());
         self::assertSame(1, $scriptedDeferredPlatform->invocations);
@@ -497,7 +499,7 @@ final class SymfonyAiLLMClientBilledFailureTest extends TestCase
     {
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->gatewayRefusal(404, ['detail' => 'Not Found']), $this->gatewayRefusal(404, ['detail' => 'Not Found']), $this->gatewayRefusal(404, ['detail' => 'Not Found'])]);
 
-        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'user', 'tools' => StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry]], 2, 3);
+        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'user', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry)], 2, 3);
 
         self::assertSame('empty_content', $llmResponses[0]->stopReason());
         self::assertSame(1, $scriptedDeferredPlatform->invocations);
@@ -583,7 +585,7 @@ final class SymfonyAiLLMClientBilledFailureTest extends TestCase
         $structuredVulnerabilityCollectionSession = StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), []);
         $scriptedDeferredPlatform = new ScriptedDeferredPlatform([$this->toolCallRecordingAFinding(), $this->veniceEmptyCompletion()]);
 
-        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([['system' => 'sys', 'user' => 'user', 'tools' => $structuredVulnerabilityCollectionSession->toolRegistry]], 2, 3);
+        $llmResponses = $this->client($scriptedDeferredPlatform)->completeBatchWithTools([new ToolLLMRequest('sys', 'user', $structuredVulnerabilityCollectionSession->toolRegistry)], 2, 3);
 
         self::assertSame('empty_content', $llmResponses[0]->stopReason());
         self::assertCount(1, $structuredVulnerabilityCollectionSession->drain());
@@ -762,6 +764,18 @@ final class SymfonyAiLLMClientBilledFailureTest extends TestCase
             public function pricePerMillionOutputTokens(string $model): float
             {
                 return 0.0;
+            }
+
+            #[Override]
+            public function cacheReadPricePerMillionTokens(string $model): float
+            {
+                return $this->pricePerMillionInputTokens($model);
+            }
+
+            #[Override]
+            public function cacheCreationPricePerMillionTokens(string $model): float
+            {
+                return $this->pricePerMillionInputTokens($model);
             }
 
             #[Override]

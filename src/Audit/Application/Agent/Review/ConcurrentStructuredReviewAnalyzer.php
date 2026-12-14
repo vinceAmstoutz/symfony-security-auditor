@@ -25,8 +25,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ReviewerPromptBuilderInterface;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolBatchCapableLLMClientInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 
 /**
  * Reviews the cache-miss findings one by one through the tool-batch-capable
@@ -92,16 +92,13 @@ final readonly class ConcurrentStructuredReviewAnalyzer
         return array_values($reviewed);
     }
 
-    /**
-     * @return array{system: string, user: string, tools: ToolRegistry}
-     */
-    private function buildRequest(int $index, ConcurrentReviewBatch $concurrentReviewBatch): array
+    private function buildRequest(int $index, ConcurrentReviewBatch $concurrentReviewBatch): ToolLLMRequest
     {
-        return [
-            'system' => $this->reviewerPromptBuilder->buildSystemPrompt(),
-            'user' => $this->reviewerPromptBuilder->buildUserMessage($concurrentReviewBatch->vulnerabilities[$index], $concurrentReviewBatch->codeContexts[$index]),
-            'tools' => $concurrentReviewBatch->sessions[$index]->toolRegistry,
-        ];
+        return new ToolLLMRequest(
+            $this->reviewerPromptBuilder->buildSystemPrompt(),
+            $this->reviewerPromptBuilder->buildUserMessage($concurrentReviewBatch->vulnerabilities[$index], $concurrentReviewBatch->codeContexts[$index]),
+            $concurrentReviewBatch->sessions[$index]->toolRegistry,
+        );
     }
 
     /**
@@ -120,7 +117,7 @@ final readonly class ConcurrentStructuredReviewAnalyzer
         $indexWindows = array_chunk($concurrentReviewBatch->pendingIndexes, max(1, $this->maxConcurrent));
 
         foreach ($indexWindows as $windowNumber => $indexWindow) {
-            $requestWindow = array_map(fn (int $index): array => $this->buildRequest($index, $concurrentReviewBatch), $indexWindow);
+            $requestWindow = array_map(fn (int $index): ToolLLMRequest => $this->buildRequest($index, $concurrentReviewBatch), $indexWindow);
             $windowBatch = new ConcurrentReviewBatch($requestWindow, $indexWindow, $concurrentReviewBatch->sessions, $concurrentReviewBatch->vulnerabilities, $concurrentReviewBatch->codeContexts, $concurrentReviewBatch->bypassCache);
 
             try {

@@ -404,7 +404,7 @@ final class ClaudeCodePlatformTest extends TestCase
 
         $exitCode = $commandTester->execute(['project-path' => $project], ['interactive' => false]);
 
-        self::assertSame([ExitCode::Failure->value, true], [$exitCode, str_contains((string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()), '[ERROR] Run "claude auth login" to log the Claude Code CLI in to your Claude subscription before an audit.')]);
+        self::assertSame([ExitCode::AuditFailed->value, true], [$exitCode, str_contains((string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()), '[ERROR] Run "claude auth login" to log the Claude Code CLI in to your Claude subscription before an audit.')]);
     }
 
     /**

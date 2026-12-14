@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Compat\Runner;
 
 use ReflectionException;
-use ReflectionMethod;
 use UnitEnum;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditBudgetException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditContextException;
@@ -72,7 +71,6 @@ final readonly class DomainModelProbe
             'finding' => AccessorSnapshot::of($high, self::DEPTH),
             'validatedFinding' => AccessorSnapshot::of($high->withReviewerValidation(true), self::DEPTH),
             'fingerprintOf' => Vulnerability::fingerprintOf('sql_injection', 'src/Controller/SearchController.php', 'SQL injection in search'),
-            'deprecatedCreate' => AccessorSnapshot::of(self::deprecatedCreate(), self::DEPTH),
             'tokenUsage' => AccessorSnapshot::of(TokenUsageSnapshot::of(10, 5, 2, 1), self::DEPTH),
             'budgets' => AccessorSnapshot::of([AuditBudget::unlimited(), AuditBudget::forTokens(1000), AuditBudget::forCost(1.5), AuditBudget::forBoth(1000, 1.5)], self::DEPTH),
             'costs' => AccessorSnapshot::of([AuditCost::zero('gpt-4o'), AuditCost::of(1000, 100, 0.5, 'gpt-4o')], self::DEPTH),
@@ -137,16 +135,6 @@ final readonly class DomainModelProbe
             new VulnerabilityNarrative('description', 'attack vector', 'proof', 'remediation'),
             'vulnerable code',
         );
-    }
-
-    /**
-     * Calls the deprecated `Vulnerability::create()`, public API until 2.0.
-     *
-     * @throws ReflectionException
-     */
-    private static function deprecatedCreate(): mixed
-    {
-        return (new ReflectionMethod(Vulnerability::class, 'create'))->invoke(null, VulnerabilityType::XXE, VulnerabilitySeverity::MEDIUM, 'XXE', 'd', 'src/Xml.php', 3, 4, 'code', 'vector', 'proof', 'fix', 0.8);
     }
 
     /**

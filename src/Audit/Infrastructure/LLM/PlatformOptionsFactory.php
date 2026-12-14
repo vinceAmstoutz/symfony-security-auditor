@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM;
 
 use Symfony\AI\Platform\PlatformOptions;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AnthropicOptionDialect;
 
 /**
  * Builds the platform options of a call: the temperature and, for a Claude
@@ -78,6 +79,6 @@ final readonly class PlatformOptionsFactory
 
     private function usesAnthropicOptionDialect(): bool
     {
-        return str_contains($this->model, 'claude');
+        return AnthropicOptionDialect::honoredBy($this->model);
     }
 }

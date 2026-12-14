@@ -14,9 +14,9 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\LLM\Fixture;
 
 use Override;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\CacheAwarePricingProviderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\PricingProviderInterface;
 
-final readonly class FixedCachePricingProvider implements CacheAwarePricingProviderInterface
+final readonly class FixedCachePricingProvider implements PricingProviderInterface
 {
     public function __construct(
         private float $inputPrice,

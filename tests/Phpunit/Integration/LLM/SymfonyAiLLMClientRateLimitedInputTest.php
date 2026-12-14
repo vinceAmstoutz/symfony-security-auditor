@@ -34,7 +34,9 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidTokenUsag
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidToolRegistryException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\LLMProviderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditBudget;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\Tool\ToolRegistry;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ToolLLMRequest;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformAccountingConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\PlatformBinding;
@@ -88,7 +90,7 @@ final class SymfonyAiLLMClientRateLimitedInputTest extends TestCase
     {
         $fakeRateLimiter = new FakeRateLimiter();
 
-        $this->client(ScriptedTokenUsagePlatform::scripted(new TextResult('[]'), $tokenUsage), $fakeRateLimiter)->completeBatch([['system' => 'sys', 'user' => 'usr']], 2);
+        $this->client(ScriptedTokenUsagePlatform::scripted(new TextResult('[]'), $tokenUsage), $fakeRateLimiter)->completeBatch([new LLMRequest('sys', 'usr')], 2);
 
         self::assertSame([[$meteredInputTokens, 50]], $fakeRateLimiter->recorded);
     }
@@ -124,7 +126,7 @@ final class SymfonyAiLLMClientRateLimitedInputTest extends TestCase
     {
         $fakeRateLimiter = new FakeRateLimiter();
 
-        $this->client(ScriptedTokenUsagePlatform::scripted(new TextResult('[]'), $tokenUsage), $fakeRateLimiter)->completeBatchWithTools([['system' => 'sys', 'user' => 'usr', 'tools' => $this->toolRegistry()]], 2, 3);
+        $this->client(ScriptedTokenUsagePlatform::scripted(new TextResult('[]'), $tokenUsage), $fakeRateLimiter)->completeBatchWithTools([new ToolLLMRequest('sys', 'usr', $this->toolRegistry())], 2, 3);
 
         self::assertSame([[$meteredInputTokens, 50]], $fakeRateLimiter->recorded);
     }
@@ -225,7 +227,7 @@ final class SymfonyAiLLMClientRateLimitedInputTest extends TestCase
         $fakeRateLimiter = new FakeRateLimiter();
         $budgetTracker = $this->budgetTracker();
 
-        $this->budgetedClient(new ScriptedDeferredPlatform([$this->anthropicAnswer(new TextResult('[]'), 10000, 30000)]), $fakeRateLimiter, $budgetTracker)->completeBatch([['system' => 'sys', 'user' => 'usr']], 2);
+        $this->budgetedClient(new ScriptedDeferredPlatform([$this->anthropicAnswer(new TextResult('[]'), 10000, 30000)]), $fakeRateLimiter, $budgetTracker)->completeBatch([new LLMRequest('sys', 'usr')], 2);
 
         self::assertSame([[[40012, 200]], 0.220536], [$fakeRateLimiter->recorded, $budgetTracker->costUsdUsed()]);
     }
