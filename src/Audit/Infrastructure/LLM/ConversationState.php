@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM;
 
 use Symfony\AI\Platform\Message\MessageBag;
+use Symfony\AI\Platform\Message\MessageInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidTokenUsageException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\TokenUsageSnapshot;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
@@ -22,8 +23,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMResponse;
  * The state of one tool conversation. `$roundsLeft` counts the round in
  * flight; `$askedToRead` tells whether the model called a tool that does not
  * record; `$capRaised` whether `$options` carry the output cap raised for a
- * cut tool call, which no later round raises again. `$bag` is appended in
- * place; every other change returns a new instance.
+ * cut tool call, which no later round raises again. Every change, `$bag`
+ * included, returns a new instance.
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */
@@ -96,6 +97,29 @@ final readonly class ConversationState
             $this->output + $output,
             $this->cacheRead + $cacheRead,
             $this->cacheCreation + $cacheCreation,
+            $this->toolsRan,
+            $this->response,
+            $this->estimatedInputTokens,
+            $this->roundsLeft,
+            $this->askedToRead,
+            $this->capRaised,
+        );
+    }
+
+    public function withMessages(MessageInterface ...$messages): self
+    {
+        $messageBag = $this->bag;
+        foreach ($messages as $message) {
+            $messageBag = $messageBag->with($message);
+        }
+
+        return new self(
+            $messageBag,
+            $this->options,
+            $this->input,
+            $this->output,
+            $this->cacheRead,
+            $this->cacheCreation,
             $this->toolsRan,
             $this->response,
             $this->estimatedInputTokens,

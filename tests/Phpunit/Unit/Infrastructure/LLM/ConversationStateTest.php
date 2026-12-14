@@ -105,6 +105,21 @@ final class ConversationStateTest extends TestCase
         self::assertSame([11, 6, 4, 3], [$tokenUsageSnapshot->inputTokens(), $tokenUsageSnapshot->outputTokens(), $tokenUsageSnapshot->cacheReadTokens(), $tokenUsageSnapshot->cacheCreationTokens()]);
     }
 
+    public function test_appending_messages_continues_the_conversation_in_a_new_bag_and_leaves_the_former_one_as_it_was(): void
+    {
+        $conversationState = new ConversationState(new MessageBag(Message::ofUser('u')), ['tools' => []], 1, 2, 3, 4, true, null, 5, 6, true, true);
+        $assistantMessage = Message::ofAssistant('reading');
+        $userMessage = Message::ofUser('result');
+
+        $continued = $conversationState->withMessages($assistantMessage, $userMessage);
+
+        self::assertCount(1, $conversationState->bag);
+        self::assertSame($assistantMessage, $continued->bag->getMessages()[1]);
+        self::assertSame($userMessage, $continued->bag->getMessages()[2]);
+        self::assertCount(3, $continued->bag);
+        self::assertSame([['tools' => []], 1, 2, 3, 4, true, null, 5, 6, true, true], [$continued->options, $continued->input, $continued->output, $continued->cacheRead, $continued->cacheCreation, $continued->toolsRan, $continued->response, $continued->estimatedInputTokens, $continued->roundsLeft, $continued->askedToRead, $continued->capRaised]);
+    }
+
     /**
      * @throws InvalidTokenUsageException
      */
