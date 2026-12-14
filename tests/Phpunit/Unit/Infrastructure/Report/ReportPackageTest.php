@@ -28,6 +28,6 @@ final class ReportPackageTest extends TestCase
 
     public function test_the_homepage_is_the_repository_the_releases_come_from_whatever_the_owner_case(): void
     {
-        self::assertEqualsIgnoringCase(\sprintf('https://github.com/%s', GitHubRepository::PATH), ReportPackage::HOMEPAGE_URL);
+        self::assertEqualsIgnoringCase(ReportPackage::HOMEPAGE_URL, \sprintf('https://github.com/%s', GitHubRepository::PATH));
     }
 }
