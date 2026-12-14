@@ -15,7 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM;
 
 /**
  * Decides whether a failed request is asked again with a raised output cap:
- * only a tool call the cap cut off, and only once per request.
+ * only a tool call the cap cut off qualifies. A request is raised once at most.
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */
