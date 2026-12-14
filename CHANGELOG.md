@@ -19,6 +19,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 ### Bugfixes 🐛
 
 - `max_output_tokens` and `provider_json_mode` recognize a Claude model by its id, bare, gateway-qualified or a Bedrock cross-region id, instead of any model name containing `claude` ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+- An application whose FrameworkBundle leaves `property_info` or `serializer` disabled (both installed as dev dependencies only) audits again instead of failing every LLM call on a `null` given to a JSON schema describer of `symfony/ai-bundle` ([#802](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/802))
 
 ### Core 🧱
 

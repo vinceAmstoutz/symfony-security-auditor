@@ -27,6 +27,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CheapAttack
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingCliAgentBridgeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\NonLocalPlatformEndpointException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\TypedNodeEnvPlaceholderException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\JsonSchemaDescriberDefaultsPass;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PricingPlatformPass;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PulledModelNoticePass;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\UnselectedPlatformsPass;
@@ -41,6 +42,7 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         $container->addCompilerPass(new UnselectedPlatformsPass(PlatformInterface::class));
         $container->addCompilerPass(new CheapAttackerClientNoticePass());
         $container->addCompilerPass(new PulledModelNoticePass());
+        $container->addCompilerPass(new JsonSchemaDescriberDefaultsPass());
     }
 
     #[Override]
