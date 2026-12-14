@@ -31,6 +31,10 @@ deptrac:
       collectors:
         - type: directory
           value: src/Command/.*
+    - name: CompositionRoot
+      collectors:
+        - type: directory
+          value: src/CompositionRoot/.*
     - name: Bundle
       collectors:
         - type: classLike
@@ -55,13 +59,21 @@ deptrac:
       - Domain
       - Infrastructure
       - SymfonyProfile
+    CompositionRoot:
+      - Application
+      - Domain
+      - Infrastructure
+      - SymfonyProfile
+      - Command
     Bundle:
+      - CompositionRoot
       - Application
       - Domain
       - Infrastructure
       - SymfonyProfile
       - Command
     Standalone:
+      - CompositionRoot
       - Bundle
       - Application
       - Domain

@@ -27,6 +27,8 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditExecutionConfigurationException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidRateLimitConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\LLMClientInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\ComposerAuditRunnerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\Exception\AdvisorySourceUnavailableException;
@@ -35,9 +37,11 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\EmbeddedCom
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\SelfInvocation;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AuditedProjectConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CliAgentPlatforms;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingCliAgentBridgeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingEnvironmentVariableException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\NonLocalPlatformEndpointException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\TypedNodeEnvPlaceholderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\UnreadableCredentialFileException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\UnreadableCredentialStoreException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\UnsupportedEnvPlaceholderException;
@@ -88,6 +92,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
      * @throws UnobtainableIdentityTokenException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[DataProvider('apiKeysUnderFederation')]
     #[RunInSeparateProcess]
@@ -126,6 +134,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
      * @throws UnobtainableIdentityTokenException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     public function test_federation_configures_the_anthropic_platform_before_its_bridge_loads(): void
     {
@@ -144,6 +156,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -164,6 +180,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
      * @throws AdvisorySourceUnavailableException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -197,6 +217,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnreadableCredentialFileException
      * @throws UnreadableCredentialStoreException
      * @throws UnsupportedEnvPlaceholderException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -219,6 +243,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     public function test_offline_only_refuses_to_boot_against_a_remote_platform(): void
     {
@@ -240,6 +268,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -262,6 +294,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -281,6 +317,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -302,6 +342,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[DataProvider('cacheDirectoriesHoldingPercentSigns')]
     #[RunInSeparateProcess]
@@ -338,6 +382,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[DataProvider('freeTextHoldingPercentSigns')]
     #[RunInSeparateProcess]
@@ -379,6 +427,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -403,6 +455,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -431,6 +487,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -455,6 +515,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -480,6 +544,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -509,6 +577,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -528,6 +600,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -547,6 +623,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -572,6 +652,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[DataProvider('httpClientOptionCases')]
     #[RunInSeparateProcess]
@@ -602,6 +686,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -650,6 +738,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[DataProvider('offlineOnlyPlatformCases')]
     #[RunInSeparateProcess]
@@ -687,6 +779,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -733,6 +829,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[DataProvider('servingPlatformCases')]
     #[RunInSeparateProcess]
@@ -764,6 +864,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -794,6 +898,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnreadableCredentialFileException
      * @throws UnreadableCredentialStoreException
      * @throws UnsupportedEnvPlaceholderException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[DataProvider('cliAgents')]
     #[RunInSeparateProcess]
@@ -822,6 +930,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     public function test_it_rejects_a_selector_absent_from_the_platform_block(): void
@@ -841,6 +953,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     public function test_it_does_not_offer_instances_for_a_platform_configured_without_one(): void
@@ -863,6 +979,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     public function test_it_names_the_configured_instances_when_the_selected_one_does_not_exist(): void
@@ -885,6 +1005,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     public function test_it_names_the_configured_instances_when_an_instance_keyed_platform_is_selected_without_one(): void
@@ -907,6 +1031,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -931,6 +1059,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     public function test_it_rejects_several_platforms_without_a_selector(): void
@@ -952,6 +1084,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     public function test_a_platform_whose_bridge_is_not_installed_is_answered_with_the_init_command(): void
     {
@@ -970,6 +1106,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     public function test_the_init_advice_names_the_platform_whose_bridge_is_missing_not_the_selected_provider(): void
     {
@@ -990,6 +1130,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[DataProvider('cliAgentBridges')]
     public function test_a_cli_agent_whose_bridge_is_not_installed_is_answered_with_the_init_command(string $cliAgent, string $package): void
@@ -1018,6 +1162,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     public function test_any_other_failure_of_the_bundle_keeps_its_own_exception(): void
     {
@@ -1035,6 +1183,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -1065,6 +1217,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -1107,6 +1263,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -1126,6 +1286,10 @@ final class StandaloneContainerFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]

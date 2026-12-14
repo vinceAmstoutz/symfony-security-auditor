@@ -99,6 +99,7 @@ src/
       Patch/           # Suggested fixes read as unified diffs
       Report/          # One renderer per output format + templates
       SelfUpdate/      # self-update and release channels
+  CompositionRoot/     # The object graph both hosts wire (CoreCompositionRoot, its registrars, the host loader of the standalone binary)
   Command/             # audit:run (alias audit), audit:diff, audit:trend, audit:baseline, auth:*, init, doctor, self-update, mcp:serve: thin commands + their collaborators
   Standalone/          # The standalone binary: application, container, bridge-tree loading
   SymfonySecurityAuditorBundle.php

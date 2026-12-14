@@ -24,7 +24,11 @@ use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditExecutionConfigurationException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidRateLimitConfigurationException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingCliAgentBridgeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\NonLocalPlatformEndpointException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\TypedNodeEnvPlaceholderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Standalone\Exception\AmbiguousPlatformException;
@@ -58,6 +62,10 @@ final class CodexPlatformTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -83,6 +91,10 @@ final class CodexPlatformTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[DataProvider('variablesThatBillInPlaceOfTheSubscription')]
     #[RunInSeparateProcess]
@@ -102,6 +114,10 @@ final class CodexPlatformTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -118,6 +134,10 @@ final class CodexPlatformTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -137,6 +157,10 @@ final class CodexPlatformTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -156,6 +180,10 @@ final class CodexPlatformTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -172,6 +200,10 @@ final class CodexPlatformTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -194,6 +226,10 @@ final class CodexPlatformTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     private function invoke(array $options, array $settings = []): string
     {
@@ -211,6 +247,10 @@ final class CodexPlatformTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     private function container(array $settings = []): ContainerBuilder
     {

@@ -73,6 +73,7 @@ src/
 │       ├── Patch/         # Reads suggested fixes as unified diffs
 │       ├── Ollama/        # Lists the models a local Ollama has pulled
 │       └── Bridge/, SelfUpdate/  # Standalone binary: provider bridges, self-update
+├── CompositionRoot/       # The object graph every host wires: registrars, host loader
 ├── Command/               # Console commands and their collaborators
 ├── Standalone/            # The standalone binary's application and container
 └── SymfonySecurityAuditorBundle.php
@@ -119,7 +120,7 @@ graph LR
 - The Symfony source and YAML parsers in `Infrastructure/Scan/`.
 - The container-building classes in `Infrastructure/Config/`.
 
-The rest of `Infrastructure` may not depend on `SymfonyProfile`. The audit engine, the LLM client, the caches, the renderers and the scanners thus stay reusable for a non-Symfony target. `Command`, the bundle class and `Standalone/` wire the Symfony profile in. `deptrac.yaml` lists the exact classes.
+The rest of `Infrastructure` may not depend on `SymfonyProfile`. The audit engine, the LLM client, the caches, the renderers and the scanners thus stay reusable for a non-Symfony target. `Command`, `CompositionRoot/`, the bundle class and `Standalone/` wire the Symfony profile in. `deptrac.yaml` lists the exact classes.
 
 ## Data Flow
 
@@ -395,13 +396,15 @@ One class per `--format`, each implementing `ReportRendererInterface` (`format()
 
 ## Bundle Wiring
 
-`SymfonySecurityAuditorBundle` extends `AbstractBundle`. `configure()` defines the `symfony_security_auditor` tree (see [Bundle Configuration](configuration.md#bundle-configuration)). `loadExtension()` imports `config/services.php` and registers the LLM clients:
+`SymfonySecurityAuditorBundle` extends `AbstractBundle`. `configure()` defines the `symfony_security_auditor` tree (see [Bundle Configuration](configuration.md#bundle-configuration)). `loadExtension()` hands the object graph to `CoreCompositionRoot` (`src/CompositionRoot/`). It imports `config/services.php`, registers the container parameters, then runs one `ServiceRegistrarInterface` per conditional concern (`Registrar/`), among them the LLM clients:
 
 - `security_auditor.attacker_client` on `attacker_model`, else `model`.
 - `security_auditor.reviewer_client` on `reviewer_model`, else `model`.
 - `security_auditor.cheap_attacker_client` with `audit.escalation.enabled`, on `audit.escalation.cheap_model`, else the reviewer model.
 
 `LLMClientInterface` is an alias of the attacker client. Each cache port points at its filesystem cache when `cache.enabled` is on, at its null twin otherwise. Autoconfiguration tags every `StageInterface` service `symfony_security_auditor.pipeline_stage`. The resolved settings are exposed as `symfony_security_auditor.*` container parameters.
+
+Adding a conditional wiring concern adds a registrar, not a branch. The standalone binary reaches the same `CoreCompositionRoot` through `HostCompositionRootLoader`, which runs the configuration tree over the raw configuration without instantiating the bundle.
 
 The model names must exist on the platform `config/packages/ai.yaml` configures. The auditor needs no agent entry there.
 

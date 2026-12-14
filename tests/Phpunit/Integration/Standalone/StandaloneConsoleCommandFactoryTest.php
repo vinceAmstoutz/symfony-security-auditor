@@ -24,7 +24,11 @@ use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditExecutionConfigurationException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidRateLimitConfigurationException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingCliAgentBridgeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\NonLocalPlatformEndpointException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\TypedNodeEnvPlaceholderException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
@@ -62,6 +66,10 @@ final class StandaloneConsoleCommandFactoryTest extends TestCase
      * @throws UnresolvableAuditCommandException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -85,6 +93,10 @@ final class StandaloneConsoleCommandFactoryTest extends TestCase
      * @throws UnresolvableAuditCommandException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -110,6 +122,10 @@ final class StandaloneConsoleCommandFactoryTest extends TestCase
      * @throws UnresolvableMcpServeCommandException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -130,6 +146,10 @@ final class StandaloneConsoleCommandFactoryTest extends TestCase
      * @throws UnresolvableAuditCommandException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -147,6 +167,10 @@ final class StandaloneConsoleCommandFactoryTest extends TestCase
      * @throws UnresolvableMcpServeCommandException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -164,6 +188,10 @@ final class StandaloneConsoleCommandFactoryTest extends TestCase
      * @throws UnresolvableAuditCommandException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
@@ -219,6 +247,10 @@ final class StandaloneConsoleCommandFactoryTest extends TestCase
      * @throws UnknownPlatformProviderException
      * @throws NonLocalPlatformEndpointException
      * @throws ProviderBridgeException
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     * @throws MissingCliAgentBridgeException
+     * @throws TypedNodeEnvPlaceholderException
      */
     private function containerBuilder(): ContainerBuilder
     {
