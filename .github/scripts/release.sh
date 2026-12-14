@@ -20,13 +20,14 @@ LC_ALL=C
 export LC_ALL
 
 scripts_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+. "$scripts_dir/repository.sh"
 
 command=${1:-}
 version=${2:-}
 codename=${3:-}
 status=0
 
-releases_url='https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag'
+releases_url="https://github.com/$repository/releases/tag"
 pinned_files='resources/schema.json README.md docs/ci.md docs/versioning.md'
 pin_pattern='symfony-security-auditor[@/][0-9]+\.[0-9]+\.[0-9]+'
 

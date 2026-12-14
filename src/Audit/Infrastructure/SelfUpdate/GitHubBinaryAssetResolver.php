@@ -23,8 +23,6 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\Excepti
  */
 final readonly class GitHubBinaryAssetResolver
 {
-    private const string REPOSITORY = 'vinceAmstoutz/symfony-security-auditor';
-
     private const string BINARY_NAME = 'symfony-security-auditor';
 
     private const string DOWNLOAD_URL_TEMPLATE = 'https://github.com/%s/releases/download/%s/%s';
@@ -49,7 +47,7 @@ final readonly class GitHubBinaryAssetResolver
     public function resolve(string $version): GitHubBinaryAsset
     {
         $assetName = \sprintf('%s-%s-%s', self::BINARY_NAME, $this->osSlug(), $this->architectureSlug());
-        $downloadUrl = \sprintf(self::DOWNLOAD_URL_TEMPLATE, self::REPOSITORY, $version, $assetName);
+        $downloadUrl = \sprintf(self::DOWNLOAD_URL_TEMPLATE, GitHubRepository::PATH, $version, $assetName);
 
         return new GitHubBinaryAsset($assetName, $downloadUrl, \sprintf('%s.sha256', $downloadUrl));
     }

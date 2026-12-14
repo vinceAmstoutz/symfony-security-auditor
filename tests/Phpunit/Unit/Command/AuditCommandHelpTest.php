@@ -19,6 +19,7 @@ use ReflectionClass;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\GitHubRepository;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommandHelp;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\OutputFormat;
@@ -104,6 +105,11 @@ final class AuditCommandHelpTest extends TestCase
     public function test_the_bundle_help_names_the_bundle_configuration_file(): void
     {
         self::assertStringContainsString(self::BUNDLE_CONFIGURATION, AuditCommandHelp::HELP);
+    }
+
+    public function test_the_docs_link_points_at_the_repository_the_releases_come_from(): void
+    {
+        self::assertStringContainsString(\sprintf('Docs: <info>https://github.com/%s/tree/main/docs</info>', GitHubRepository::PATH), AuditCommandHelp::HELP);
     }
 
     public function test_the_standalone_help_names_the_standalone_configuration_files_instead(): void

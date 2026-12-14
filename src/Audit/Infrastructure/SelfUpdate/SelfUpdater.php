@@ -34,11 +34,11 @@ use function Symfony\Component\String\u;
  */
 final readonly class SelfUpdater implements SelfUpdaterInterface
 {
-    private const string LATEST_RELEASE_API_URL = 'https://api.github.com/repos/vinceAmstoutz/symfony-security-auditor/releases/latest';
+    private const string LATEST_RELEASE_API_URL_TEMPLATE = 'https://api.github.com/repos/%s/releases/latest';
 
     private const string SNAPSHOT_TAG = 'snapshot';
 
-    private const string SNAPSHOT_RELEASE_API_URL = 'https://api.github.com/repos/vinceAmstoutz/symfony-security-auditor/releases/tags/snapshot';
+    private const string SNAPSHOT_RELEASE_API_URL_TEMPLATE = 'https://api.github.com/repos/%s/releases/tags/snapshot';
 
     public function __construct(
         private ReleaseClientInterface $releaseClient,
@@ -107,9 +107,10 @@ final readonly class SelfUpdater implements SelfUpdaterInterface
      */
     private function latestRelease(): array
     {
-        $latestTag = $this->releaseField(self::LATEST_RELEASE_API_URL, 'tag_name');
+        $url = \sprintf(self::LATEST_RELEASE_API_URL_TEMPLATE, GitHubRepository::PATH);
+        $latestTag = $this->releaseField($url, 'tag_name');
         if (!ReleaseTag::isValid($latestTag)) {
-            throw SelfUpdateFailedException::forUnresolvableLatestVersion(self::LATEST_RELEASE_API_URL);
+            throw SelfUpdateFailedException::forUnresolvableLatestVersion($url);
         }
 
         return [$latestTag, u($latestTag)->trimPrefix(['v', 'V'])->toString()];
@@ -120,9 +121,10 @@ final readonly class SelfUpdater implements SelfUpdaterInterface
      */
     private function snapshotVersion(): string
     {
-        $snapshotVersion = $this->releaseField(self::SNAPSHOT_RELEASE_API_URL, 'name');
+        $url = \sprintf(self::SNAPSHOT_RELEASE_API_URL_TEMPLATE, GitHubRepository::PATH);
+        $snapshotVersion = $this->releaseField($url, 'name');
         if (!SnapshotVersion::isValid($snapshotVersion)) {
-            throw SelfUpdateFailedException::forUnresolvableLatestVersion(self::SNAPSHOT_RELEASE_API_URL);
+            throw SelfUpdateFailedException::forUnresolvableLatestVersion($url);
         }
 
         return $snapshotVersion;

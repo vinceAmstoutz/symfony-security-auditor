@@ -19,6 +19,8 @@ set -eu
 LC_ALL=C
 export LC_ALL
 
+. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/repository.sh"
+
 file=${1:-CHANGELOG.md}
 
 if [ ! -f "$file" ]; then
@@ -27,7 +29,7 @@ if [ ! -f "$file" ]; then
 fi
 
 status=0
-tr -d '\r' <"$file" | awk -v file="$file" -v require_all="${CHANGELOG_REQUIRE_LINKS:-}" '
+tr -d '\r' <"$file" | awk -v file="$file" -v repository="$repository" -v require_all="${CHANGELOG_REQUIRE_LINKS:-}" '
 function escape(text) {
   gsub(/%/, "%25", text)
   return text
@@ -79,14 +81,17 @@ function check_bullet(line,   mentions_advisory) {
     fail("An entry citing a CVE or GHSA id belongs under \"Security 🔒\", not under \"" current "\".")
   }
   if (line !~ linked && (require_all == "all" || release != "[Unreleased]")) {
-    fail("An entry in " release " ends with the pull request that shipped it, as ([#123](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/123)), or with its commit when it had no pull request.")
+    fail("An entry in " release " ends with the pull request that shipped it, as ([#123](https://github.com/" repository "/pull/123)), or with its commit when it had no pull request.")
   }
 }
 
 BEGIN {
   section_count = split("New Features ✨|Security 🔒|Breaking Changes 💥|Deprecations 💀|Bugfixes 🐛|Performance Improvements 🚀|Core 🧱", sections, "|")
-  pull = "\\[#[0-9]+\\]\\(https://github\\.com/vinceAmstoutz/symfony-security-auditor/pull/[0-9]+\\)"
-  commit = "\\[`[0-9a-f]+`\\]\\(https://github\\.com/vinceAmstoutz/symfony-security-auditor/commit/[0-9a-f]+\\)"
+  repository_pattern = repository
+  gsub(/[.]/, "[.]", repository_pattern)
+  repository_url = "https://github[.]com/" repository_pattern
+  pull = "\\[#[0-9]+\\]\\(" repository_url "/pull/[0-9]+\\)"
+  commit = "\\[`[0-9a-f]+`\\]\\(" repository_url "/commit/[0-9a-f]+\\)"
   reference = "(" pull "|" commit ")"
   linked = " \\(" reference "(, " reference ")*\\)$"
   advisory = "(CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]+|GHSA-[0-9a-z][0-9a-z][0-9a-z][0-9a-z]-[0-9a-z][0-9a-z][0-9a-z][0-9a-z]-[0-9a-z][0-9a-z][0-9a-z][0-9a-z])"

@@ -15,6 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Command;
 
 use Override;
 use Symfony\Component\Console\Output\OutputInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\GitHubRepository;
 
 /**
  * The product identity banner.
@@ -32,8 +33,6 @@ final readonly class ConsoleBanner implements ConsoleBannerInterface
     private const string WORDMARK_TAIL = 'AUDITOR';
 
     private const string TAGLINE = 'Symfony - multi-agent LLM audit';
-
-    private const string HOMEPAGE = 'https://github.com/vinceAmstoutz/symfony-security-auditor';
 
     /** Sampled from the circular bug glyph in `assets/banner.webp`. */
     private const string BANNER_PINK = '#e71c55';
@@ -61,7 +60,7 @@ final readonly class ConsoleBanner implements ConsoleBannerInterface
                 self::WORDMARK_TAIL,
             ),
             $this->alignedUnderWordmark($markedLead, self::TAGLINE),
-            $this->alignedUnderWordmark($markedLead, \sprintf('<fg=gray>%s</>', self::HOMEPAGE)),
+            $this->alignedUnderWordmark($markedLead, \sprintf('<fg=gray>https://github.com/%s</>', GitHubRepository::PATH)),
             '',
         ]);
     }
