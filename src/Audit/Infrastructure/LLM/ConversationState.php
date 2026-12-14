@@ -108,13 +108,8 @@ final readonly class ConversationState
 
     public function withMessages(MessageInterface ...$messages): self
     {
-        $messageBag = $this->bag;
-        foreach ($messages as $message) {
-            $messageBag = $messageBag->with($message);
-        }
-
         return new self(
-            $messageBag,
+            $this->bag->merge(new MessageBag(...$messages)),
             $this->options,
             $this->input,
             $this->output,

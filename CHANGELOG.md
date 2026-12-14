@@ -25,6 +25,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 - `bin/castor eval --write-baseline` records detection quality and a later `bin/castor eval` fails on any drift from it; a test pins the JSON and SARIF report schemas ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
 - PHPStan fails on a docblock with more than 8 lines of prose ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
 - The bundle and the standalone binary wire the auditor through one composition root, so a host builds the container without instantiating the bundle ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
+- The tool loops extend a conversation through `MessageBag::merge()` instead of `add()`, which symfony/ai 1.0 removes ([#800](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/800))
 
 ## [1.24.0] — 2026-12-12 — Horizon
 
