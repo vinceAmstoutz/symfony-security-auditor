@@ -59,7 +59,7 @@ final readonly class RetryingPlatformInvoker
         private DegradedAnswerBooker $degradedAnswerBooker,
         private ?BudgetTracker $budgetTracker,
         private SuggestedWaitParser $suggestedWaitParser = new SuggestedWaitParser(),
-        private OutputCapRaise $outputCapRaise = new OutputCapRaise(),
+        private OutputCapRaiseDecision $outputCapRaiseDecision = new OutputCapRaiseDecision(),
     ) {}
 
     /**
@@ -114,7 +114,7 @@ final readonly class RetryingPlatformInvoker
      */
     public function conversationWithARaisedCap(Throwable $throwable, ConversationState $conversationState): ?ConversationState
     {
-        $raisedOptions = $conversationState->capRaised ? null : $this->optionsWithARaisedCap($throwable, $conversationState->options);
+        $raisedOptions = $this->optionsWithARaisedCap($throwable, $conversationState->options, $conversationState->capRaised);
 
         return null === $raisedOptions ? null : $conversationState->withRaisedCap($raisedOptions);
     }
@@ -159,7 +159,7 @@ final readonly class RetryingPlatformInvoker
             } catch (Throwable $throwable) {
                 $failure = $this->explainedFailure($throwable, $deferredResult, $attempt >= $maxAttempts);
                 $this->degradedAnswerBooker->bookFailedCall($failure, $deferredResult, $estimatedInputTokens);
-                $raisedCapOptions = $this->firstRaiseOptions($failure, $options, $cutFailure);
+                $raisedCapOptions = $this->optionsWithARaisedCap($failure, $options, null !== $cutFailure);
                 if (null !== $raisedCapOptions) {
                     $options = $raisedCapOptions;
                     $raisedOptions = $raisedCapOptions;
@@ -191,8 +191,8 @@ final readonly class RetryingPlatformInvoker
     }
 
     /**
-     * Returns the raised options for a cut tool call of a request whose cap
-     * has not been raised yet.
+     * Returns the options that ask again with a higher cap when the decision
+     * raises it, after checking the budget and warning.
      *
      * @param array<string, mixed> $options
      *
@@ -200,28 +200,9 @@ final readonly class RetryingPlatformInvoker
      *
      * @throws BudgetExceededException
      */
-    private function firstRaiseOptions(Throwable $failure, array $options, Throwable|false|null $cutFailure): ?array
+    private function optionsWithARaisedCap(Throwable $throwable, array $options, bool $capRaised): ?array
     {
-        return null === $cutFailure ? $this->optionsWithARaisedCap($failure, $options) : null;
-    }
-
-    /**
-     * Returns the options that ask again with a higher cap for a tool call
-     * the output cap cut off.
-     *
-     * @param array<string, mixed> $options
-     *
-     * @return array<string, mixed>|null
-     *
-     * @throws BudgetExceededException
-     */
-    private function optionsWithARaisedCap(Throwable $throwable, array $options): ?array
-    {
-        if (!$this->transientFailureClassifier->isToolCallCutByTheOutputCap($throwable)) {
-            return null;
-        }
-
-        $raisedOptions = $this->outputCapRaise->raised($options);
+        $raisedOptions = $this->outputCapRaiseDecision->raisedOptions($this->transientFailureClassifier->isToolCallCutByTheOutputCap($throwable), $options, $capRaised);
         if (null !== $raisedOptions) {
             $this->budgetTracker?->assertWithinBudget();
             $this->logger->warning('LLM tool call cut off by the output token cap, asking again with a higher cap', [
