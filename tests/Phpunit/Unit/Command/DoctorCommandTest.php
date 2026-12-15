@@ -117,6 +117,15 @@ final class DoctorCommandTest extends TestCase
         self::assertSame(Command::FAILURE, $commandTester->execute(['--check-connection' => true]));
     }
 
+    public function test_it_points_to_the_upgrade_guide_of_the_next_stable_release(): void
+    {
+        $commandTester = $this->commandTester();
+
+        $commandTester->execute([]);
+
+        self::assertStringContainsString('[INFO] Next release: the next stable release is 2.0. How to upgrade: https://github.com/vinceAmstoutz/symfony-security-auditor/blob/main/UPGRADE-2.0.md', $commandTester->getDisplay());
+    }
+
     public function test_it_sends_no_request_without_the_check_connection_option(): void
     {
         $environmentDoctor = self::createStub(EnvironmentDoctorInterface::class);

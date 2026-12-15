@@ -6,9 +6,13 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+### New Features ✨
+
+- `doctor` ends with one line saying the next stable release is 2.0 and linking to its upgrade guide ([#805](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/805))
+
 ### Deprecations 💀
 
-- The next stable release is 2.0: the standalone binary upgrades with `self-update`, a bundle user changes code only when overriding a service or implementing one of its interfaces; [`UPGRADE-2.0.md`](UPGRADE-2.0.md) lists every change
+- The next stable release is 2.0: the standalone binary upgrades with `self-update`, a bundle user changes code only when overriding a service or implementing one of its interfaces; [`UPGRADE-2.0.md`](UPGRADE-2.0.md) lists every change ([#805](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/805))
 
 ## [1.24.0] — 2026-12-12 — Horizon
 
