@@ -1,8 +1,22 @@
 # Upgrading to 2.0
 
-Every change below is breaking. None of them requires a code change unless you implement one of this bundle's PHP interfaces or gate CI on an exit code: most projects only need to re-read the two default flips.
+> [!NOTE]
+>
+> 2.0 is in development on the [`2.x` branch](https://github.com/vinceAmstoutz/symfony-security-auditor/tree/2.x) and will be the next stable release after 1.25. This guide lists every breaking change known so far and grows until 2.0 ships.
 
 Full detail for each item is in [`CHANGELOG.md`](CHANGELOG.md). The policy these changes follow is in [`docs/versioning.md`](docs/versioning.md).
+
+## Standalone binary
+
+Most users have nothing to change:
+
+1. Run `self-update` once 2.0 is released.
+2. If CI gates on the audit, read [`audit.fail_on` now defaults to `high`](#auditfail_on-now-defaults-to-high) and [Exit code `4`](#exit-code-4-the-audit-produced-no-verdict).
+3. If your configuration still sets `cache.prompt_caching`, delete it ([details](#cacheprompt_caching-is-removed)).
+
+## Symfony bundle
+
+Raise the constraint to `^2.0` in `composer.json` and run `composer update vinceamstoutz/symfony-security-auditor`. Then check the same three points as the standalone binary. The [PHP API](#php-api) changes matter only if you override a service or implement one of the bundle's interfaces.
 
 ## At a glance
 
@@ -12,10 +26,10 @@ Full detail for each item is in [`CHANGELOG.md`](CHANGELOG.md). The policy these
 | `max_output_tokens` defaults to `8192` | No |
 | `cache.prompt_caching` removed | Yes, if the key is still in your configuration |
 | Exit code `4` when the audit produced no verdict | Only if CI branches on `1` |
-| `*::create()` factories removed | Only if you call them |
-| `PricingProviderInterface` widened | Only if you implement it |
-| Eight Domain ports now `@internal` | Only if you implement one |
-| Batch client signatures take value objects | Only if you implement a batch-capable client |
+| `*::create()` factories removed | Bundle only: if you call them |
+| `PricingProviderInterface` widened | Bundle only: if you implement it |
+| Eight Domain ports now `@internal` | Bundle only: if you implement one |
+| Batch client signatures take value objects | Bundle only: if you implement a batch-capable client |
 
 ## Configuration
 
