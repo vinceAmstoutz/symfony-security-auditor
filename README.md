@@ -4,6 +4,10 @@
 
 AI-powered, multi-agent security auditor for Symfony applications. An adversarial **Attacker ⚔ Reviewer** loop catches the application-level flaws SAST tools miss. Provider-agnostic via [`symfony/ai`](https://symfony.com/doc/current/ai/index.html).
 
+> [!IMPORTANT]
+>
+> The next stable release is **2.0**. The standalone binary upgrades with `self-update`; a bundle user changes code only when overriding a service or implementing one of its interfaces. See [`UPGRADE-2.0.md`](UPGRADE-2.0.md).
+
 ![Symfony Security Auditor](assets/banner.webp?raw=true)
 
 > [!NOTE]

@@ -6,6 +6,10 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+### Deprecations 💀
+
+- The next stable release is 2.0: the standalone binary upgrades with `self-update`, a bundle user changes code only when overriding a service or implementing one of its interfaces; [`UPGRADE-2.0.md`](UPGRADE-2.0.md) lists every change
+
 ## [1.24.0] — 2026-12-12 — Horizon
 
 ### New Features ✨
