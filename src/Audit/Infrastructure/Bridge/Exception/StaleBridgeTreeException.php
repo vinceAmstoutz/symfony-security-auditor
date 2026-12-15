@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\Exception;
 
 use RuntimeException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\ReleasedBinary;
 
 /** @internal not part of the BC promise, see docs/versioning.md */
 final class StaleBridgeTreeException extends RuntimeException
@@ -21,11 +22,12 @@ final class StaleBridgeTreeException extends RuntimeException
     public static function forTree(string $directory, string $treeVersion, string $bundledVersion, ?string $provider): self
     {
         return new self(\sprintf(
-            'The provider bridge under "%1$s" was installed for symfony/ai-platform %2$s, but this binary bundles %3$s: loaded, its classes would replace the bundled ones and fail every LLM call, so the binary leaves it unloaded. Rebuild it with "symfony-security-auditor init --provider=%4$s --force" — init rewrites config.yaml, so give it your model and connection options again.',
+            'The provider bridge under "%1$s" was installed for symfony/ai-platform %2$s, but this binary bundles %3$s: loaded, its classes would replace the bundled ones and fail every LLM call, so the binary leaves it unloaded. Rebuild it with "%5$s init --provider=%4$s --force" — init rewrites config.yaml, so give it your model and connection options again.',
             $directory,
             $treeVersion,
             $bundledVersion,
             $provider ?? '<platform>',
+            ReleasedBinary::NAME,
         ));
     }
 }

@@ -17,6 +17,7 @@ use RuntimeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ComposerBridgeInstaller;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CompoundPlatforms;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\InstanceKeyedPlatforms;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\ReleasedBinary;
 
 /**
  * Replaces the "composer require" advice `AiBundle` gives for a missing bridge
@@ -49,10 +50,11 @@ final class ProviderBridgeException extends RuntimeException
         $provider = \in_array($platform, InstanceKeyedPlatforms::NAMES, true) ? \sprintf('%s.<instance>', $platform) : $platform;
 
         return new self(\sprintf(
-            'The "%1$s" provider bridge (symfony/ai-%2$s-platform) is not installed under the standalone data directory. Run "symfony-security-auditor init --provider=%3$s" to download it; a "composer require" in the audited project does not help, the binary never loads that project\'s vendor directory.',
+            'The "%1$s" provider bridge (symfony/ai-%2$s-platform) is not installed under the standalone data directory. Run "%4$s init --provider=%3$s" to download it; a "composer require" in the audited project does not help, the binary never loads that project\'s vendor directory.',
             $platform,
             $matches[1],
             $provider,
+            ReleasedBinary::NAME,
         ));
     }
 }
