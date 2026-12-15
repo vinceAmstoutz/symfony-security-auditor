@@ -15,6 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\Report;
 
 use PHPUnit\Framework\TestCase;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportPackage;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\GitHubRepository;
 
 final class ReportPackageTest extends TestCase
 {
@@ -23,5 +24,10 @@ final class ReportPackageTest extends TestCase
         $reportPackage = new ReportPackage('vinceamstoutz/not-a-real-package');
 
         self::assertSame(ReportPackage::UNKNOWN_VERSION, $reportPackage->version());
+    }
+
+    public function test_the_homepage_is_the_repository_the_releases_come_from_whatever_the_owner_case(): void
+    {
+        self::assertEqualsIgnoringCase(ReportPackage::HOMEPAGE_URL, \sprintf('https://github.com/%s', GitHubRepository::PATH));
     }
 }

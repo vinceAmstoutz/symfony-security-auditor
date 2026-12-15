@@ -31,7 +31,7 @@ final readonly class ThrottledUpdateAvailabilityNotifier implements UpdateAvaila
 
     private const string RELEASE_VERSION_PATTERN = '/^\d+\.\d+\.\d+/';
 
-    private const string NOTICE_TEMPLATE = 'A new version (%s) is available. Run "symfony-security-auditor self-update" to upgrade.';
+    private const string NOTICE_TEMPLATE = 'A new version (%s) is available. Run "%s self-update" to upgrade.';
 
     public function __construct(
         private SelfUpdaterInterface $selfUpdater,
@@ -53,7 +53,7 @@ final readonly class ThrottledUpdateAvailabilityNotifier implements UpdateAvaila
             return null;
         }
 
-        return \sprintf(self::NOTICE_TEMPLATE, $latestVersion);
+        return \sprintf(self::NOTICE_TEMPLATE, $latestVersion, ReleasedBinary::NAME);
     }
 
     private function latestVersion(string $currentVersion): string

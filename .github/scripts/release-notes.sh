@@ -24,9 +24,11 @@ set -eu
 LC_ALL=C
 export LC_ALL
 
+. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/repository.sh"
+
 version=${1:-}
 file=${2:-CHANGELOG.md}
-repo=${REPO:-vinceAmstoutz/symfony-security-auditor}
+repo=${REPO:-$repository}
 previous=${PREVIOUS_TAG:-}
 credit=${CREDIT_AUTHORS:-1}
 
