@@ -18,6 +18,7 @@ use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 use VinceAmstoutz\SymfonySecurityAuditor\Tooling\Eval\ClassScore;
 use VinceAmstoutz\SymfonySecurityAuditor\Tooling\Eval\EvalBaseline;
 use VinceAmstoutz\SymfonySecurityAuditor\Tooling\Eval\EvalReport;
@@ -25,6 +26,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Tooling\Eval\Exception\InvalidEvalBasel
 
 final class EvalBaselineTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private string $tmpDir;
 
     #[Override]
@@ -118,7 +121,7 @@ final class EvalBaselineTest extends TestCase
     public function test_a_missing_file_is_rejected(): void
     {
         $this->expectException(InvalidEvalBaselineException::class);
-        $this->expectExceptionMessage('does not exist or is not readable');
+        $this->expectExceptionMessageContaining('does not exist or is not readable');
 
         EvalBaseline::fromFile($this->tmpDir.'/absent.json');
     }
@@ -133,7 +136,7 @@ final class EvalBaselineTest extends TestCase
         file_put_contents($path, $contents);
 
         $this->expectException(InvalidEvalBaselineException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageContaining($expectedMessage);
 
         EvalBaseline::fromFile($path);
     }
