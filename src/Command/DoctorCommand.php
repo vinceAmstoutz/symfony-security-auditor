@@ -28,6 +28,8 @@ final readonly class DoctorCommand
 
     private const string CONNECTION_CHECK = 'Connection';
 
+    private const string NEXT_RELEASE_NOTICE = '<fg=cyan>[INFO]</> Next release: the next stable release is 2.0. How to upgrade: https://github.com/vinceAmstoutz/symfony-security-auditor/blob/main/UPGRADE-2.0.md';
+
     public function __construct(
         private EnvironmentDoctorInterface $environmentDoctor,
         private ConnectionCheckInterface $connectionCheck,
@@ -45,6 +47,8 @@ final readonly class DoctorCommand
         foreach ($results as $result) {
             $this->render($symfonyStyle, $result);
         }
+
+        $symfonyStyle->writeln(self::NEXT_RELEASE_NOTICE);
 
         return $this->containsFailure($results) ? Command::FAILURE : Command::SUCCESS;
     }
