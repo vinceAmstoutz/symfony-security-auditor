@@ -268,7 +268,7 @@ jobs:
             --log-junit=build/coverage/junit.xml \
 
       - name: Upload coverage to Codecov
-        if: matrix.php == '8.3' && matrix.symfony == '7.4'
+        if: ${{ !cancelled() && matrix.php == '8.6' && matrix.symfony == '8.2' && hashFiles('build/coverage/clover.xml') != '' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: build/coverage/clover.xml
