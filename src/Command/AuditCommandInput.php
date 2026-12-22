@@ -20,6 +20,7 @@ use Symfony\Component\String\AbstractString;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Scan\PathText;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\RiskLevel;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\ConflictingCommandOptionsException;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\NonNumericMinScoreException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\WorkingDirectoryUnavailableException;
 
 use function Symfony\Component\String\u;
@@ -78,6 +79,8 @@ final class AuditCommandInput
     public ?RiskLevel $failOn = null;
 
     #[Option(description: 'Exit 1 below this score, 0-100 (overrides audit.min_score)', name: 'min-score')]
+    public ?string $givenMinScore = null;
+
     public ?int $minScore = null;
 
     #[Option(description: 'Exit 3 when some file could not be fully analyzed', name: 'fail-on-incomplete')]
@@ -88,10 +91,12 @@ final class AuditCommandInput
     /**
      * Fills each flag the command line left unset from its `audit.*` key. An
      * empty `audit.output` prints the report, as an unset one does.
+     *
+     * @throws NonNumericMinScoreException
      */
     public function applyDefaults(AuditCommandDefaults $auditCommandDefaults): void
     {
-        $this->minScore ??= $auditCommandDefaults->minScore;
+        $this->minScore = $this->wholeGivenMinScore() ?? $auditCommandDefaults->minScore;
         $this->failOnIncompleteFromConfiguration = null === $this->failOnIncomplete;
         $this->failOnIncomplete ??= $auditCommandDefaults->failOnIncomplete;
         $this->output ??= $this->noOutput || $this->dryRun || '' === $auditCommandDefaults->output ? null : $auditCommandDefaults->output;
@@ -214,6 +219,24 @@ final class AuditCommandInput
         if ($this->showScanned) {
             throw ConflictingCommandOptionsException::forGenerateBaselineWithPreviewFlag('--show-scanned');
         }
+    }
+
+    /**
+     * Returns the whole part of the `--min-score` given, null when none was.
+     *
+     * @throws NonNumericMinScoreException
+     */
+    private function wholeGivenMinScore(): ?int
+    {
+        if (null === $this->givenMinScore) {
+            return null;
+        }
+
+        if (!is_numeric($this->givenMinScore)) {
+            throw NonNumericMinScoreException::forValue($this->givenMinScore);
+        }
+
+        return (int) $this->givenMinScore;
     }
 
     /**
