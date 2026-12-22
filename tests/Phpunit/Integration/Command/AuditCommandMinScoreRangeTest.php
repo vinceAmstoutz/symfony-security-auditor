@@ -17,6 +17,7 @@ use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\Chunking\FileChunker;
@@ -41,6 +42,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineProcessor;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\FindingTypeFilter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\ReportWriter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuard;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
 
 /**
  * A `--min-score` outside the 0 to 100 range of the normalized score runs the
@@ -49,6 +51,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\UnpricedModelBudgetGuard;
  */
 final class AuditCommandMinScoreRangeTest extends TestCase
 {
+    use ExpectsExceptionMessageTrait;
+
     private string $fixtureDir;
 
     #[Override]
@@ -107,6 +111,18 @@ final class AuditCommandMinScoreRangeTest extends TestCase
     {
         yield 'the floor' => ['0'];
         yield 'the ceiling' => ['100'];
+        yield 'a fractional score' => ['81.5'];
+    }
+
+    public function test_a_min_score_that_is_not_a_number_is_refused_before_the_audit_runs(): void
+    {
+        $pipeline = $this->createMock(PipelineInterface::class);
+        $pipeline->expects(self::never())->method('process');
+
+        $this->expectException(InvalidOptionException::class);
+        $this->expectExceptionMessageContaining('The value "abc" is not valid for the "min-score" option. Expected a value of type "int".');
+
+        $this->makeCommandTester($pipeline)->execute(['project-path' => $this->fixtureDir, '--min-score' => 'abc']);
     }
 
     private function makeCommandTester(PipelineInterface $pipeline): CommandTester
