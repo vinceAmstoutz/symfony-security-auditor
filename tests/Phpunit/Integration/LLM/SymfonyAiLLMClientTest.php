@@ -2709,6 +2709,33 @@ final class SymfonyAiLLMClientTest extends TestCase
     }
 
     /**
+     * A TLS record that fails its integrity check ends the connection, not
+     * the endpoint: the call is retried on a fresh connection.
+     *
+     * @throws InvalidRetryConfigurationException
+     * @throws BudgetExceededException
+     * @throws MissingAiPlatformException
+     * @throws TransientLLMFailureException
+     * @throws NonTransientLLMFailureException
+     * @throws InvalidTokenUsageException
+     * @throws NegativeTokenCountException
+     * @throws LLMRequestTooLargeException
+     */
+    public function test_complete_recovers_when_a_tls_record_fails_its_integrity_check_mid_read(): void
+    {
+        $platform = $this->flakyPlatform([
+            new RuntimeException('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A0003FC:SSL routines::sslv3 alert bad record mac, errno 0 for "https://llm-gateway.loc/v1/chat/completions".'),
+            new TextResult('recovered'),
+        ]);
+        $symfonyAiLLMClient = new SymfonyAiLLMClient(
+            new PlatformBinding($platform, 'm', new NullLogger()),
+            platformResilienceConfig: new PlatformResilienceConfig(retryPolicy: new RetryPolicy(new BackoffSchedule(maxAttempts: 3, initialDelayMs: 10, backoffMultiplier: 2.0, jitterRatio: 0.0), jitterSource: static fn (): float => 0.5), transientFailureClassifier: new TransientFailureClassifier(), sleeper: new FakeSleeper()),
+        );
+
+        self::assertSame('recovered', $symfonyAiLLMClient->complete('sys', 'usr')->content());
+    }
+
+    /**
      * @throws InvalidRetryConfigurationException
      * @throws BudgetExceededException
      * @throws MissingAiPlatformException

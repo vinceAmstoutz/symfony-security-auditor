@@ -312,6 +312,27 @@ final class SymfonyAiLLMClientDegradedOutcomeTest extends TestCase
      * @throws InvalidRetryConfigurationException
      * @throws InvalidToolRegistryException
      */
+    public function test_complete_with_tools_retries_a_call_whose_tls_record_failed_its_integrity_check(): void
+    {
+        $scriptedTokenUsagePlatform = new ScriptedTokenUsagePlatform([
+            new RuntimeException('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A0003FC:SSL routines::sslv3 alert bad record mac, errno 0 for "https://llm-gateway.loc/v1/chat/completions".'),
+            new TextResult('[]'),
+        ], []);
+
+        $llmResponse = $this->client($scriptedTokenUsagePlatform, new NullLogger())->completeWithTools('sys', 'usr', StructuredVulnerabilityCollectionSession::begin(new RecordVulnerabilityToolFactory(), new NullLogger(), [])->toolRegistry, 3);
+
+        self::assertSame('[]', $llmResponse->content());
+        self::assertSame(2, $scriptedTokenUsagePlatform->invocations);
+    }
+
+    /**
+     * @throws BudgetExceededException
+     * @throws InvalidTokenUsageException
+     * @throws LLMProviderException
+     * @throws NegativeTokenCountException
+     * @throws InvalidRetryConfigurationException
+     * @throws InvalidToolRegistryException
+     */
     public function test_complete_with_tools_ends_a_conversation_cut_off_by_the_output_limit_as_a_length_response(): void
     {
         $scriptedTokenUsagePlatform = new ScriptedTokenUsagePlatform([
