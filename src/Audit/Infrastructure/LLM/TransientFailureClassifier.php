@@ -62,6 +62,7 @@ final readonly class TransientFailureClassifier
     private const array CONNECTION_CUT_HINTS = [
         'unexpected eof while reading',
         'eof occurred in violation of protocol',
+        'bad record mac',
         'ssl_error_syscall',
         'recv failure',
         'failure when receiving data from the peer',

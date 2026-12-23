@@ -202,7 +202,7 @@ A tool conversation that outgrows the window after tool results (`Tool-using con
 
 ### `OpenSSL SSL_read: … unexpected eof while reading` / `Transfer closed with … bytes remaining to read` / `cURL error 56`
 
-The endpoint closed the connection mid-answer. The call is retried on a fresh connection (`audit.retry.max_attempts`, default `3`), as are curl's other wordings: `Transfer closed with outstanding read data remaining`, `Failure when receiving data from the peer`, `OpenSSL SSL_read: SSL_ERROR_SYSCALL, errno 0`, `HTTP/2 stream 1 was not closed cleanly: INTERNAL_ERROR (err 2)`, `Error in the HTTP2 framing layer`. When it keeps happening (most often on a self-hosted endpoint or behind a proxy):
+The endpoint closed the connection mid-answer. The call is retried on a fresh connection (`audit.retry.max_attempts`, default `3`), as are curl's other wordings: `Transfer closed with outstanding read data remaining`, `Failure when receiving data from the peer`, `OpenSSL SSL_read: SSL_ERROR_SYSCALL, errno 0`, `HTTP/2 stream 1 was not closed cleanly: INTERNAL_ERROR (err 2)`, `Error in the HTTP2 framing layer`. So is a TLS record that fails its integrity check on the way (`OpenSSL SSL_read: … sslv3 alert bad record mac`, `decryption failed or bad record mac`), which ends the connection the same way. When it keeps happening (most often on a self-hosted endpoint or behind a proxy):
 
 - Raise the endpoint's or proxy's `keepalive_timeout` above the longest gap between calls. Raise `proxy_read_timeout` / `proxy_send_timeout` above the longest generation.
 - Set `audit.attacker_max_concurrent` and `audit.reviewer_max_concurrent` to `1` for a server with few workers (the `fast` profile opens four of each).

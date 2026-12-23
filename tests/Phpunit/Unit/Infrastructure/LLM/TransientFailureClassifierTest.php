@@ -79,6 +79,9 @@ final class TransientFailureClassifierTest extends TestCase
         yield 'rate_limit_body_carrying_a_non_transient_status_number' => [new RuntimeException('Rate limit exceeded. Used 29596, Requested 404. Please try again in 1s.')];
         yield 'openssl_unexpected_eof_while_reading' => [new RuntimeException('OpenSSL SSL_read: OpenSSL/3.5.7: error:0A000126:SSL routines::unexpected eof while reading, errno 0 for "https://example.com/v1/chat/completions".')];
         yield 'php_openssl_eof_in_violation_of_protocol' => [new RuntimeException('SSL: eof occurred in violation of protocol')];
+        yield 'symfony_openssl_3_bad_record_mac_alert' => [self::transportFailure('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A0003FC:SSL routines::sslv3 alert bad record mac, errno 0')];
+        yield 'symfony_openssl_3_bad_record_mac_on_receipt' => [self::transportFailure('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A000119:SSL routines::decryption failed or bad record mac, errno 0')];
+        yield 'php_stream_bad_record_mac_alert' => [new RuntimeException("fread(): SSL operation failed with code 1. OpenSSL Error messages:\nerror:0A0003FC:SSL routines::sslv3 alert bad record mac")];
         yield 'curl_recv_failure' => [new RuntimeException('cURL error 56: Recv failure')];
         yield 'curl_send_failure' => [new RuntimeException('cURL error 55: Failed sending data to the peer')];
         yield 'curl_error_18_partial_file' => [new RuntimeException('cURL error 18: end of response with 0 bytes read')];
@@ -118,6 +121,7 @@ final class TransientFailureClassifierTest extends TestCase
         yield 'http2_stream_id_equal_to_a_non_transient_status' => [self::transportFailure('HTTP/2 stream 401 was not closed cleanly: INTERNAL_ERROR (err 2)')];
         yield 'url_path_segment_equal_to_a_non_transient_status' => [new TransportException('OpenSSL SSL_read: OpenSSL/3.5.7: error:0A000126:SSL routines::unexpected eof while reading, errno 0 for "https://gw.example.com/403/v1/chat/completions".')];
         yield 'url_host_carrying_a_non_transient_word' => [new TransportException('Recv failure: Connection reset by peer for "https://authentication-gw.example.com/v1/chat/completions".')];
+        yield 'bad_record_mac_on_a_url_carrying_a_non_transient_status_and_word' => [new TransportException('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A0003FC:SSL routines::sslv3 alert bad record mac, errno 0 for "https://authentication-gw.example.com/403/v1/chat/completions".')];
     }
 
     private static function transportFailure(string $curlError): TransportException

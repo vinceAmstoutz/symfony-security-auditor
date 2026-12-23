@@ -9,6 +9,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 ### Bugfixes 🐛
 
 - `audit:run --min-score` reads a fractional value such as `81.5` as its whole part again on the Symfony Console releases that refuse one for a whole-number option ([#811](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/811))
+- A call that fails on a TLS record corrupted on the way is retried on a fresh connection instead of aborting the audit and the run's cost is then reported as a minimum (thanks @shochdoerfer) ([#812](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/812))
 
 ## [1.24.0] — 2026-12-12 — Horizon
 
