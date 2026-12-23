@@ -83,6 +83,14 @@ final class TransientFailureClassifierTest extends TestCase
         yield 'symfony_openssl_3_bad_record_mac_alert' => [self::transportFailure('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A0003FC:SSL routines::sslv3 alert bad record mac, errno 0')];
         yield 'symfony_openssl_3_bad_record_mac_on_receipt' => [self::transportFailure('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A000119:SSL routines::decryption failed or bad record mac, errno 0')];
         yield 'php_stream_bad_record_mac_alert' => [new RuntimeException("fread(): SSL operation failed with code 1. OpenSSL Error messages:\nerror:0A0003FC:SSL routines::sslv3 alert bad record mac")];
+        yield 'symfony_openssl_3_unexpected_message_alert' => [self::transportFailure('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A0003F2:SSL routines::sslv3 alert unexpected message, errno 0')];
+        yield 'symfony_openssl_3_decode_error_alert' => [self::transportFailure('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A00041A:SSL routines::tlsv1 alert decode error, errno 0')];
+        yield 'symfony_openssl_3_record_overflow_alert' => [self::transportFailure('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A0003FE:SSL routines::tlsv1 alert record overflow, errno 0')];
+        yield 'symfony_openssl_3_internal_error_alert' => [self::transportFailure('OpenSSL/3.0.13: error:0A000438:SSL routines::tlsv1 alert internal error')];
+        yield 'symfony_openssl_3_packet_length_too_long' => [self::transportFailure('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A0000C6:SSL routines::packet length too long, errno 0')];
+        yield 'symfony_openssl_3_bad_record_type' => [self::transportFailure('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A0001BB:SSL routines::bad record type, errno 0')];
+        yield 'symfony_openssl_3_wrong_version_number' => [self::transportFailure('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number, errno 0')];
+        yield 'php_stream_request_that_got_no_reply' => [new TransportException('fopen(https://gw.example.com/v1/chat/completions): Failed to open stream: HTTP request failed!')];
         yield 'curl_recv_failure' => [new RuntimeException('cURL error 56: Recv failure')];
         yield 'curl_send_failure' => [new RuntimeException('cURL error 55: Failed sending data to the peer')];
         yield 'curl_error_18_partial_file' => [new RuntimeException('cURL error 18: end of response with 0 bytes read')];
@@ -229,6 +237,8 @@ final class TransientFailureClassifierTest extends TestCase
         yield 'symfony_client_error_status' => [new RuntimeException('HTTP 401 returned for "https://gw.example.com/v1/chat/completions".')];
         yield 'symfony_untrusted_certificate' => [self::transportFailure('SSL certificate problem: unable to get local issuer certificate')];
         yield 'symfony_tls_alert_while_reading' => [self::transportFailure('OpenSSL SSL_read: error:0A000412:SSL routines::sslv3 alert bad certificate, errno 0')];
+        yield 'symfony_tls_handshake_the_two_ends_cannot_agree_on' => [self::transportFailure('OpenSSL/3.0.13: error:0A000410:SSL routines::sslv3 alert handshake failure')];
+        yield 'symfony_tls_protocol_version_the_peer_refuses' => [self::transportFailure('OpenSSL/3.0.13: error:0A00042E:SSL routines::tlsv1 alert protocol version')];
         yield 'request_refused_with_a_client_error_the_bridge_named_as_a_failure' => [UnconvertedAnswerException::refusedWithStatus(new AuthenticationException('Unauthorized'), 401)];
         yield 'request_refused_with_a_client_error_whose_bridge_message_names_no_cause' => [UnconvertedAnswerException::refusedWithStatus(new RuntimeException('Response does not contain choices.'), 409)];
     }
