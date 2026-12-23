@@ -12,9 +12,9 @@ permissions:
   contents: read
 
 concurrency:
-  # A newer push to the same branch supersedes the run of the commit before it; pull request and manual runs are never cancelled.
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  # No run is ever cancelled: GitHub shows a cancelled run as a failure of its commit. A push run stops its own mutation run once a newer commit lands on the branch (.github/scripts/run-until-superseded.sh).
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 env:
   # Pin the root package version instead of letting Composer guess it. The guess
@@ -177,6 +177,9 @@ jobs:
       - name: Binary build plan tests
         run: sh tests/Shell/plan_binary_build_test.sh
 
+      - name: Superseded run tests
+        run: sh tests/Shell/run_until_superseded_test.sh
+
       - name: Release script tests
         run: sh tests/Shell/release_script_test.sh
 
@@ -276,9 +279,12 @@ jobs:
           fail_ci_if_error: false
 
       - name: Run Infection mutation tests
+        id: infection
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          BRANCH_REF: ${{ github.ref }}
+          RUN_SHA: ${{ github.sha }}
           INFECTION_DASHBOARD_API_KEY: ${{ secrets.INFECTION_DASHBOARD_API_KEY }}
         run: |
           ARGS="--configuration=infection.json5 --threads=max --coverage=build/coverage --skip-initial-tests --min-msi=100 --min-covered-msi=100"
@@ -286,7 +292,16 @@ jobs:
             git fetch --depth=1 origin "$BASE_REF"
             ARGS="$ARGS --git-diff-lines --git-diff-base=origin/$BASE_REF --ignore-msi-with-no-mutations"
           fi
-          php -d memory_limit=4G bin/infection $ARGS
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            sh .github/scripts/run-until-superseded.sh php -d memory_limit=4G bin/infection $ARGS
+          else
+            php -d memory_limit=4G bin/infection $ARGS
+          fi
+
+      # The merge guard reads this step's name to leave such a run out (.github/workflows/merge-guard.yaml).
+      - name: Mutation run stopped by a newer commit
+        if: steps.infection.outputs.superseded == 'true'
+        run: echo "::notice::A newer commit landed on the branch, so this mutation run was stopped. The run of that commit covers this one."
 
       - name: Show the escaped and timed-out mutants
         if: failure()
