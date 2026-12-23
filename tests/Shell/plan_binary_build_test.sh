@@ -83,6 +83,13 @@ rm "$repo/src/Standalone/Boot.php"
 commit
 expect_build 'a deleted PHP file builds' true
 
+new_repo musl-fetch
+mkdir -p "$repo/.github/scripts"
+printf '#!/bin/sh\n' >"$repo/.github/scripts/fetch-musl-source.sh"
+printf '<?php\n\n// Starts the binary.\nfunction boot(): int { return 1; }\n' >"$repo/src/Standalone/Boot.php"
+commit
+expect_build 'a change to the musl fetch script builds, even next to a PHP comment' true
+
 if [ "$failures" -eq 0 ]; then
   echo "All binary build plan tests passed."
   exit 0

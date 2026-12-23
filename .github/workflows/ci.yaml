@@ -177,6 +177,9 @@ jobs:
       - name: Binary build plan tests
         run: sh tests/Shell/plan_binary_build_test.sh
 
+      - name: Musl source tests
+        run: sh tests/Shell/fetch_musl_source_test.sh
+
       - name: Superseded run tests
         run: sh tests/Shell/run_until_superseded_test.sh
 
