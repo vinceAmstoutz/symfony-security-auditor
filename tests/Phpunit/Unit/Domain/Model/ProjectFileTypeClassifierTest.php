@@ -39,6 +39,8 @@ final class ProjectFileTypeClassifierTest extends TestCase
         yield 'invokable as-controller service without base class or route attribute' => ['src/Action/CheckoutAction.php', "<?php\n#[AsController]\nclass CheckoutAction { public function __invoke() {} }", ProjectFileType::CONTROLLER];
         yield 'controller by route attribute without base class' => ['src/Action/ExportAction.php', "<?php\nclass ExportAction { #[Route('/export')]\npublic function __invoke() {} }", ProjectFileType::CONTROLLER];
         yield 'entity by directory' => ['src/Entity/User.php', '<?php', ProjectFileType::ENTITY];
+        yield 'template in an entity directory stays a template' => ['templates/Entity/list.html.twig', '{{ entity.name }}', ProjectFileType::TEMPLATE];
+        yield 'yaml file in an entities directory stays a config file' => ['config/Entities/user.yaml', 'foo: bar', ProjectFileType::CONFIG];
         yield 'voter by suffix' => ['src/Security/UserVoter.php', '<?php', ProjectFileType::VOTER];
         yield 'repository by directory' => ['src/Repository/UserRepository.php', '<?php', ProjectFileType::REPOSITORY];
         yield 'form by directory and suffix' => ['src/Form/UserType.php', '<?php', ProjectFileType::FORM];

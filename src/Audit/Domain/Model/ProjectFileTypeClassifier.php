@@ -59,8 +59,8 @@ final readonly class ProjectFileTypeClassifier
 
     private static function isEntityPath(string $path): bool
     {
-        return str_contains($path, '/Entity/')
-            || str_contains($path, '/Entities/');
+        return str_ends_with($path, '.php')
+            && (str_contains($path, '/Entity/') || str_contains($path, '/Entities/'));
     }
 
     private static function isVoterPath(string $path): bool

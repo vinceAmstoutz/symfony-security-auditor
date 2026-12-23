@@ -58,7 +58,7 @@ final readonly class ProjectLayoutDetector
         $contexts = [];
         foreach ($files as $file) {
             $domainAt = strpos($file->relativePath(), self::DOMAIN_LAYER);
-            $module = false === $domainAt ? '' : substr($file->relativePath(), 0, $domainAt);
+            $module = false === $domainAt || !self::isPhp($file) ? '' : substr($file->relativePath(), 0, $domainAt);
             if (str_contains($module, '/')) {
                 $context = basename($module);
                 $contexts[$context] = $context;
@@ -83,13 +83,18 @@ final readonly class ProjectLayoutDetector
         return false;
     }
 
+    private static function isPhp(ProjectFile $projectFile): bool
+    {
+        return str_ends_with($projectFile->relativePath(), '.php');
+    }
+
     /**
      * @param list<ProjectFile> $files
      */
     private static function isLayered(array $files): bool
     {
         foreach (self::LAYERS as $layer) {
-            if (!self::anyFile($files, static fn (ProjectFile $projectFile): bool => str_contains($projectFile->relativePath(), $layer))) {
+            if (!self::anyFile($files, static fn (ProjectFile $projectFile): bool => self::isPhp($projectFile) && str_contains($projectFile->relativePath(), $layer))) {
                 return false;
             }
         }
