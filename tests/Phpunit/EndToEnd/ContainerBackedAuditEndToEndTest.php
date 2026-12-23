@@ -70,6 +70,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\MalformedRespons
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\NoticeIgnoringAuditPlatform;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\OneFileTooLargeAuditPlatform;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\ScriptedAuditPlatform;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\TlsRecordCorruptedOncePerAgentAuditPlatform;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\TlsRecordCorruptedOnEveryReviewAuditPlatform;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\EndToEnd\Fixture\UnauthorizedAuditPlatform;
 
 /**
@@ -428,6 +430,45 @@ final class ContainerBackedAuditEndToEndTest extends TestCase
         $report = $this->decode($this->runAudit(['model' => 'gpt-4o'], 'json', UnauthorizedAuditPlatform::class));
 
         self::assertFalse($report['complete']);
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(8000)]
+    public function test_an_attacker_call_and_a_review_each_cut_once_by_a_corrupted_tls_record_are_retried_and_the_seeded_finding_is_validated(): void
+    {
+        $report = $this->decode($this->runAudit(
+            ['model' => 'gpt-4o', 'audit' => ['retry' => ['initial_delay_ms' => 1, 'jitter_ratio' => 0.0]]],
+            'json',
+            TlsRecordCorruptedOncePerAgentAuditPlatform::class,
+        ));
+
+        self::assertSame([true, 1], [$report['complete'], $report['total_vulnerabilities']]);
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(8000)]
+    public function test_a_run_that_retried_calls_cut_by_a_corrupted_tls_record_reports_its_cost_as_a_minimum(): void
+    {
+        $display = $this->runAudit(
+            ['model' => 'gpt-4o', 'audit' => ['retry' => ['initial_delay_ms' => 1, 'jitter_ratio' => 0.0]]],
+            'console',
+            TlsRecordCorruptedOncePerAgentAuditPlatform::class,
+        );
+
+        self::assertStringContainsString('at least: 2 calls were cut before their answer ended and may be billed more', $display);
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(8000)]
+    public function test_a_review_whose_every_attempt_is_cut_by_a_corrupted_tls_record_stops_the_run_once_its_attempts_are_spent(): void
+    {
+        $display = $this->runAudit(
+            ['model' => 'gpt-4o', 'audit' => ['retry' => ['max_attempts' => 2, 'initial_delay_ms' => 1, 'jitter_ratio' => 0.0]]],
+            'console',
+            TlsRecordCorruptedOnEveryReviewAuditPlatform::class,
+        );
+
+        self::assertStringContainsString('LLM call failed after 2 attempts', $display);
     }
 
     #[RunInSeparateProcess]

@@ -92,9 +92,23 @@ jobs:
           OWN_CI_ID: ${{ steps.own-ci.outputs.id }}
           OWN_CI_URL: ${{ steps.own-ci.outputs.url }}
         run: |
-          latest=$(gh run list --branch "$BASE_REF" --workflow ci.yaml --event push --status completed --limit 100 \
-            --json conclusion,databaseId,url --jq '[.[] | select(.conclusion != "cancelled")] | first // empty | "\(.conclusion) \(.databaseId) \(.url)"')
-          read -r conclusion base_id url <<< "$latest"
+          candidates=$(gh run list --branch "$BASE_REF" --workflow ci.yaml --event push --status completed --limit 100 \
+            --json conclusion,databaseId,url --jq '.[] | select(.conclusion != "cancelled") | "\(.conclusion) \(.databaseId) \(.url)"')
+          conclusion=
+          # A run that a newer commit stopped (the step ci.yaml runs then) says nothing about the branch: the first run without it counts.
+          while read -r candidate candidate_id candidate_url; do
+            if [ -z "$candidate_id" ]; then
+              continue
+            fi
+            stopped=$(gh run view "$candidate_id" --json jobs \
+              --jq '[.jobs[].steps[]? | select(.name == "Mutation run stopped by a newer commit" and .conclusion == "success")] | length' < /dev/null)
+            if [ "$stopped" -eq 0 ]; then
+              conclusion=$candidate
+              base_id=$candidate_id
+              url=$candidate_url
+              break
+            fi
+          done <<< "$candidates"
           if [ "$conclusion" = success ]; then
             echo "The latest CI run of $BASE_REF passed: $url"
             exit 0

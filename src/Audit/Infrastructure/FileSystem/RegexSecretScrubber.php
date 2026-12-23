@@ -386,7 +386,7 @@ final readonly class RegexSecretScrubber implements PathAwareSecretScrubberInter
     private function redactInlineAssignment(array $match, PhpDataMask $phpDataMask): string
     {
         $quote = $match[2][0] ?? '';
-        $value = ($match[3][0] ?? '').($match[4][0] ?? '');
+        $value = '' === $quote ? $match[4][0] : $match[3][0];
         $length = \strlen($value);
         $redactable = '' === $quote ? $phpDataMask->textLength($match[4][1], $length) : $phpDataMask->literalLength($match[2][1], $length);
         $candidate = substr($value, 0, $redactable);
