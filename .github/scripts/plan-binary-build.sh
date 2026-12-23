@@ -17,7 +17,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 changed=$(git diff --name-only "$base" "$head" -- \
-  .github/workflows/release.yaml bin box.json composer.json \
+  .github/workflows/release.yaml .github/scripts/fetch-musl-source.sh bin box.json composer.json \
   src/Audit/Infrastructure/Bridge src/Audit/Infrastructure/SelfUpdate src/Standalone)
 
 if [ -z "$changed" ]; then
