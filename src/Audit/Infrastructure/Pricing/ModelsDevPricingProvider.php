@@ -298,7 +298,11 @@ final class ModelsDevPricingProvider implements ServingPlatformPricingProviderIn
     /** @return array<array-key, mixed> */
     private function catalog(): array
     {
-        return $this->catalog ??= $this->loadCatalog();
+        if (null === $this->catalog) {
+            $this->catalog = $this->loadCatalog();
+        }
+
+        return $this->catalog;
     }
 
     /** @return array<array-key, mixed> */

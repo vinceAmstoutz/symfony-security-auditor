@@ -19,6 +19,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\RiskLevel;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommandDefaults;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommandInput;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\ConflictingCommandOptionsException;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\NonNumericMinScoreException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\WorkingDirectoryUnavailableException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\OutputFormat;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
@@ -361,6 +362,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertSame('--fail-on-incomplete', (new AuditCommandInput())->failOnIncompleteSetting());
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_the_configuration_decides_whether_an_incomplete_run_fails_when_the_flag_is_unset(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -370,6 +374,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertSame('audit.fail_on_incomplete', $auditCommandInput->failOnIncompleteSetting());
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     #[DataProvider('failOnIncompleteFlags')]
     public function test_the_flag_decides_whether_an_incomplete_run_fails_whatever_the_configuration_says(bool $failOnIncomplete): void
     {
@@ -390,6 +397,9 @@ final class AuditCommandInputTest extends TestCase
         yield '--no-fail-on-incomplete' => [false];
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_the_configured_defaults_fill_what_the_command_line_left_unset(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -402,10 +412,13 @@ final class AuditCommandInputTest extends TestCase
         self::assertSame('audit.sarif', $auditCommandInput->output);
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_what_the_command_line_gave_wins_over_the_configured_defaults(): void
     {
         $auditCommandInput = new AuditCommandInput();
-        $auditCommandInput->minScore = 50;
+        $auditCommandInput->givenMinScore = '50';
         $auditCommandInput->failOnIncomplete = false;
         $auditCommandInput->givenFormat = OutputFormat::Markdown;
         $auditCommandInput->output = 'cli.md';
@@ -418,6 +431,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertSame('cli.md', $auditCommandInput->output);
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_a_format_named_on_the_command_line_wins_even_when_it_is_the_default_one(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -428,6 +444,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertSame(OutputFormat::Console, $auditCommandInput->format);
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_an_output_file_ending_in_html_writes_an_html_report_when_no_format_is_chosen(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -438,6 +457,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertSame(OutputFormat::Html, $auditCommandInput->format);
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     #[DataProvider('outputFilesAndTheFormatTheyName')]
     public function test_the_extension_of_the_output_file_names_the_format_when_none_is_chosen(string $outputFile, OutputFormat $outputFormat): void
     {
@@ -468,6 +490,9 @@ final class AuditCommandInputTest extends TestCase
         yield 'text' => ['report.txt', OutputFormat::Console];
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_a_configured_format_wins_over_the_extension_of_the_output_file(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -478,6 +503,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertSame(OutputFormat::Json, $auditCommandInput->format);
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_an_unset_fail_on_incomplete_does_not_fail_the_run_when_nothing_configures_it(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -490,6 +518,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertNull($auditCommandInput->output);
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_the_configured_format_decides_whether_the_report_goes_to_stdout(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -563,6 +594,46 @@ final class AuditCommandInputTest extends TestCase
         $auditCommandInput->assertNoConflictingOptions();
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
+    #[DataProvider('numericMinScores')]
+    public function test_a_numeric_min_score_from_the_command_line_is_read_as_its_whole_part(string $given, int $expected): void
+    {
+        $auditCommandInput = new AuditCommandInput();
+        $auditCommandInput->givenMinScore = $given;
+
+        $auditCommandInput->applyDefaults(new AuditCommandDefaults(80, true, OutputFormat::Sarif, 'audit.sarif'));
+
+        self::assertSame($expected, $auditCommandInput->minScore);
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function numericMinScores(): iterable
+    {
+        yield 'a whole score' => ['81', 81];
+        yield 'a fraction below the half' => ['81.4', 81];
+        yield 'a fraction above the half' => ['81.9', 81];
+        yield 'a negative fraction' => ['-1.5', -1];
+        yield 'an exponent' => ['1e2', 100];
+    }
+
+    /**
+     * @throws NonNumericMinScoreException
+     */
+    public function test_a_min_score_that_is_not_a_number_is_refused(): void
+    {
+        $auditCommandInput = new AuditCommandInput();
+        $auditCommandInput->givenMinScore = '81,5';
+
+        $this->expectException(NonNumericMinScoreException::class);
+        $this->expectExceptionMessageContaining('The value "81,5" is not valid for the "min-score" option. Expected a value of type "int".');
+
+        $auditCommandInput->applyDefaults(new AuditCommandDefaults(80, true, OutputFormat::Sarif, 'audit.sarif'));
+    }
+
     #[DataProvider('scoresWithinTheRange')]
     public function test_a_score_from_zero_to_one_hundred_is_neither_below_nor_above_the_range(?int $minScore): void
     {
@@ -625,6 +696,9 @@ final class AuditCommandInputTest extends TestCase
         yield 'far above the ceiling' => [150];
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_a_no_output_flag_keeps_the_configured_output_from_applying(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -635,6 +709,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertNull($auditCommandInput->reportFile());
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_a_dry_run_does_not_write_its_estimate_over_the_configured_output(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -645,6 +722,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertNull($auditCommandInput->reportFile());
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_a_dry_run_still_writes_to_an_output_given_on_the_command_line(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -656,6 +736,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertSame('estimate.json', $auditCommandInput->reportFile());
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_an_empty_configured_output_prints_the_report_as_an_unset_one_does(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -667,6 +750,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertTrue($auditCommandInput->isMachineReadableToStdout());
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     public function test_a_no_output_flag_prints_a_machine_readable_report_to_stdout(): void
     {
         $auditCommandInput = new AuditCommandInput();
@@ -691,6 +777,9 @@ final class AuditCommandInputTest extends TestCase
         self::assertTrue($auditCommandInput->noOutput);
     }
 
+    /**
+     * @throws NonNumericMinScoreException
+     */
     #[DataProvider('outputFilesAndWhetherTheyLackAFormat')]
     public function test_an_output_file_lacks_a_format_only_when_it_has_no_extension_and_no_format_is_chosen(?string $outputFile, ?OutputFormat $givenFormat, OutputFormat $configuredFormat, ?string $outputFileLackingAFormat): void
     {

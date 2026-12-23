@@ -2,6 +2,12 @@ includes:
     - vendor/spaze/phpstan-disallowed-calls/disallowed-execution-calls.neon
     - vendor/symplify/phpstan-rules/config/services/services.neon
 
+parametersSchema:
+    cognitive_complexity: structure([
+        class: int()
+        function: int()
+    ])
+
 parameters:
     bootstrapFiles:
         - vendor/symfony/dependency-injection/Loader/Configurator/ContainerConfigurator.php
@@ -75,6 +81,18 @@ services:
         class: VinceAmstoutz\SymfonySecurityAuditor\Tooling\PHPStan\ConcatRootMarkingVisitor
         tags:
             - phpstan.parser.richParserNodeVisitor
+    -
+        class: VinceAmstoutz\SymfonySecurityAuditor\Tooling\PHPStan\FunctionCognitiveComplexityRule
+        arguments:
+            maximum: %cognitive_complexity.function%
+        tags:
+            - phpstan.rules.rule
+    -
+        class: VinceAmstoutz\SymfonySecurityAuditor\Tooling\PHPStan\ClassCognitiveComplexityRule
+        arguments:
+            maximum: %cognitive_complexity.class%
+        tags:
+            - phpstan.rules.rule
     -
         class: VinceAmstoutz\SymfonySecurityAuditor\Tooling\PHPStan\ForbiddenNodeRule
         arguments:

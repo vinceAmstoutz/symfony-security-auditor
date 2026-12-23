@@ -325,6 +325,12 @@ function runCodeQualityTools(bool $fixMode = false): void
     io()->section('Binary build plan tests');
     run('sh tests/Shell/plan_binary_build_test.sh');
 
+    io()->section('Musl source tests');
+    run('sh tests/Shell/fetch_musl_source_test.sh');
+
+    io()->section('Superseded run tests');
+    run('sh tests/Shell/run_until_superseded_test.sh');
+
     io()->section('Release script tests');
     run('sh tests/Shell/release_script_test.sh');
 
