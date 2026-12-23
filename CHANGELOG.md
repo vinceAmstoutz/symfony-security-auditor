@@ -6,6 +6,10 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+### Bugfixes 🐛
+
+- A call that fails on a TLS record damaged on the way in any of its other forms, or that gets no reply through PHP's stream client, is retried on a fresh connection instead of aborting the audit; a handshake the two ends cannot agree on still stops the run at once ([#820](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/820))
+
 ## [1.24.1] — 2026-12-23 — Tether
 
 ### Bugfixes 🐛
