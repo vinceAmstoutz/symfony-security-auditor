@@ -55,6 +55,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditPresenter;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Baseline;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\BaselineProcessor;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\CommandOutputHolder;
+use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\NonNumericMinScoreException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\UnsupportedOutputFormatException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\Exception\WorkingDirectoryUnavailableException;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\FindingTypeFilter;
@@ -123,6 +124,7 @@ final class AuditCommandHtmlReportTest extends TestCase
      * @throws InvalidVulnerabilityNarrativeException
      * @throws UnsupportedOutputFormatException
      * @throws WorkingDirectoryUnavailableException
+     * @throws NonNumericMinScoreException
      */
     public function test_a_command_called_with_the_three_arguments_it_took_in_1_22_prints_the_html_report(): void
     {

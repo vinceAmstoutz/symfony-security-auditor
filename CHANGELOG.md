@@ -26,6 +26,14 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 - PHPStan fails on a docblock with more than 8 lines of prose ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
 - The bundle and the standalone binary wire the auditor through one composition root, so a host builds the container without instantiating the bundle ([#342](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/342))
 
+## [1.24.1] — 2026-12-23 — Tether
+
+### Bugfixes 🐛
+
+- `audit:run --min-score` reads a fractional value such as `81.5` as its whole part again on the Symfony Console releases that refuse one for a whole-number option ([#811](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/811))
+- A call that fails on a TLS record corrupted on the way is retried on a fresh connection instead of aborting the audit and the run's cost is then reported as a minimum (thanks @shochdoerfer) ([#812](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/812))
+- A call that fails on a TLS record damaged on the way in any of its other forms, or that gets no reply through PHP's stream client, is retried on a fresh connection instead of aborting the audit; a handshake the two ends cannot agree on still stops the run at once ([#820](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/820))
+
 ## [1.24.0] — 2026-12-12 — Horizon
 
 ### New Features ✨
@@ -1070,6 +1078,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 - The secret scrubber no longer relies on a temporary error handler around its regular expressions ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 - The bundle is meant to be registered in the `dev` and `test` environments only ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 
+[1.24.1]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.1
 [1.24.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.0
 [1.23.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.23.0
 [1.22.1]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.22.1

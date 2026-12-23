@@ -603,6 +603,34 @@ final class SymfonyAiLLMClientStreamingTest extends TestCase
      * @throws InvalidRetryConfigurationException
      * @throws InvalidTokenUsageException
      * @throws InvalidToolRegistryException
+     * @throws LLMRequestTooLargeException
+     * @throws MissingAiPlatformException
+     * @throws NegativeTokenCountException
+     * @throws NonTransientLLMFailureException
+     * @throws TransientLLMFailureException
+     */
+    public function test_a_buffered_call_a_failed_tls_record_cut_makes_the_booked_cost_a_minimum(): void
+    {
+        $attempts = 0;
+        $platform = MockPlatformFactory::createPlatform(static function () use (&$attempts): string {
+            return 1 === ++$attempts ? throw new TransportException('OpenSSL SSL_read: OpenSSL/3.0.13: error:0A0003FC:SSL routines::sslv3 alert bad record mac, errno 0 for "https://llm-gateway.loc/v1/chat/completions".') : 'Hello';
+        });
+        $budgetTracker = new BudgetTracker(AuditBudget::unlimited(), new CostCalculator(new OneModelPricingProvider()));
+
+        (new SymfonyAiLLMClient(
+            new PlatformBinding($platform, self::MODEL, new NullLogger()),
+            platformResilienceConfig: new PlatformResilienceConfig(sleeper: new FakeSleeper()),
+            platformAccountingConfig: new PlatformAccountingConfig(budgetTracker: $budgetTracker),
+        ))->complete('system', 'user');
+
+        self::assertSame(1, $budgetTracker->interruptedCalls());
+    }
+
+    /**
+     * @throws BudgetExceededException
+     * @throws InvalidRetryConfigurationException
+     * @throws InvalidTokenUsageException
+     * @throws InvalidToolRegistryException
      * @throws InvalidToolRegistryException
      * @throws LLMRequestTooLargeException
      * @throws MissingAiPlatformException

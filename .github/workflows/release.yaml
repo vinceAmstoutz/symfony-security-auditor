@@ -14,6 +14,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/release.yaml'
+      - '.github/scripts/fetch-musl-source.sh'
       - 'bin/**'
       - 'box.json'
       - 'composer.json'
@@ -263,6 +264,12 @@ jobs:
           # Must pass everywhere: on Unix it installs pkg-config/autoconf; on
           # Windows it installs php-sdk-binary-tools, whose 7za.exe spc's
           # source extraction silently depends on (exit codes are discarded).
+          # On Linux it builds the musl wrapper from a tarball it downloads
+          # from musl.libc.org alone: fetch it first, from that host or a
+          # mirror, so an outage there no longer fails both Linux builds.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sh .github/scripts/fetch-musl-source.sh downloads
+          fi
           ./spc doctor --auto-fix
 
       - name: Download the PHAR build input
