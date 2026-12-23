@@ -6,6 +6,8 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+## [1.24.1] — 2026-12-23 — Tether
+
 ### Bugfixes 🐛
 
 - `audit:run --min-score` reads a fractional value such as `81.5` as its whole part again on the Symfony Console releases that refuse one for a whole-number option ([#811](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/811))
@@ -1055,6 +1057,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 - The secret scrubber no longer relies on a temporary error handler around its regular expressions ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 - The bundle is meant to be registered in the `dev` and `test` environments only ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 
+[1.24.1]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.1
 [1.24.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.0
 [1.23.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.23.0
 [1.22.1]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.22.1
