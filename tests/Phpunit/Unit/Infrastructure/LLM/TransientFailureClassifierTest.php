@@ -20,6 +20,7 @@ use Symfony\AI\Platform\Exception\AuthenticationException;
 use Symfony\AI\Platform\Exception\BadRequestException;
 use Symfony\AI\Platform\Exception\ContentFilterException;
 use Symfony\AI\Platform\Exception\ExceedContextSizeException;
+use Symfony\AI\Platform\Exception\IncompleteStreamException;
 use Symfony\AI\Platform\Exception\InvalidArgumentException as PlatformInvalidArgumentException;
 use Symfony\AI\Platform\Exception\MalformedToolCallException;
 use Symfony\AI\Platform\Exception\MaxOutputTokensException;
@@ -281,6 +282,7 @@ final class TransientFailureClassifierTest extends TestCase
         yield 'answer_withheld_by_a_content_filter' => [new ContentFilterException('blocked'), 'content-filter'];
         yield 'tool_call_with_malformed_arguments' => [new MalformedToolCallException('bad arguments'), 'malformed_tool_call'];
         yield 'wrapped_tool_call_with_malformed_arguments' => [new RuntimeException('call failed', previous: new MalformedToolCallException('bad arguments')), 'malformed_tool_call'];
+        yield 'stream_that_ended_early_on_a_tool_call_with_malformed_arguments' => [new IncompleteStreamException('stream ended early', previous: new MalformedToolCallException('bad arguments')), 'malformed_tool_call'];
         yield 'tool_call_its_raw_answer_shows_cut_off' => [UnconvertedAnswerException::cutShort(new MalformedToolCallException('bad arguments'), 'length'), 'length'];
         yield 'failure_the_provider_never_answered' => [new RuntimeException('HTTP 503 Service Unavailable'), null];
         yield 'request_refused_as_too_large_whose_body_the_bridge_read_as_empty' => [UnconvertedAnswerException::refusedAsTooLarge(new PlatformRuntimeException('Response does not contain choices.')), null];

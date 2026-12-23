@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Domain\Model;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditCostException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AuditCost;
@@ -146,6 +147,26 @@ final class AuditCostTest extends TestCase
         ]);
 
         self::assertFalse($auditCost->hasPublishedPricing());
+    }
+
+    /**
+     * @throws InvalidAuditCostException
+     */
+    #[DataProvider('cachedTokensAsManyAsTheOtherTokensSpent')]
+    public function test_has_published_pricing_adds_cached_tokens_to_the_other_tokens_spent(int $cacheReadTokens, int $cacheCreationTokens): void
+    {
+        $auditCost = AuditCost::of(1_500, 500, 0.0, 'ollama/llama3.2')->withUsageByModel([
+            'ollama/llama3.2' => ['model' => 'ollama/llama3.2', 'input_tokens' => 1_500, 'output_tokens' => 500, 'cache_read_tokens' => $cacheReadTokens, 'cache_creation_tokens' => $cacheCreationTokens, 'estimated_cost_usd' => 0.0],
+        ]);
+
+        self::assertFalse($auditCost->hasPublishedPricing());
+    }
+
+    /** @return iterable<string, array{int, int}> */
+    public static function cachedTokensAsManyAsTheOtherTokensSpent(): iterable
+    {
+        yield 'cache reads as many as the input and output tokens' => [2_000, 0];
+        yield 'cache writes as many as every other token' => [1_000, 3_000];
     }
 
     /**
