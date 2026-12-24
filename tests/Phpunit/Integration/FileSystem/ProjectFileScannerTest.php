@@ -15,6 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\FileSystem;
 
 use Closure;
 use Override;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -1037,6 +1038,7 @@ final class ProjectFileScannerTest extends TestCase
         self::assertSame('disk read error', $error);
     }
 
+    #[Group('fails-under-infection')]
     public function test_it_skips_an_unreadable_directory_and_logs_it_instead_of_aborting_the_scan(): void
     {
         mkdir($this->tmpDir.'/src/Locked', 0o777, true);

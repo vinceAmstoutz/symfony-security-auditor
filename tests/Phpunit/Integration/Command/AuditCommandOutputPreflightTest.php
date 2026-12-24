@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\Command;
 
 use Override;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -79,6 +80,7 @@ final class AuditCommandOutputPreflightTest extends TestCase
         self::assertStringContainsString('before the audit spends anything', (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()));
     }
 
+    #[Group('fails-under-infection')]
     public function test_a_symlinked_output_path_aborts_before_the_pipeline_runs(): void
     {
         symlink($this->fixtureDir.'/elsewhere.json', $this->fixtureDir.'/report.json');
@@ -108,6 +110,7 @@ final class AuditCommandOutputPreflightTest extends TestCase
         self::assertStringContainsString('names a directory', (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()));
     }
 
+    #[Group('fails-under-infection')]
     public function test_a_symlinked_baseline_path_aborts_before_the_pipeline_runs(): void
     {
         symlink($this->fixtureDir.'/elsewhere.json', $this->fixtureDir.'/.security-baseline.json');

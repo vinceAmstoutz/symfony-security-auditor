@@ -295,11 +295,15 @@ function runCodeQualityTools(bool $fixMode = false): void
 
     checkProse();
 
+    io()->section('Infection false kill check');
+    run('sh tests/Shell/infection_false_kills_test.sh');
+    run('docker compose exec php sh .github/scripts/check-infection-false-kills.sh');
+
     io()->section('PHPUnit');
     run('docker compose exec php vendor/bin/phpunit --coverage-clover=build/coverage/clover.xml --coverage-xml=build/coverage/coverage-xml --log-junit=build/coverage/junit.xml');
 
     io()->section('Infection');
-    run('docker compose exec php php -d memory_limit=4G bin/infection --configuration=infection.json5 --threads=max --coverage=build/coverage --skip-initial-tests --min-msi=100 --min-covered-msi=100');
+    run('docker compose exec -e PHP_INI_SCAN_DIR=:/app/tools/Infection/php.d php sh -c \'php -d memory_limit=4G bin/infection --configuration=infection.json5 --threads=$(nproc) --coverage=build/coverage --skip-initial-tests --min-msi=100 --min-covered-msi=100\'');
 
     io()->success($fixMode ? 'Fixing complete.' : 'Linting complete.');
 }

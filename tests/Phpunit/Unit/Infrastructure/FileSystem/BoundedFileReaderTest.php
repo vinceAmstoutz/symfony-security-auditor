@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\FileSystem;
 
 use Override;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\BoundedFileReader;
@@ -85,6 +86,7 @@ final class BoundedFileReaderTest extends TestCase
     /**
      * @throws UnreadableInputFileException
      */
+    #[Group('fails-under-infection')]
     public function test_it_refuses_a_directory_it_reads_nothing_from(): void
     {
         $this->expectException(UnreadableInputFileException::class);
@@ -96,6 +98,7 @@ final class BoundedFileReaderTest extends TestCase
     /**
      * @throws UnreadableInputFileException
      */
+    #[Group('fails-under-infection')]
     public function test_it_refuses_a_missing_file_with_the_reason(): void
     {
         $path = $this->tmpDir.'/absent.json';

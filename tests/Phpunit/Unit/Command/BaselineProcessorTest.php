@@ -15,6 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Command;
 
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Filesystem\Filesystem;
@@ -81,6 +82,7 @@ final class BaselineProcessorTest extends TestCase
      * @throws UnsafeBaselineWriteException
      * @throws BaselineWriteFailedException
      */
+    #[Group('fails-under-infection')]
     public function test_assert_writable_refuses_a_path_the_baseline_could_never_be_saved_to(): void
     {
         $tmpDir = sys_get_temp_dir().'/baseline_processor_writable_'.uniqid('', true);
