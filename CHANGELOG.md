@@ -6,6 +6,11 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+### Bugfixes 🐛
+
+- A template or configuration file kept in an `Entity/` or `Entities/` folder is audited as a template or a configuration file instead of an entity, so the risk patterns and hunts written for its type apply to it (thanks @juhulee) ([#824](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/824))
+- The project layout the attacker is told about (layered, bounded contexts) is read from PHP files only, so a template or configuration folder named `Domain/`, `Application/` or `Infrastructure/` no longer passes for a layer ([#824](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/824))
+
 ## [1.24.1] — 2026-12-23 — Tether
 
 ### Bugfixes 🐛

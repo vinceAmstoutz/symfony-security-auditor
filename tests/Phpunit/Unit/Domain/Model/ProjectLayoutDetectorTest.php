@@ -203,4 +203,31 @@ final class ProjectLayoutDetectorTest extends TestCase
 
         self::assertSame([], ProjectLayoutDetector::stylesOf($files));
     }
+
+    /**
+     * @throws InvalidProjectFileException
+     */
+    public function test_a_domain_folder_that_holds_no_php_names_no_bounded_context(): void
+    {
+        $files = [
+            ProjectFile::create('templates/admin/Domain/list.html.twig', '/app/a', '{{ domain.name }}'),
+            ProjectFile::create('templates/account/Domain/list.html.twig', '/app/b', '{{ domain.name }}'),
+        ];
+
+        self::assertSame([], ProjectLayoutDetector::boundedContextsOf($files));
+    }
+
+    /**
+     * @throws InvalidProjectFileException
+     */
+    public function test_layer_folders_that_hold_no_php_mark_no_layered_layout(): void
+    {
+        $files = [
+            ProjectFile::create('templates/Domain/list.html.twig', '/app/a', '{{ domain.name }}'),
+            ProjectFile::create('templates/Application/list.html.twig', '/app/b', '{{ application.name }}'),
+            ProjectFile::create('templates/Infrastructure/list.html.twig', '/app/c', '{{ server.name }}'),
+        ];
+
+        self::assertSame([], ProjectLayoutDetector::stylesOf($files));
+    }
 }
