@@ -35,7 +35,7 @@ All production code is written using TDD by the book.
 2. **Green**: write the minimum production code to make the test pass. No speculative extras.
 3. **Refactor**: clean up structure (names, duplication, SRP) with the suite staying green. **Never refactor while red: get to green first.**
 
-Every code change ships with tests. No production code without a test that justifies it. Mutation score is the quality bar: Infection MSI must stay at 100%; 100% line coverage sits on top as a mechanical floor, enforced by the custom `MinimumLineCoverageExtension` (`tools/PHPUnit/`). Write tests for behavior, not to chase the line number (see CI Pipeline in `CLAUDE.md`).
+Every code change ships with tests. No production code without a test that justifies it. Mutation score is the quality bar: Infection MSI must stay at 100%; 100% line coverage sits on top as a mechanical floor, enforced by the custom `MinimumLineCoverageExtension` (`tools/PHPUnit/`) in a plain PHPUnit run and by `tools/PHPUnit/line-coverage-gate.php` in CI, where ParaTest runs the suite. Write tests for behavior, not to chase the line number (see CI Pipeline in `CLAUDE.md`).
 
 ### One Test at a Time
 
