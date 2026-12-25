@@ -316,7 +316,7 @@ jobs:
           RUN_SHA: ${{ github.sha }}
           INFECTION_DASHBOARD_API_KEY: ${{ secrets.INFECTION_DASHBOARD_API_KEY }}
         run: |
-          ARGS="--configuration=infection.json5 --threads=$(nproc) --coverage=build/coverage --skip-initial-tests --min-msi=100 --min-covered-msi=100"
+          ARGS="--configuration=infection.json5 --threads=$(nproc) --coverage=build/coverage --skip-initial-tests --only-covering-test-cases --min-msi=100 --min-covered-msi=100"
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             git fetch --depth=1 origin "$BASE_REF"
             ARGS="$ARGS --git-diff-lines --git-diff-base=origin/$BASE_REF --ignore-msi-with-no-mutations"

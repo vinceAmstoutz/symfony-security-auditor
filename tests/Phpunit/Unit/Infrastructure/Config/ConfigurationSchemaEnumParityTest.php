@@ -43,11 +43,20 @@ final class ConfigurationSchemaEnumParityTest extends TestCase
     }
 
     /**
-     * @param array<mixed> $acceptedValues
+     * @return iterable<string, array{string}>
      */
-    #[DataProvider('choiceSettings')]
-    public function test_the_json_schema_offers_exactly_the_choices_the_configuration_tree_accepts(array $acceptedValues, mixed $schemaChoices): void
+    public static function choiceSettingPaths(): iterable
     {
+        foreach (array_keys(iterator_to_array(self::choiceSettings())) as $path) {
+            yield $path => [$path];
+        }
+    }
+
+    #[DataProvider('choiceSettingPaths')]
+    public function test_the_json_schema_offers_exactly_the_choices_the_configuration_tree_accepts(string $path): void
+    {
+        [$acceptedValues, $schemaChoices] = iterator_to_array(self::choiceSettings())[$path];
+
         self::assertSame($acceptedValues, $schemaChoices);
     }
 
