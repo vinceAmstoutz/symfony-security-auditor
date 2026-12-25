@@ -68,12 +68,13 @@ final readonly class SymlinkGuard
      */
     private static function traversesSymlinkBelowRoot(string $absolutePath, string $canonicalRoot): bool
     {
-        $segments = explode('/', Path::normalize(\dirname($absolutePath)));
-        foreach (array_keys($segments) as $depth) {
-            $ancestor = implode('/', \array_slice($segments, 0, $depth + 1));
+        $ancestor = Path::normalize(\dirname($absolutePath));
+        while ($ancestor !== \dirname($ancestor)) {
             if (self::isStrictlyBelow($canonicalRoot, $ancestor) && is_link($ancestor)) {
                 return true;
             }
+
+            $ancestor = \dirname($ancestor);
         }
 
         return false;

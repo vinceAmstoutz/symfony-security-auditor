@@ -427,6 +427,19 @@ final class ChunkContextFactoryTest extends TestCase
 
     /**
      * @throws InvalidProjectFileException
+     */
+    public function test_a_chunk_no_model_has_answered_has_not_reached_the_tool_call_limit(): void
+    {
+        $chunkContextFactory = new ChunkContextFactory(new CountingAttackerPromptBuilder(), new NullCodeSlicer(), new AttackerContextPromptRenderer(), new ChunkContextKeyDeriver());
+        $chunk = [ProjectFile::create('src/Controller/A.php', '/app/src/Controller/A.php', '<?php class A {}')];
+
+        $chunkContext = $chunkContextFactory->create($chunk, new AttackerAnalysisRequest($chunk, SymfonyMapping::of(ProjectFileInventory::fromGroups([]), new AccessControlMap())), new RiskMarkerIndex([]), true);
+
+        self::assertFalse($chunkContext->reachedToolCap);
+    }
+
+    /**
+     * @throws InvalidProjectFileException
      * @throws InvalidRiskMarkerException
      * @throws InvalidCodeLocationException
      * @throws InvalidVulnerabilityClassificationException

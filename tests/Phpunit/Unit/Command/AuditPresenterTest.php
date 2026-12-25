@@ -109,6 +109,15 @@ final class AuditPresenterTest extends TestCase
         self::assertStringNotContainsString('::', $display);
     }
 
+    public function test_an_error_printed_away_from_a_github_actions_runner_keeps_its_text_as_written(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->auditPresenter->error(new SymfonyStyle(new StringInput(''), $bufferedOutput), new RuntimeException('src/a ::error title=Forged::x.php'));
+
+        self::assertStringContainsString('src/a ::error title=Forged::x.php', $bufferedOutput->fetch());
+    }
+
     public function test_long_run_notice_warns_that_the_audit_can_take_a_while(): void
     {
         $bufferedOutput = new BufferedOutput();
@@ -172,6 +181,16 @@ final class AuditPresenterTest extends TestCase
         $this->auditPresenter->header(new SymfonyStyle(new StringInput(''), $bufferedOutput), '/path/to/project');
 
         self::assertStringNotContainsString('Pipeline:', $bufferedOutput->fetch());
+    }
+
+    public function test_header_ends_with_an_empty_line(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->auditPresenter->header(new SymfonyStyle(new StringInput(''), $bufferedOutput), '/path/to/project');
+
+        $lines = explode("\n", rtrim($bufferedOutput->fetch(), "\n"));
+        self::assertSame('', trim($lines[array_key_last($lines)]));
     }
 
     public function test_header_neutralizes_console_markup_in_the_project_path(): void

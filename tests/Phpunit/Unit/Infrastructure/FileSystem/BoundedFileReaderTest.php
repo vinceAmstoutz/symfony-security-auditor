@@ -17,6 +17,7 @@ use Override;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
+use Throwable;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\BoundedFileReader;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\Exception\UnreadableInputFileException;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Fixture\ExpectsExceptionMessageTrait;
@@ -131,5 +132,57 @@ final class BoundedFileReaderTest extends TestCase
         }
 
         self::assertSame(['after reading'], $received);
+    }
+
+    /**
+     * @throws UnreadableInputFileException
+     */
+    public function test_the_error_handler_in_place_is_back_after_a_path_php_refuses_to_open(): void
+    {
+        $received = [];
+        set_error_handler(static function (int $severity, string $message) use (&$received): bool {
+            $received[] = $message;
+
+            return true;
+        });
+
+        try {
+            BoundedFileReader::read("\0");
+        } catch (Throwable) {
+            trigger_error('after the refusal', \E_USER_WARNING);
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame(['after the refusal'], $received);
+    }
+
+    public function test_a_refused_read_leaves_no_php_error_behind(): void
+    {
+        error_clear_last();
+
+        try {
+            BoundedFileReader::read($this->tmpDir.'/absent.json');
+            self::fail('A missing file is refused.');
+        } catch (UnreadableInputFileException) {
+            self::assertNull(error_get_last());
+        }
+    }
+
+    /**
+     * @throws UnreadableInputFileException
+     */
+    public function test_it_never_looks_a_relative_path_up_on_the_include_path(): void
+    {
+        $this->filesystem->dumpFile($this->tmpDir.'/only-on-the-include-path.json', '[]');
+        $includePath = (string) set_include_path($this->tmpDir);
+
+        try {
+            $this->expectException(UnreadableInputFileException::class);
+
+            BoundedFileReader::read('only-on-the-include-path.json');
+        } finally {
+            set_include_path($includePath);
+        }
     }
 }

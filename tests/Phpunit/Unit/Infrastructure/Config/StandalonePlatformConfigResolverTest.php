@@ -780,6 +780,22 @@ final class StandalonePlatformConfigResolverTest extends TestCase
     }
 
     /**
+     * @throws MissingPlatformException
+     * @throws MissingEnvironmentVariableException
+     * @throws UnreadableCredentialFileException
+     * @throws UnreadableCredentialStoreException
+     * @throws UnsupportedEnvPlaceholderException
+     */
+    public function test_the_block_reading_the_variables_kept_for_its_platform_still_reads_the_exported_ones(): void
+    {
+        $standalonePlatformConfigResolver = new StandalonePlatformConfigResolver(['ANTHROPIC_BASE_URL' => 'https://proxy.example'], platformEnvironments: ['anthropic' => ['ANTHROPIC_API_KEY' => 'stand-in-key']]);
+
+        $standalonePlatformConfig = $standalonePlatformConfigResolver->resolve(['platform' => ['anthropic' => ['api_key' => '%env(ANTHROPIC_API_KEY)%', 'base_url' => '%env(ANTHROPIC_BASE_URL)%']]]);
+
+        self::assertSame(['anthropic' => ['api_key' => 'stand-in-key', 'base_url' => 'https://proxy.example']], $standalonePlatformConfig->platform);
+    }
+
+    /**
      * @param array<array-key, mixed> $platform
      * @param array<array-key, mixed> $expected
      *
