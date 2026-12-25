@@ -164,10 +164,6 @@ final readonly class StandaloneContainerFactory
 
     private function auditAdvisoriesWithEmbeddedComposer(ContainerBuilder $containerBuilder): void
     {
-        if (!$this->advisoryProcessBuilder instanceof Closure) {
-            return;
-        }
-
         $containerBuilder->getDefinition(SymfonyProcessComposerAuditRunner::class)
             ->setArgument('$processBuilder', $this->advisoryProcessBuilder);
     }
@@ -206,16 +202,11 @@ final readonly class StandaloneContainerFactory
 
     private function announceProjectConfigs(ContainerBuilder $containerBuilder, StandaloneConfig $standaloneConfig): void
     {
-        $projectConfigNotices = ProjectConfigNotices::of($standaloneConfig);
-        if ([] === $projectConfigNotices) {
-            return;
-        }
-
         $notices = $containerBuilder->getParameter(self::CONFIG_NOTICES_PARAMETER);
 
         $containerBuilder->setParameter(self::CONFIG_NOTICES_PARAMETER, [
             ...(\is_array($notices) ? $notices : []),
-            ...$projectConfigNotices,
+            ...ProjectConfigNotices::of($standaloneConfig),
         ]);
     }
 

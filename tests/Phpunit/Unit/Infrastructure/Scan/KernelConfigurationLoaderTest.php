@@ -142,6 +142,24 @@ final class KernelConfigurationLoaderTest extends TestCase
     /**
      * @throws InvalidProjectFileException
      */
+    public function test_it_reports_a_file_that_ends_one_byte_past_two_mebibytes_of_configuration(): void
+    {
+        $files = [];
+        foreach (range(1, 7) as $index) {
+            $files[\sprintf('config/packages/p%d.yaml', $index)] = '#'.str_repeat('x', 262_142)."\n";
+        }
+
+        $files['config/packages/p8.yaml'] = '#'.str_repeat('x', 262_131)."\n";
+        $files['config/packages/p9.yaml'] = "security: ~\n";
+
+        $productionConfiguration = $this->productionConfigurationOf($files);
+
+        self::assertSame(['config/packages/p9.yaml' => 'the audit reads at most 2097152 bytes of configuration'], $productionConfiguration->unreadableFiles);
+    }
+
+    /**
+     * @throws InvalidProjectFileException
+     */
     public function test_it_reports_a_file_it_cannot_read_and_follows_none_of_its_imports(): void
     {
         $productionConfiguration = $this->productionConfigurationOf([

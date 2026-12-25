@@ -226,6 +226,24 @@ final class ReportWriterTest extends TestCase
     /**
      * @throws UnsupportedOutputFormatException
      * @throws InvalidAuditContextException
+     * @throws InvalidCodeLocationException
+     * @throws InvalidVulnerabilityClassificationException
+     * @throws InvalidVulnerabilityNarrativeException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_a_report_printed_away_from_a_github_actions_runner_is_printed_as_rendered(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->reportWriter->write($this->makeReport($this->makeVulnWithProof("echo ok\n::stop-commands::pwned")), OutputFormat::Console, null, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertMatchesRegularExpression('/^\s*::stop-commands::pwned/m', $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
      * @throws UnsafeReportWriteException
      * @throws ReportWriteFailedException
      */
@@ -456,6 +474,23 @@ final class ReportWriterTest extends TestCase
         self::assertCount(1, $savedReports);
         self::assertStringContainsString('<!doctype html>', (string) file_get_contents($savedReports[0]));
         self::assertStringContainsString('file://'.$savedReports[0], $bufferedOutput->fetch());
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_an_html_report_given_a_file_is_saved_there_even_for_a_terminal(): void
+    {
+        $outputFile = $this->tmpDir.'/reports/audit.html';
+        $reportWriter = new ReportWriter([new HtmlReportRenderer()], $this->filesystem, temporaryDirectory: $this->tmpDir, standardOutput: $this->standardOutput(isTerminal: true));
+
+        $reportWriter->write($this->makeReport(), OutputFormat::Html, $outputFile, new SymfonyStyle(new StringInput(''), new BufferedOutput()));
+
+        self::assertFileExists($outputFile);
+        self::assertStringContainsString('<!doctype html>', (string) file_get_contents($outputFile));
     }
 
     /**
