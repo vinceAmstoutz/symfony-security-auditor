@@ -131,6 +131,26 @@ final class ProjectLayoutDetectorTest extends TestCase
     /**
      * @throws InvalidProjectFileException
      */
+    public function test_a_controller_under_a_folder_named_like_an_action_class_is_no_single_action_class(): void
+    {
+        $files = [ProjectFile::create('src/Http/Action/ShowInvoiceAction.php/InvoiceController.php', '/app/a', '<?php final class InvoiceController {}')];
+
+        self::assertSame([], ProjectLayoutDetector::stylesOf($files));
+    }
+
+    /**
+     * @throws InvalidProjectFileException
+     */
+    public function test_a_plain_message_handler_under_a_folder_named_like_a_command_handler_marks_no_cqrs(): void
+    {
+        $files = [ProjectFile::create('src/Ordering/PlaceOrderCommandHandler.php/SendReceipt.php', '/app/a', "<?php\n#[AsMessageHandler]\nfinal class SendReceipt {}")];
+
+        self::assertSame([], ProjectLayoutDetector::stylesOf($files));
+    }
+
+    /**
+     * @throws InvalidProjectFileException
+     */
     public function test_domain_application_and_infrastructure_layers_mark_a_layered_architecture(): void
     {
         $files = [

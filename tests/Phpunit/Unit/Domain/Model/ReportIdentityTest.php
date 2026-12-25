@@ -46,4 +46,18 @@ final class ReportIdentityTest extends TestCase
 
         self::assertSame(0.25, $reportIdentity->durationSeconds());
     }
+
+    public function test_a_report_is_no_cost_estimate_unless_marked_as_one(): void
+    {
+        $reportIdentity = new ReportIdentity(
+            'AUDIT-3',
+            '/project',
+            new DateTimeImmutable('2020-03-10 08:15:20'),
+            new DateTimeImmutable('2020-03-10 08:15:21'),
+            3,
+            3,
+        );
+
+        self::assertFalse($reportIdentity->costEstimate);
+    }
 }

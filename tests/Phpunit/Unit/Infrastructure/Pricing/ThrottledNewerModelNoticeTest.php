@@ -65,6 +65,21 @@ final class ThrottledNewerModelNoticeTest extends TestCase
         self::assertSame([self::OPUS_NOTICE], $this->notice(new InMemoryNewerModelAnnouncementStore(), modelsByKey: ['model' => 'claude-opus-5', 'reviewer_model' => 'claude-opus-5'])->notices());
     }
 
+    public function test_it_names_the_newer_release_of_each_configured_model(): void
+    {
+        $newerModelFinder = self::createStub(NewerModelFinderInterface::class);
+        $newerModelFinder->method('newerModel')->willReturnMap([
+            ['anthropic', 'claude-opus-5', new NewerModel(new PricedModel('claude-opus-5', 15.0, 75.0), new PricedModel('claude-opus-5-6', 15.0, 75.0))],
+            ['anthropic', 'claude-haiku-5', new NewerModel(new PricedModel('claude-haiku-5', 1.0, 5.0), new PricedModel('claude-haiku-5-5', 1.0, 5.0))],
+        ]);
+        $throttledNewerModelNotice = new ThrottledNewerModelNotice($newerModelFinder, new InMemoryNewerModelAnnouncementStore(), new MockClock('2026-12-01 00:00:00'), 'anthropic', ['model' => 'claude-opus-5', 'reviewer_model' => 'claude-haiku-5']);
+
+        self::assertSame(
+            [self::OPUS_NOTICE, 'claude-haiku-5-5 is a newer release of claude-haiku-5, at the same input price. Set reviewer_model to switch to it, or set notify_new_models to false to stop these notices.'],
+            $throttledNewerModelNotice->notices(),
+        );
+    }
+
     public function test_it_names_nothing_when_the_platform_the_audit_runs_on_is_unknown(): void
     {
         $newerModelFinder = self::createStub(NewerModelFinderInterface::class);

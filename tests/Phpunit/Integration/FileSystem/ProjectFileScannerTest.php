@@ -433,6 +433,30 @@ final class ProjectFileScannerTest extends TestCase
         self::assertCount(1, $projectFileScan->skippedFiles);
     }
 
+    public function test_it_scans_configuration_written_as_yml_or_xml(): void
+    {
+        mkdir($this->tmpDir.'/config', 0o777, true);
+        file_put_contents($this->tmpDir.'/config/routes.xml', '<routes/>');
+        file_put_contents($this->tmpDir.'/config/services.yml', 'services: {}');
+
+        self::assertSame(
+            ['config/routes.xml', 'config/services.yml'],
+            array_map(static fn (ProjectFile $projectFile): string => $projectFile->relativePath(), $this->projectFileScanner->scan($this->tmpDir)),
+        );
+    }
+
+    public function test_files_come_in_the_order_of_their_repaired_names_not_of_their_bytes_on_disk(): void
+    {
+        mkdir($this->tmpDir.'/src', 0o777, true);
+        file_put_contents($this->tmpDir."/src/\xA9z.php", '<?php');
+        file_put_contents($this->tmpDir.'/src/©a.php', '<?php');
+
+        self::assertSame(
+            ['src/©a.php', 'src/©z.php'],
+            array_map(static fn (ProjectFile $projectFile): string => $projectFile->relativePath(), $this->projectFileScanner->scan($this->tmpDir)),
+        );
+    }
+
     public function test_three_files_that_share_a_repaired_name_leave_one_file_and_one_skipped_entry_for_the_name(): void
     {
         mkdir($this->tmpDir.'/src', 0o777, true);
@@ -444,6 +468,30 @@ final class ProjectFileScannerTest extends TestCase
 
         self::assertSame(['src/éé.php'], array_map(static fn (ProjectFile $projectFile): string => $projectFile->relativePath(), $projectFileScan->files));
         self::assertSame([['src/éé.php', SkippedFileReason::AmbiguousName]], array_map(static fn (SkippedFile $skippedFile): array => [$skippedFile->relativePath, $skippedFile->reason], $projectFileScan->skippedFiles));
+    }
+
+    public function test_a_file_that_follows_two_sharing_a_repaired_name_is_still_scanned(): void
+    {
+        mkdir($this->tmpDir.'/src', 0o777, true);
+        file_put_contents($this->tmpDir."/src/caf\xE9.php", '<?php class A {}');
+        file_put_contents($this->tmpDir.'/src/café.php', '<?php class B {}');
+        file_put_contents($this->tmpDir.'/src/zeta.php', '<?php class Z {}');
+
+        $projectFileScan = $this->projectFileScanner->scanReportingSkippedFiles($this->tmpDir);
+
+        self::assertSame(['src/café.php', 'src/zeta.php'], array_map(static fn (ProjectFile $projectFile): string => $projectFile->relativePath(), $projectFileScan->files));
+    }
+
+    public function test_a_name_skipped_for_its_size_keeps_that_reason_when_two_scanned_files_share_it(): void
+    {
+        mkdir($this->tmpDir.'/src', 0o777, true);
+        file_put_contents($this->tmpDir."/src/\xE9\xE9.php", '<?php class A {}');
+        file_put_contents($this->tmpDir."/src/\xE9é.php", '<?php class B {}');
+        file_put_contents($this->tmpDir."/src/é\xE9.php", '<?php '.str_repeat(' ', 4096));
+
+        $projectFileScan = (new ProjectFileScanner(new NullLogger(), maxFileSizeKb: 2))->scanReportingSkippedFiles($this->tmpDir);
+
+        self::assertSame([['src/éé.php', SkippedFileReason::TooLarge]], array_map(static fn (SkippedFile $skippedFile): array => [$skippedFile->relativePath, $skippedFile->reason], $projectFileScan->skippedFiles));
     }
 
     public function test_a_file_whose_content_mixes_invalid_bytes_with_the_characters_they_are_repaired_into_is_skipped_as_ambiguous(): void
