@@ -300,6 +300,11 @@ jobs:
           key: infection-php${{ matrix.php }}-sf${{ matrix.symfony }}-${{ github.ref_name }}-${{ github.sha }}
           restore-keys: infection-php${{ matrix.php }}-sf${{ matrix.symfony }}-${{ github.ref_name }}-
 
+      # PHPUnit 12 ranks a class by its plain tests alone: a kill by a data-provider case would leave its class where it was.
+      - name: Put the class of a recorded data-provider kill first
+        if: github.event_name != 'pull_request'
+        run: php tools/Infection/lift-provider-defects.php build/coverage/junit.xml var/infection/infection
+
       - name: Run Infection mutation tests
         id: infection
         env:

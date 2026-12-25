@@ -303,6 +303,7 @@ function runCodeQualityTools(bool $fixMode = false): void
     run('docker compose exec php vendor/bin/phpunit --coverage-clover=build/coverage/clover.xml --coverage-xml=build/coverage/coverage-xml --log-junit=build/coverage/junit.xml');
 
     io()->section('Infection');
+    run('docker compose exec php php tools/Infection/lift-provider-defects.php build/coverage/junit.xml var/infection/infection');
     run('docker compose exec -e PHP_INI_SCAN_DIR=:/app/tools/Infection/php.d php sh -c \'php -d memory_limit=4G bin/infection --configuration=infection.json5 --threads=$(nproc) --coverage=build/coverage --skip-initial-tests --min-msi=100 --min-covered-msi=100\'');
 
     io()->success($fixMode ? 'Fixing complete.' : 'Linting complete.');
