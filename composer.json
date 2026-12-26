@@ -57,6 +57,7 @@
         "symfony/yaml": "^7.4.26 || ^8.1.14"
     },
     "require-dev": {
+        "brianium/paratest": "^7.20",
         "deptrac/deptrac": "^4.6",
         "ergebnis/composer-normalize": "^2.52",
         "ergebnis/phpunit-agent-reporter": "^1.0",

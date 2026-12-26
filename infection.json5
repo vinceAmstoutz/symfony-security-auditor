@@ -23,7 +23,7 @@
         }
     },
     "testFramework":"phpunit",
-    "testFrameworkOptions": "--no-extensions",
+    "testFrameworkOptions": "--no-extensions --exclude-group fails-under-infection",
     "staticAnalysisTool":"phpstan",
     "staticAnalysisToolOptions": "--memory-limit=500M",
     "minMsi": 100,

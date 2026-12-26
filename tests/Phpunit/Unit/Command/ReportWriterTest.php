@@ -15,6 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Command;
 
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -722,6 +723,7 @@ final class ReportWriterTest extends TestCase
      * @throws UnsafeReportWriteException
      * @throws ReportWriteFailedException
      */
+    #[Group('fails-under-infection')]
     public function test_a_report_refused_for_a_symlinked_file_is_kept_on_the_console(): void
     {
         $bufferedOutput = new BufferedOutput();
@@ -771,6 +773,7 @@ final class ReportWriterTest extends TestCase
      * @throws UnsafeReportWriteException
      * @throws ReportWriteFailedException
      */
+    #[Group('fails-under-infection')]
     public function test_assert_writable_refuses_a_symlinked_output_file(): void
     {
         symlink($this->tmpDir.'/elsewhere.json', $this->tmpDir.'/report.json');

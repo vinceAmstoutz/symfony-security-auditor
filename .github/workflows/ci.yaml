@@ -201,6 +201,12 @@ jobs:
       - name: Prose check
         run: sh .github/scripts/check-prose.sh
 
+      - name: Infection false kill tests
+        run: sh tests/Shell/infection_false_kills_test.sh
+
+      - name: Infection false kill check
+        run: sh .github/scripts/check-infection-false-kills.sh
+
   zizmor:
     name: zizmor (GitHub Actions security scan)
     runs-on: ubuntu-latest
@@ -266,12 +272,16 @@ jobs:
           key: phpunit-php${{ matrix.php }}-sf${{ matrix.symfony }}-${{ hashFiles('src/**/*.php', 'tests/**/*.php', 'phpunit.xml', 'composer.json') }}
           restore-keys: phpunit-php${{ matrix.php }}-sf${{ matrix.symfony }}-
 
-      - name: Run test suite with coverage (enforces 100% via MinimumLineCoverageExtension)
+      # ParaTest runs no PHPUnit extension to its end, so the next step enforces the coverage and the slow-tests job the durations.
+      - name: Run test suite with coverage
         run: |
-          bin/phpunit \
+          vendor/bin/paratest \
             --coverage-clover=build/coverage/clover.xml \
             --coverage-xml=build/coverage/coverage-xml \
-            --log-junit=build/coverage/junit.xml \
+            --log-junit=build/coverage/junit.xml
+
+      - name: Enforce 100% line coverage
+        run: php tools/PHPUnit/line-coverage-gate.php build/coverage/clover.xml
 
       - name: Upload coverage to Codecov
         if: matrix.php == '8.3' && matrix.symfony == '7.4'
@@ -281,16 +291,32 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
+      # A full run reorders each mutant's tests from the previous run's result, so the test that killed it runs first.
+      - name: Cache Infection result caches
+        if: github.event_name != 'pull_request'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: var/infection/infection/.phpunit.result.cache.*
+          key: infection-php${{ matrix.php }}-sf${{ matrix.symfony }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: infection-php${{ matrix.php }}-sf${{ matrix.symfony }}-${{ github.ref_name }}-
+
+      # PHPUnit 12 ranks a class by its plain tests alone: a kill by a data-provider case would leave its class where it was.
+      - name: Put the class of a recorded data-provider kill first
+        if: github.event_name != 'pull_request'
+        run: php tools/Infection/lift-provider-defects.php build/coverage/junit.xml var/infection/infection
+
       - name: Run Infection mutation tests
         id: infection
         env:
+          # Mutant runs collect no coverage: this extra ini directory switches pcov off for them.
+          PHP_INI_SCAN_DIR: ':${{ github.workspace }}/tools/Infection/php.d'
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           BRANCH_REF: ${{ github.ref }}
           RUN_SHA: ${{ github.sha }}
           INFECTION_DASHBOARD_API_KEY: ${{ secrets.INFECTION_DASHBOARD_API_KEY }}
         run: |
-          ARGS="--configuration=infection.json5 --threads=max --coverage=build/coverage --skip-initial-tests --min-msi=100 --min-covered-msi=100"
+          ARGS="--configuration=infection.json5 --threads=$(nproc) --coverage=build/coverage --skip-initial-tests --only-covering-test-cases --min-msi=100 --min-covered-msi=100"
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             git fetch --depth=1 origin "$BASE_REF"
             ARGS="$ARGS --git-diff-lines --git-diff-base=origin/$BASE_REF --ignore-msi-with-no-mutations"
@@ -321,6 +347,40 @@ jobs:
           path: infection/
           if-no-files-found: ignore
           retention-days: 7
+
+  slow-tests:
+    name: Slow tests (PHP 8.3, Symfony 7.4)
+    runs-on: ubuntu-latest
+    env:
+      SYMFONY_REQUIRE: 7.4.*
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          coverage: pcov
+          ini-values: zend.assertions=1
+          # symfony/flex makes `composer update` honour SYMFONY_REQUIRE, which pins the Symfony version.
+          tools: flex
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor
+          key: composer-php8.3-sf7.4-${{ hashFiles('composer.json') }}
+          restore-keys: composer-php8.3-sf7.4-
+
+      - name: Install dependencies
+        run: composer update --no-interaction --prefer-dist --no-progress
+
+      # One test at a time with coverage on: the conditions the bar of SlowTestGuardExtension was set for.
+      - name: Run test suite one test at a time (fails a test over 3 × its maximum duration)
+        run: bin/phpunit --coverage-clover=build/coverage/clover.xml
 
   compat:
     name: Compatibility (PHP ${{ matrix.php }}, Symfony ${{ matrix.symfony }})

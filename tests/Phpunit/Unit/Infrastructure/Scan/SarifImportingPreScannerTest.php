@@ -15,6 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\Scan;
 
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidProjectFileException;
@@ -778,6 +779,7 @@ final class SarifImportingPreScannerTest extends TestCase
      * @throws MalformedSarifFileException
      * @throws InvalidCustomRiskPatternException
      */
+    #[Group('fails-under-infection')]
     public function test_an_unreadable_sarif_file_aborts_with_a_clear_error(): void
     {
         $this->expectException(SarifFileNotReadableException::class);

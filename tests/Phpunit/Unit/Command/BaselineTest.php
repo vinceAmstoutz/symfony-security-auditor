@@ -15,6 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Command;
 
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AcceptedFindingFeedback;
@@ -634,6 +635,7 @@ final class BaselineTest extends TestCase
      * @throws UnsafeBaselineWriteException
      * @throws BaselineWriteFailedException
      */
+    #[Group('fails-under-infection')]
     public function test_assert_writable_refuses_a_symlinked_baseline_file(): void
     {
         symlink($this->tmpDir.'/elsewhere.json', $this->tmpDir.'/baseline.json');
