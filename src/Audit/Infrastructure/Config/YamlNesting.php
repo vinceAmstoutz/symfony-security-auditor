@@ -34,7 +34,7 @@ final readonly class YamlNesting
     public static function of(string $yaml, int $depthLimit): self
     {
         $openColumns = [];
-        $depth = 0;
+        $depth = \count($openColumns);
         $nestedBytes = 0;
         foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $yaml)) as $line) {
             $openColumns = self::openAfter($openColumns, YamlLineNodes::columnsOf($line, $depthLimit));

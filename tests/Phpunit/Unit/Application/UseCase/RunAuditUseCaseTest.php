@@ -291,6 +291,20 @@ final class RunAuditUseCaseTest extends TestCase
      * @throws InvalidAuditContextException
      * @throws InvalidAuditCostException
      * @throws InvalidTokenUsageException
+     */
+    public function test_the_reported_cost_counts_no_cut_call_when_nothing_tracks_the_budget(): void
+    {
+        $auditReport = (new RunAuditUseCase($this->makePipeline(), new NullLogger(), new TokenUsageRecorder()))->execute($this->tmpDir);
+
+        self::assertSame(0, $auditReport->cost()->interruptedCalls());
+    }
+
+    /**
+     * @throws AuditAbortedByBudgetException
+     * @throws AuditAbortedByProviderException
+     * @throws InvalidAuditContextException
+     * @throws InvalidAuditCostException
+     * @throws InvalidTokenUsageException
      * @throws NegativeTokenCountException
      */
     public function test_it_resets_token_usage_between_separate_execute_calls_on_the_same_instance(): void

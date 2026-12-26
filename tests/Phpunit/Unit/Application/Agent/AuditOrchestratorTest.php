@@ -786,6 +786,35 @@ final class AuditOrchestratorTest extends TestCase
      * @throws BudgetExceededException
      * @throws LLMProviderException
      */
+    public function test_the_baseline_skip_count_holds_a_fingerprint_once_however_many_findings_it_skips(): void
+    {
+        $attackerLlm = self::createStub(LLMClientInterface::class);
+        $reviewerLlm = self::createStub(LLMClientInterface::class);
+        $attackerLlm->method('complete')->willReturnOnConsecutiveCalls(
+            $this->attackerResponse([
+                $this->vulnPayload(lineStart: 10, lineEnd: 15),
+                $this->vulnPayload(lineStart: 100, lineEnd: 105),
+            ]),
+            $this->emptyResponse(),
+        );
+        $reviewerLlm->method('complete')->willReturn($this->reviewerAcceptResponse());
+
+        $auditOrchestrator = $this->makeOrchestrator($attackerLlm, $reviewerLlm);
+        $fingerprint = $this->defaultPayloadFingerprint();
+        $auditContext = $this->makeContextWithMapping([$fingerprint, $fingerprint]);
+
+        $auditOrchestrator->orchestrate($auditContext);
+
+        self::assertSame(1, $auditContext->getMeta('audit.baseline_skipped'));
+    }
+
+    /**
+     * @throws InvalidTokenUsageException
+     * @throws InvalidAuditContextException
+     * @throws InvalidProjectFileException
+     * @throws BudgetExceededException
+     * @throws LLMProviderException
+     */
     public function test_it_logs_the_skipped_finding_with_its_fingerprint_type_and_file(): void
     {
         $infoLogs = [];

@@ -15,6 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\FileSystem;
 
 use Closure;
 use Override;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\SymlinkGuard;
@@ -49,6 +50,7 @@ final class SymlinkGuardTest extends TestCase
         self::assertFalse(SymlinkGuard::isThroughSymlink($this->root.'/build/reports/report.json', $this->root));
     }
 
+    #[Group('fails-under-infection')]
     public function test_a_symlinked_file_is_through_a_symlink(): void
     {
         symlink($this->outside.'/target.json', $this->root.'/report.json');

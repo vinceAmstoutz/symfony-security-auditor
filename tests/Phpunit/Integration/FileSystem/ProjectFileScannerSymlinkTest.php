@@ -69,6 +69,17 @@ final class ProjectFileScannerSymlinkTest extends TestCase
         self::assertSame([['Skipped symlinked directory', ['path' => $this->project.'/src/Controller/Admin']]], $warningCollectingLogger->warnings);
     }
 
+    public function test_every_symlinked_directory_is_left_out_as_a_symbolic_link(): void
+    {
+        $this->link('lib/Admin', 'src/Controller/Admin');
+        $this->link('lib/Admin', 'src/Controller/Backoffice');
+
+        self::assertSame(
+            [['src/Controller/HomeController.php'], [['src/Controller/Admin', SkippedFileReason::Symlink], ['src/Controller/Backoffice', SkippedFileReason::Symlink]]],
+            $this->outcome($this->scan(new WarningCollectingLogger())),
+        );
+    }
+
     /**
      * @param list<string> $includedPaths
      */

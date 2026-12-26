@@ -174,6 +174,13 @@ final class ConfiguredCredentialVariableTest extends TestCase
         self::assertNull($this->configuredCredentialVariable()->name());
     }
 
+    public function test_the_provider_the_configuration_selects_is_named_over_the_only_platform_it_configures(): void
+    {
+        $this->writeConfig("provider: mistral\nplatform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\n");
+
+        self::assertSame('mistral', $this->configuredCredentialVariable()->provider()?->name);
+    }
+
     public function test_a_selected_provider_that_is_not_configured_is_not_a_platform_needing_no_api_key(): void
     {
         $this->writeConfig("provider: mistral\nplatform:\n    claudecode: {}\n");

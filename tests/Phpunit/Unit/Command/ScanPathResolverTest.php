@@ -195,6 +195,22 @@ final class ScanPathResolverTest extends TestCase
     /**
      * @throws ScanPathOutsideProjectException
      */
+    public function test_a_relative_project_path_holding_a_drive_like_folder_keeps_its_spelling(): void
+    {
+        (new Filesystem())->mkdir($this->root.'/real/d:/src');
+        $workingDirectory = (string) getcwd();
+        chdir($this->root);
+
+        try {
+            self::assertSame(['src'], ScanPathResolver::resolve([$this->root.'/real/d:/src'], 'real/d:'));
+        } finally {
+            chdir($workingDirectory);
+        }
+    }
+
+    /**
+     * @throws ScanPathOutsideProjectException
+     */
     public function test_an_existing_absolute_scan_path_outside_a_project_that_does_not_exist_is_refused(): void
     {
         $this->expectException(ScanPathOutsideProjectException::class);

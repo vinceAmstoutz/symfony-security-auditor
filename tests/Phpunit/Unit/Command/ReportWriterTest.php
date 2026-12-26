@@ -15,6 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Command;
 
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -221,6 +222,24 @@ final class ReportWriterTest extends TestCase
         $display = $bufferedOutput->fetch();
         self::assertStringContainsString(':\\:stop-commands::pwned', $display);
         self::assertDoesNotMatchRegularExpression('/^\s*::/m', $display);
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws InvalidCodeLocationException
+     * @throws InvalidVulnerabilityClassificationException
+     * @throws InvalidVulnerabilityNarrativeException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
+    public function test_a_report_printed_away_from_a_github_actions_runner_is_printed_as_rendered(): void
+    {
+        $bufferedOutput = new BufferedOutput();
+
+        $this->reportWriter->write($this->makeReport($this->makeVulnWithProof("echo ok\n::stop-commands::pwned")), OutputFormat::Console, null, new SymfonyStyle(new StringInput(''), $bufferedOutput));
+
+        self::assertMatchesRegularExpression('/^\s*::stop-commands::pwned/m', $bufferedOutput->fetch());
     }
 
     /**
@@ -464,6 +483,23 @@ final class ReportWriterTest extends TestCase
      * @throws UnsafeReportWriteException
      * @throws ReportWriteFailedException
      */
+    public function test_an_html_report_given_a_file_is_saved_there_even_for_a_terminal(): void
+    {
+        $outputFile = $this->tmpDir.'/reports/audit.html';
+        $reportWriter = new ReportWriter([new HtmlReportRenderer()], $this->filesystem, temporaryDirectory: $this->tmpDir, standardOutput: $this->standardOutput(isTerminal: true));
+
+        $reportWriter->write($this->makeReport(), OutputFormat::Html, $outputFile, new SymfonyStyle(new StringInput(''), new BufferedOutput()));
+
+        self::assertFileExists($outputFile);
+        self::assertStringContainsString('<!doctype html>', (string) file_get_contents($outputFile));
+    }
+
+    /**
+     * @throws UnsupportedOutputFormatException
+     * @throws InvalidAuditContextException
+     * @throws UnsafeReportWriteException
+     * @throws ReportWriteFailedException
+     */
     public function test_writing_junit_format_streams_a_junit_xml_document(): void
     {
         $bufferedOutput = new BufferedOutput();
@@ -687,6 +723,7 @@ final class ReportWriterTest extends TestCase
      * @throws UnsafeReportWriteException
      * @throws ReportWriteFailedException
      */
+    #[Group('fails-under-infection')]
     public function test_a_report_refused_for_a_symlinked_file_is_kept_on_the_console(): void
     {
         $bufferedOutput = new BufferedOutput();
@@ -736,6 +773,7 @@ final class ReportWriterTest extends TestCase
      * @throws UnsafeReportWriteException
      * @throws ReportWriteFailedException
      */
+    #[Group('fails-under-infection')]
     public function test_assert_writable_refuses_a_symlinked_output_file(): void
     {
         symlink($this->tmpDir.'/elsewhere.json', $this->tmpDir.'/report.json');

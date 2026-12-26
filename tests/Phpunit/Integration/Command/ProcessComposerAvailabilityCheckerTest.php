@@ -156,4 +156,20 @@ final class ProcessComposerAvailabilityCheckerTest extends TestCase
             (new Filesystem())->remove($dataHome);
         }
     }
+
+    public function test_embedded_process_builder_asks_the_composer_the_binary_bundles_for_its_version(): void
+    {
+        $dataHome = sys_get_temp_dir().'/ssa-composer-probe-'.bin2hex(random_bytes(6));
+        $fixturePhar = __DIR__.'/../../../Fixture/Composer/composer.phar';
+        $processBuilder = ProcessComposerAvailabilityChecker::embeddedProcessBuilder(
+            new EmbeddedComposer(new SelfInvocation('/opt/symfony-security-auditor', 'cli', '/usr/bin/php'), new ComposerPhar($fixturePhar, (string) hash_file('sha256', $fixturePhar))),
+            new XdgConfigPathResolver(null, null, null, $dataHome),
+        );
+
+        try {
+            self::assertStringContainsString("'--version'", $processBuilder()->getCommandLine());
+        } finally {
+            (new Filesystem())->remove($dataHome);
+        }
+    }
 }

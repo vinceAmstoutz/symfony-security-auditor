@@ -15,6 +15,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\Advisory;
 
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -398,6 +399,7 @@ final class LockfileHashedAdvisoryCacheTest extends TestCase
     /**
      * @throws AdvisorySourceUnavailableException
      */
+    #[Group('fails-under-infection')]
     public function test_write_refuses_to_write_through_a_dangling_symlinked_cache_file(): void
     {
         $lockfileContent = '{"lock": "v1"}';

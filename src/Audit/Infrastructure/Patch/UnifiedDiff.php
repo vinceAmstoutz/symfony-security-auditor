@@ -69,7 +69,7 @@ final readonly class UnifiedDiff
      */
     private static function nextFileHeader(array $lines, int $from): ?int
     {
-        for ($index = $from, $count = \count($lines) - 1; $index < $count; ++$index) {
+        for ($index = $from, $count = \count($lines); $index < $count; ++$index) {
             if (self::isFileHeader($lines, $index)) {
                 return $index;
             }

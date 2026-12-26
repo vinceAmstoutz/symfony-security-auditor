@@ -2492,6 +2492,24 @@ final class AttackerPromptBuilderTest extends TestCase
         self::assertStringContainsString('call no tools', $prompt);
     }
 
+    public function test_structured_collection_prompt_lists_the_arguments_of_a_tool_call(): void
+    {
+        $attackerPromptBuilder = new AttackerPromptBuilder(useStructuredCollection: true);
+
+        $prompt = $attackerPromptBuilder->buildSystemPrompt();
+
+        self::assertStringContainsString('Each tool call accepts these arguments', $prompt);
+    }
+
+    public function test_structured_collection_prompt_shows_its_example_finding_as_a_tool_call(): void
+    {
+        $attackerPromptBuilder = new AttackerPromptBuilder(useStructuredCollection: true);
+
+        $prompt = $attackerPromptBuilder->buildSystemPrompt();
+
+        self::assertStringContainsString('Expected behavior: call `record_vulnerability` once', $prompt);
+    }
+
     public function test_default_prompt_drives_findings_through_the_record_vulnerability_tool(): void
     {
         $attackerPromptBuilder = new AttackerPromptBuilder();

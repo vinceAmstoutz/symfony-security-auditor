@@ -124,6 +124,19 @@ final class StatusTrackingCoverageRecorderTest extends TestCase
         self::assertSame(['src/Analyzed.php', 'src/Cached.php'], $statusTrackingCoverageRecorder->analyzedFiles());
     }
 
+    /**
+     * @throws InvalidProjectFileException
+     */
+    public function test_it_lists_every_file_of_a_chunk_the_attacker_left_neither_analyzed_nor_cached(): void
+    {
+        $statusTrackingCoverageRecorder = new StatusTrackingCoverageRecorder(new RecordingCoverageRecorder());
+        $statusTrackingCoverageRecorder->recordCoverage('attacker', 'src/Analyzed.php', 'analyzed');
+        $statusTrackingCoverageRecorder->recordCoverage('attacker', 'src/Errored.php', 'errored');
+        $chunk = array_map(static fn (string $file): ProjectFile => ProjectFile::create($file, $file, '<?php'), ['src/Errored.php', 'src/Analyzed.php', 'src/Unseen.php']);
+
+        self::assertSame(['src/Errored.php', 'src/Unseen.php'], $statusTrackingCoverageRecorder->unanalyzedFiles($chunk));
+    }
+
     public function test_it_lists_the_files_the_attacker_left_analyzed_on_more_than_a_partial_look(): void
     {
         $statusTrackingCoverageRecorder = new StatusTrackingCoverageRecorder(new RecordingCoverageRecorder());

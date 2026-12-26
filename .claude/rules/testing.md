@@ -35,7 +35,7 @@ All production code is written using TDD by the book.
 2. **Green**: write the minimum production code to make the test pass. No speculative extras.
 3. **Refactor**: clean up structure (names, duplication, SRP) with the suite staying green. **Never refactor while red: get to green first.**
 
-Every code change ships with tests. No production code without a test that justifies it. Mutation score is the quality bar: Infection MSI must stay at 100%; 100% line coverage sits on top as a mechanical floor, enforced by the custom `MinimumLineCoverageExtension` (`tools/PHPUnit/`). Write tests for behavior, not to chase the line number (see CI Pipeline in `CLAUDE.md`).
+Every code change ships with tests. No production code without a test that justifies it. Mutation score is the quality bar: Infection MSI must stay at 100%; 100% line coverage sits on top as a mechanical floor, enforced by the custom `MinimumLineCoverageExtension` (`tools/PHPUnit/`) in a plain PHPUnit run and by `tools/PHPUnit/line-coverage-gate.php` in CI, where ParaTest runs the suite. Write tests for behavior, not to chase the line number (see CI Pipeline in `CLAUDE.md`).
 
 ### One Test at a Time
 
@@ -117,6 +117,8 @@ Apply when: same arrange/act/assert shape, only literal values vary. **Do not** 
 - Expect an exception message with `expectExceptionMessageContaining()` from `Tests\Fixture\ExpectsExceptionMessageTrait`, never `expectExceptionMessage()`: PHPUnit 13 deprecates it; its replacement does not exist in the PHPUnit 12 the PHP 8.3 leg runs.
 - **100% mutation score** required (Infection). Avoid trivially-killed mutants: assert on **return values**, not just _"no exception thrown"_.
 - Never silence Infection / PHPStan / CS Fixer / Rector via annotations or config opt-outs (see `CLAUDE.md` → _Never Silence Quality Gates_).
+- Infection runs for a mutant only the test cases whose own run covers its line (`--only-covering-test-cases`). Code run by a data provider is covered by no case, so a mutant of it escapes even when a case asserts on what the provider built. Call the code under test in the test method and let the provider yield plain inputs.
+- A test of a dangling symlink or of an unreadable path carries `#[Group('fails-under-infection')]`: Infection's stream wrapper cannot stat such a path, so the test fails in every mutant run with no mutation and would count as the killer of each mutant it covers. `infection.json5` leaves the group out of mutant runs, so cover the same code with a test that needs no such path too. The group is for this one case: `.github/scripts/check-infection-false-kills.sh` (Lint job, `bin/castor lint`) names the tests that need it.
 - Symplify PHPUnit rules enforce test hygiene at PHPStan level: data providers must be `public static` (`PublicStaticDataProviderRule`), assertions go through `$this->`/`self::` (`NoAssertFuncCallInTestsRule`, no global `assert()`) and repeated consecutive identical mock expectations (`NoDoubleConsecutiveTestMockRule`) signal a missing `#[DataProvider]`.
 - The custom `ForbiddenTestAttributeRule` (`tools/PHPStan/`) bans test attributes that opt out of a gate instead of fixing the code: `#[AllowMockObjectsWithoutExpectations]` (use `createStub()`), `#[DoesNotPerformAssertions]` (assert a real outcome) and `#[WithoutErrorHandler]` (keeps `failOnWarning`/`failOnNotice` live). `#[IgnoreDeprecations]` is allowed **only** scoped to this library (`#[IgnoreDeprecations('vinceamstoutz/symfony-security-auditor')]`) alongside an `expectUserDeprecationMessage*()` assertion.
 

@@ -6,6 +6,13 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+## [1.24.2] — 2026-12-26 — Suffix
+
+### Bugfixes 🐛
+
+- A template or configuration file kept in an `Entity/` or `Entities/` folder is audited as a template or a configuration file instead of an entity, so the risk patterns and hunts written for its type apply to it (thanks @juhulee) ([#824](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/824))
+- The project layout the attacker is told about (layered, bounded contexts) is read from PHP files only, so a template or configuration folder named `Domain/`, `Application/` or `Infrastructure/` no longer passes for a layer ([#824](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/824))
+
 ## [1.24.1] — 2026-12-23 — Tether
 
 ### Bugfixes 🐛
@@ -1058,6 +1065,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 - The secret scrubber no longer relies on a temporary error handler around its regular expressions ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 - The bundle is meant to be registered in the `dev` and `test` environments only ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 
+[1.24.2]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.2
 [1.24.1]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.1
 [1.24.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.0
 [1.23.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.23.0

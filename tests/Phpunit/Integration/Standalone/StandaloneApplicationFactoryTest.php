@@ -16,6 +16,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\Standalone;
 use Ergebnis\PHPUnit\SlowTestDetector\Attribute\MaximumDuration;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
@@ -656,6 +657,7 @@ final class StandaloneApplicationFactoryTest extends TestCase
     }
 
     #[RunInSeparateProcess]
+    #[Group('fails-under-infection')]
     public function test_the_audit_command_skips_a_project_config_that_is_a_dangling_symlink_and_keeps_the_one_of_the_working_directory(): void
     {
         $workingDirectory = $this->configHome.'/working';

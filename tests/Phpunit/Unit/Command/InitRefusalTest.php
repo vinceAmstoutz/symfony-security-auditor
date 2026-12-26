@@ -54,6 +54,8 @@ final class InitRefusalTest extends TestCase
         yield 'asking for no key while naming the variable to read it from is a contradiction' => ['ollama', self::input(noApiKey: true, envVar: 'OLLAMA_API_KEY'), 'contradict each other'];
         yield 'the contradiction is named before the platform is consulted' => ['anthropic', self::input(noApiKey: true, envVar: 'ANTHROPIC_API_KEY'), 'contradict each other'];
         yield 'a stray endpoint is named before the contradiction it sits beside' => ['anthropic', self::input(endpoint: 'http://localhost:11434', noApiKey: true, envVar: 'ANTHROPIC_API_KEY'), '--endpoint applies'];
+        yield 'a stray endpoint is named before a key variable a subscription has no use for' => ['claudecode', self::input(endpoint: 'http://localhost:11434', envVar: 'ANTHROPIC_API_KEY'), '--endpoint applies'];
+        yield 'a key variable a subscription has no use for is named before the contradiction it sits beside' => ['claudecode', self::input(noApiKey: true, envVar: 'ANTHROPIC_API_KEY'), '--env-var names the variable an API key is read from'];
     }
 
     #[DataProvider('bedrockModelCases')]

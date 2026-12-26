@@ -243,6 +243,24 @@ final class InitCommandTest extends TestCase
         self::assertSame([Command::INVALID, true], [$exitCode, str_contains($this->unwrappedDisplay($commandTester), 'Only a subscription (claudecode or codex) takes an effort; leave --effort out for anthropic.')]);
     }
 
+    public function test_it_names_the_model_it_refuses_before_the_effort_it_refuses(): void
+    {
+        $commandTester = $this->commandTester();
+
+        $commandTester->execute(['--provider' => 'claudecode', '--model' => 'claude-%v%', '--effort' => 'banana'], ['interactive' => false]);
+
+        self::assertStringContainsString('would be read as a container parameter', $this->unwrappedDisplay($commandTester));
+    }
+
+    public function test_it_names_the_model_it_refuses_before_the_reviewer_model_it_refuses(): void
+    {
+        $commandTester = $this->commandTester();
+
+        $commandTester->execute(['--provider' => 'openai', '--model' => 'gpt-%v%', '--reviewer-model' => "gpt\u{202E}denwp"], ['interactive' => false]);
+
+        self::assertStringContainsString('would be read as a container parameter', $this->unwrappedDisplay($commandTester));
+    }
+
     public function test_it_suggests_gpt_6_luna_to_review_on_a_chatgpt_subscription(): void
     {
         $commandTester = $this->commandTester();

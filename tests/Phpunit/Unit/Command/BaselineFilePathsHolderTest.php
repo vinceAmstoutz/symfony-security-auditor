@@ -53,6 +53,14 @@ final class BaselineFilePathsHolderTest extends TestCase
         );
     }
 
+    public function test_it_names_a_file_in_the_order_the_baseline_lists_its_paths_whatever_keys_they_come_under(): void
+    {
+        $baselineFilePathsHolder = new BaselineFilePathsHolder();
+        $baselineFilePathsHolder->set('/abs/project', [1 => 'src/A.php', 0 => '/abs/project/src/A.php']);
+
+        self::assertSame(['src/A.php', '/abs/project/src/A.php'], $baselineFilePathsHolder->naming('src/A.php'));
+    }
+
     public function test_it_reads_the_baseline_once_however_many_files_it_names(): void
     {
         $countingFilePaths = new CountingFilePaths(['./src/A.php', 'src/B.php', '/abs/project/src/C.php']);

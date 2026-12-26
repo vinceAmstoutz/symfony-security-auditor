@@ -133,9 +133,9 @@ final class NestingDepthGuardTest extends TestCase
      */
     public static function manySiblingGroups(): iterable
     {
-        yield 'parentheses' => [str_repeat('f(1);', 250)];
-        yield 'square brackets' => [str_repeat('[1];', 250)];
-        yield 'curly braces' => [str_repeat('{}', 250)];
+        yield 'parentheses' => [str_repeat('f(1);', NestingDepthGuard::MAX_NESTING_DEPTH + 1)];
+        yield 'square brackets' => [str_repeat('[1];', NestingDepthGuard::MAX_NESTING_DEPTH + 1)];
+        yield 'curly braces' => [str_repeat('{}', NestingDepthGuard::MAX_NESTING_DEPTH + 1)];
     }
 
     /**

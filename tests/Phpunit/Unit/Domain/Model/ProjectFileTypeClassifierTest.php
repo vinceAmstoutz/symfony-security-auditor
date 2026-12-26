@@ -39,6 +39,8 @@ final class ProjectFileTypeClassifierTest extends TestCase
         yield 'invokable as-controller service without base class or route attribute' => ['src/Action/CheckoutAction.php', "<?php\n#[AsController]\nclass CheckoutAction { public function __invoke() {} }", ProjectFileType::CONTROLLER];
         yield 'controller by route attribute without base class' => ['src/Action/ExportAction.php', "<?php\nclass ExportAction { #[Route('/export')]\npublic function __invoke() {} }", ProjectFileType::CONTROLLER];
         yield 'entity by directory' => ['src/Entity/User.php', '<?php', ProjectFileType::ENTITY];
+        yield 'template in an entity directory stays a template' => ['templates/Entity/list.html.twig', '{{ entity.name }}', ProjectFileType::TEMPLATE];
+        yield 'yaml file in an entities directory stays a config file' => ['config/Entities/user.yaml', 'foo: bar', ProjectFileType::CONFIG];
         yield 'voter by suffix' => ['src/Security/UserVoter.php', '<?php', ProjectFileType::VOTER];
         yield 'repository by directory' => ['src/Repository/UserRepository.php', '<?php', ProjectFileType::REPOSITORY];
         yield 'form by directory and suffix' => ['src/Form/UserType.php', '<?php', ProjectFileType::FORM];
@@ -80,9 +82,11 @@ final class ProjectFileTypeClassifierTest extends TestCase
         yield 'action routed outside the class by action directory and suffix' => ['src/Billing/UI/Http/Action/ShowInvoiceAction.php', "<?php\nfinal class ShowInvoiceAction { public function __invoke(Request \$request) {} }", ProjectFileType::CONTROLLER];
         yield 'action routed outside the class by actions directory and suffix' => ['src/Http/Actions/DeleteAccountAction.php', "<?php\nfinal class DeleteAccountAction { public function __invoke(): Response {} }", ProjectFileType::CONTROLLER];
         yield 'an action that handles no http request stays plain php' => ['src/Payum/Action/CaptureAction.php', "<?php\nfinal class CaptureAction implements ActionInterface { public function execute(\$request): void {} }", ProjectFileType::PHP];
+        yield 'an action handling a request outside an action directory stays plain php' => ['src/Billing/ShowInvoiceAction.php', "<?php\nfinal class ShowInvoiceAction { public function __invoke(Request \$request) {} }", ProjectFileType::PHP];
         yield 'a non-action class in an action directory stays plain php' => ['src/Domain/Action/ActionKind.php', "<?php\nenum ActionKind {}", ProjectFileType::PHP];
         yield 'use case by command handler suffix' => ['src/Ordering/Application/PlaceOrderCommandHandler.php', "<?php\nfinal class PlaceOrderCommandHandler {}", ProjectFileType::USE_CASE];
         yield 'use case by query handler suffix' => ['src/Ordering/Application/GetOrderQueryHandler.php', "<?php\nfinal class GetOrderQueryHandler {}", ProjectFileType::USE_CASE];
+        yield 'use case by command handler suffix outside any handler directory' => ['src/Ordering/PlaceOrderCommandHandler.php', "<?php\nfinal class PlaceOrderCommandHandler {}", ProjectFileType::USE_CASE];
         yield 'use case by handler in a command directory' => ['src/Billing/Application/Command/CancelSubscriptionHandler.php', "<?php\nfinal class CancelSubscriptionHandler {}", ProjectFileType::USE_CASE];
         yield 'use case by handler in a query directory' => ['src/Billing/Application/Query/ListInvoicesHandler.php', "<?php\nfinal class ListInvoicesHandler {}", ProjectFileType::USE_CASE];
         yield 'a command message beside its handler stays plain php' => ['src/Billing/Application/Command/CancelSubscription.php', "<?php\nfinal class CancelSubscription {}", ProjectFileType::PHP];
@@ -103,6 +107,7 @@ final class ProjectFileTypeClassifierTest extends TestCase
         yield 'use case by api platform state processor' => ['src/BookStore/Infrastructure/ApiPlatform/State/Processor/DiscountBookProcessor.php', "<?php\nuse ApiPlatform\\State\\ProcessorInterface;\nfinal class DiscountBookProcessor implements ProcessorInterface {}", ProjectFileType::USE_CASE];
         yield 'use case by api platform state provider' => ['src/State/OrderProvider.php', "<?php\nuse ApiPlatform\\State\\ProviderInterface;\nfinal class OrderProvider implements ProviderInterface {}", ProjectFileType::USE_CASE];
         yield 'a provider of another library is not an api platform state' => ['src/Translation/CatalogueProvider.php', "<?php\nuse Symfony\\Component\\Translation\\Provider\\ProviderInterface;\nfinal class CatalogueProvider implements ProviderInterface {}", ProjectFileType::PHP];
+        yield 'a class importing an api platform state type it does not implement stays plain php' => ['src/Catalog/BookPage.php', "<?php\nuse ApiPlatform\\State\\Pagination\\TraversablePaginator;\nfinal class BookPage {}", ProjectFileType::PHP];
         yield 'a document quoting an api platform processor is not a use case' => ['docs/state.md', 'use ApiPlatform\\State\\ProcessorInterface; final class X implements ProcessorInterface', ProjectFileType::OTHER];
         yield 'authenticator plumbing by success handler interface' => ['src/API/Authentication/AccessTokenSuccessHandler.php', "<?php\nfinal class AccessTokenSuccessHandler implements AuthenticationSuccessHandlerInterface {}", ProjectFileType::AUTHENTICATOR];
         yield 'authenticator plumbing by failure handler interface' => ['src/Security/Http/LoginFailure.php', "<?php\nfinal class LoginFailure implements AuthenticationFailureHandlerInterface {}", ProjectFileType::AUTHENTICATOR];

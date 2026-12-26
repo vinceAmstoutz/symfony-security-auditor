@@ -607,6 +607,17 @@ final class BundleConfigurationTest extends TestCase
      * @throws InvalidAuditExecutionConfigurationException
      * @throws InvalidRateLimitConfigurationException
      */
+    public function test_from_array_leaves_static_findings_out_of_the_report_when_the_audit_key_omits_them(): void
+    {
+        $bundleConfiguration = BundleConfiguration::fromArray($this->treeBuilderOutput());
+
+        self::assertFalse($bundleConfiguration->audit->reportStaticFindings);
+    }
+
+    /**
+     * @throws InvalidAuditExecutionConfigurationException
+     * @throws InvalidRateLimitConfigurationException
+     */
     public function test_from_array_propagates_triage_memory_opt_in(): void
     {
         $config = $this->treeBuilderOutput();

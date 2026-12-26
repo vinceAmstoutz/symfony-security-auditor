@@ -16,6 +16,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Integration\Config;
 use Closure;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -1049,6 +1050,7 @@ final class StandaloneConfigLoaderTest extends TestCase
      * @throws UnreadableCredentialStoreException
      * @throws UnsupportedEnvPlaceholderException
      */
+    #[Group('fails-under-infection')]
     public function test_a_dangling_audited_project_config_symlink_is_skipped_too(): void
     {
         $this->writeConfig("platform:\n  anthropic:\n    api_key: sk-user\n");
@@ -1903,6 +1905,7 @@ final class StandaloneConfigLoaderTest extends TestCase
      * @throws UnreadableCredentialStoreException
      * @throws UnsupportedEnvPlaceholderException
      */
+    #[Group('fails-under-infection')]
     public function test_a_dangling_project_config_symlink_is_refused_too(): void
     {
         $this->writeConfig("platform:\n  anthropic:\n    api_key: sk-user\n");
