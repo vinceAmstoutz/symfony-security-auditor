@@ -16,6 +16,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\Scan;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidProjectFileException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFile;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexCodeSlicer;
@@ -161,7 +162,7 @@ final class RegexCodeSlicerTest extends TestCase
     public static function structuralLineCases(): iterable
     {
         yield 'namespace' => ['namespace App\\Controller;'];
-        yield 'use' => ['use Symfony\\Component\\HttpFoundation\\Request;'];
+        yield 'use' => ['use '.Request::class.';'];
         yield 'attribute' => ["#[Route('/users')]"];
         yield 'class declaration' => ['class UserController'];
         yield 'final class declaration' => ['final class WidgetController'];
