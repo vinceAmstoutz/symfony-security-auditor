@@ -49,7 +49,7 @@ final class PlatformBindingTest extends TestCase
      */
     public function test_it_names_the_platforms_configured_and_how_to_select_one_when_it_is_bound_to_none(): void
     {
-        $this->expectExceptionObject(new MissingAiPlatformException('Several AI platforms are configured (ai.platform.anthropic, ai.platform.generic.gateway) and none is selected: alias '.PlatformInterface::class.' to the one to audit with under "services:" in config/services.yaml, e.g. "'.PlatformInterface::class.': \'@ai.platform.anthropic\'".'));
+        $this->expectExceptionObject(new MissingAiPlatformException(\sprintf('Several AI platforms are configured (ai.platform.anthropic, ai.platform.generic.gateway) and none is selected: alias %1$s to the one to audit with under "services:" in config/services.yaml, e.g. "%1$s: \'@ai.platform.anthropic\'".', PlatformInterface::class)));
 
         (new PlatformBinding(null, 'm', new NullLogger(), null, ['ai.platform.anthropic', 'ai.platform.generic.gateway']))->platform();
     }

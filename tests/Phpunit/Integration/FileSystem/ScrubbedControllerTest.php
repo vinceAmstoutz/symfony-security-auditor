@@ -69,7 +69,7 @@ final class ScrubbedControllerTest extends TestCase
     /** @return iterable<string, array{0: string}> */
     public static function statementsNamingACredentialCases(): iterable
     {
-        yield 'a credential parameter defaulted to null before a typed one' => ['public function __construct(private ?string $apiKey = null, private \\'.LoggerInterface::class.' $logger) {}'];
+        yield 'a credential parameter defaulted to null before a typed one' => [\sprintf('public function __construct(private ?string $apiKey = null, private \\%s $logger) {}', LoggerInterface::class)];
         yield 'a late static class name' => ['private function name(): string { $secret = static::class; return $secret; }'];
         yield 'a static property read with an offset' => ['private function cached(string $id): ?string { $token = self::$cache[$id] ?? null; return $token; }'];
         yield 'a call followed by an operator' => ["private function expiry(): array { return ['access_token_expires_at' => time() + 3600]; }"];

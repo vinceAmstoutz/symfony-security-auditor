@@ -162,7 +162,7 @@ final class RegexCodeSlicerTest extends TestCase
     public static function structuralLineCases(): iterable
     {
         yield 'namespace' => ['namespace App\\Controller;'];
-        yield 'use' => ['use '.Request::class.';'];
+        yield 'use' => [\sprintf('use %s;', Request::class)];
         yield 'attribute' => ["#[Route('/users')]"];
         yield 'class declaration' => ['class UserController'];
         yield 'final class declaration' => ['final class WidgetController'];

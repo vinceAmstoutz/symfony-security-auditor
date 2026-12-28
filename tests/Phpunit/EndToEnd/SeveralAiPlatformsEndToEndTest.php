@@ -53,7 +53,7 @@ final class SeveralAiPlatformsEndToEndTest extends TestCase
 
         self::assertSame(1, $commandTester->getStatusCode());
         self::assertStringContainsString(
-            'Several AI platforms are configured (ai.platform.generic.primary, ai.platform.generic.secondary) and none is selected: alias '.PlatformInterface::class.' to the one to audit with under "services:" in config/services.yaml, e.g. "'.PlatformInterface::class.': \'@ai.platform.generic.primary\'".',
+            \sprintf('Several AI platforms are configured (ai.platform.generic.primary, ai.platform.generic.secondary) and none is selected: alias %1$s to the one to audit with under "services:" in config/services.yaml, e.g. "%1$s: \'@ai.platform.generic.primary\'".', PlatformInterface::class),
             (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay()),
         );
     }
