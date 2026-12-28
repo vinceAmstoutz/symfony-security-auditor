@@ -155,7 +155,9 @@ jobs:
         run: vendor/bin/phpstan analyse --memory-limit=500M
 
       - name: Deptrac
-        run: vendor/bin/deptrac analyse --no-progress
+        run: |
+          vendor/bin/deptrac analyse --no-progress --fail-on-uncovered --report-uncovered
+          vendor/bin/deptrac debug:unassigned
 
       - name: Swiss Knife
         run: |

@@ -44,7 +44,7 @@ final readonly class OfflineOnlyPlatformGuard
      */
     public function assertIsNoCliAgent(string $platform): void
     {
-        if (\in_array($platform, CliAgentPlatforms::NAMES, true)) {
+        if (\in_array($platform, CliAgentPlatforms::names(), true)) {
             throw NonLocalPlatformEndpointException::forCliAgent($platform);
         }
     }

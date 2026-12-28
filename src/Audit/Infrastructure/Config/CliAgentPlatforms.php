@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config;
 
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ProviderKey;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\CliAgentPlatformFactory;
 
 /**
  * The platforms that run a coding agent's CLI on the user's subscription
@@ -23,11 +24,6 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ProviderKey
  */
 final readonly class CliAgentPlatforms
 {
-    /**
-     * @var list<string>
-     */
-    public const array NAMES = ['claudecode', 'codex'];
-
     /**
      * The effort levels both CLIs take, Claude Code as `--effort`, Codex as
      * its `model_reasoning_effort`.
@@ -41,9 +37,17 @@ final readonly class CliAgentPlatforms
         'reviewer_structured_collection' => false,
     ];
 
+    /**
+     * @return list<string>
+     */
+    public static function names(): array
+    {
+        return array_keys(CliAgentPlatformFactory::BRIDGE_FACTORIES);
+    }
+
     public static function declares(ProviderKey $providerKey): bool
     {
-        return null === $providerKey->instance && \in_array($providerKey->platform, self::NAMES, true);
+        return null === $providerKey->instance && \in_array($providerKey->platform, self::names(), true);
     }
 
     /**
@@ -53,7 +57,7 @@ final readonly class CliAgentPlatforms
      */
     public static function withoutCliAgents(array $platform): array
     {
-        return array_diff_key($platform, array_flip(self::NAMES));
+        return array_diff_key($platform, CliAgentPlatformFactory::BRIDGE_FACTORIES);
     }
 
     /**
@@ -76,7 +80,7 @@ final readonly class CliAgentPlatforms
     {
         $provider = $standalonePlatformConfig->activeProvider;
 
-        return \in_array($provider, self::NAMES, true) ? $provider : null;
+        return \in_array($provider, self::names(), true) ? $provider : null;
     }
 
     /**

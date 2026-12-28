@@ -119,7 +119,9 @@ graph LR
 - The Symfony source and YAML parsers in `Infrastructure/Scan/`.
 - The container-building classes in `Infrastructure/Config/`.
 
-The rest of `Infrastructure` may not depend on `SymfonyProfile`. The audit engine, the LLM client, the caches, the renderers and the scanners thus stay reusable for a non-Symfony target. `Command`, the bundle class and `Standalone/` wire the Symfony profile in. `deptrac.yaml` lists the exact classes.
+The rest of `Infrastructure` may not depend on `SymfonyProfile`. The audit engine, the LLM client, the caches, the renderers and the scanners thus stay reusable for a non-Symfony target. `Command`, the bundle class and `Standalone/` wire the Symfony profile in. `deptrac.yaml` lists every class of `Scan/` and `Config/` on one side or the other and CI fails on one it does not list.
+
+Libraries have layers too. Only `Infrastructure/LLM/`, the bundle class and `Standalone/` may use `symfony/ai`, `Domain` may use nothing but the PSR interfaces and CI fails on a library that has no layer.
 
 ## Data Flow
 
