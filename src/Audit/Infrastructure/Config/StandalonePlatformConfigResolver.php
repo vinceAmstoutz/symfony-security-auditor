@@ -126,7 +126,7 @@ final readonly class StandalonePlatformConfigResolver
     {
         $name = array_key_first($platform);
 
-        return 1 === \count($platform) && \in_array($name, array_keys(CliAgentPlatforms::FACTORIES), true) ? $name : null;
+        return 1 === \count($platform) && \in_array($name, CliAgentPlatforms::NAMES, true) ? $name : null;
     }
 
     /**

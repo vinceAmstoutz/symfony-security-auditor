@@ -31,7 +31,7 @@ final readonly class InitProviderChoices
      */
     public static function names(): array
     {
-        $names = array_diff(array_keys([...PlatformCatalogProviders::PROVIDERS, ...CliAgentPlatforms::FACTORIES]), InstanceKeyedPlatforms::NAMES);
+        $names = array_diff([...array_keys(PlatformCatalogProviders::PROVIDERS), ...CliAgentPlatforms::NAMES], InstanceKeyedPlatforms::NAMES);
         sort($names);
 
         return $names;

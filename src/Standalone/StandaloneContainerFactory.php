@@ -33,6 +33,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\ComposerA
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\SymfonyProcessComposerAuditRunner;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\EmbeddedComposer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ProviderKey;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CliAgentPlatformRegistrar;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CliAgentPlatforms;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\ContainerParameterSyntax;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CredentialIdentity;
@@ -44,6 +45,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PulledModel
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfig;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPathResolver;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\CliAgentPlatformFactory;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\UnobtainableIdentityTokenException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ProcessCliAgentAccountProbe;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SubscriptionCliInterface;
@@ -79,14 +81,14 @@ final readonly class StandaloneContainerFactory
     private const string PLATFORM_SERVICE_PREFIX = 'ai.platform.';
 
     /**
-     * @param ?Closure(string): Process                           $advisoryProcessBuilder the `composer audit` process builder, `composer` on `PATH` when null
-     * @param array<key-of<CliAgentPlatforms::FACTORIES>, string> $cliAgentFactories
+     * @param ?Closure(string): Process                                        $advisoryProcessBuilder the `composer audit` process builder, `composer` on `PATH` when null
+     * @param array<key-of<CliAgentPlatformFactory::BRIDGE_FACTORIES>, string> $cliAgentFactories
      */
     public function __construct(
         private BundleExtensionLoader $bundleExtensionLoader = new BundleExtensionLoader(),
         private OfflineOnlyPlatformGuard $offlineOnlyPlatformGuard = new OfflineOnlyPlatformGuard(),
         private ?Closure $advisoryProcessBuilder = null,
-        private array $cliAgentFactories = CliAgentPlatforms::FACTORIES,
+        private array $cliAgentFactories = CliAgentPlatformFactory::BRIDGE_FACTORIES,
         private ?FederatedAnthropicAccess $federatedAnthropicAccess = null,
     ) {}
 
@@ -124,7 +126,7 @@ final readonly class StandaloneContainerFactory
 
         try {
             $this->bundleExtensionLoader->load(new AiBundle(), $this->aiConfigFor($standaloneConfig, $containerBuilder), $containerBuilder);
-            CliAgentPlatforms::register($containerBuilder, $standaloneConfig->platform->platform, $this->cliAgentFactories);
+            CliAgentPlatformRegistrar::register($containerBuilder, $standaloneConfig->platform->platform, $this->cliAgentFactories);
         } catch (RuntimeException $runtimeException) {
             throw ProviderBridgeException::forBundleFailure($runtimeException) ?? $runtimeException;
         }
