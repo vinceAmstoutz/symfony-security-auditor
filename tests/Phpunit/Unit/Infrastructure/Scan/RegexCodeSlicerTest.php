@@ -212,6 +212,7 @@ final class RegexCodeSlicerTest extends TestCase
         yield 'a declaration indented with no-break spaces' => ["\u{A0}\u{A0}public function show(): void", true];
         yield 'an opening tag after a byte-order mark' => ["\u{FEFF}<?php", true];
         yield 'a sink call followed by an accented comment' => ['        $hash = md5($input); // empreinte calculée', true];
+        yield 'a sink call whose opening parenthesis carries a combining mark' => ["        \$hash = md5(\u{0301}\$input);", true];
         yield 'an assignment of accented text' => ["        \$label = 'Café';", false];
     }
 
