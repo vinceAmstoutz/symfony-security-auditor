@@ -88,6 +88,12 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        class: VinceAmstoutz\SymfonySecurityAuditor\Tooling\PHPStan\NoInternalClassInPublicInterfaceRule
+        arguments:
+            sourceDirectory: %currentWorkingDirectory%/src/
+        tags:
+            - phpstan.rules.rule
+    -
         class: VinceAmstoutz\SymfonySecurityAuditor\Tooling\PHPStan\ForbiddenNodeRule
         arguments:
             forbiddenNodes:

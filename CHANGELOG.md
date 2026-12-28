@@ -10,6 +10,10 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 - A class that implements `CoverageRecorderInterface` with its one method, `recordCoverage()`, loads again instead of failing on the four methods 1.13.0 added to this covered extension point. One written since then drops `#[Override]` from those four ([#839](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/839))
 
+### Performance Improvements 🚀
+
+- Code slicing (`audit.code_slicing.enabled`, on under the `fast` profile) is about three times faster on a code base where some lines hold accents or other non-ASCII characters, with the same slices except that a line where a combining mark directly follows a security keyword is now kept ([#836](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/836))
+
 ## [1.24.2] — 2026-12-26 — Suffix
 
 ### Bugfixes 🐛
