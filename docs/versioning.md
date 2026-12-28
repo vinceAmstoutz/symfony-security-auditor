@@ -124,6 +124,15 @@ All interfaces under `src/Audit/Domain/Port/` plus the documented Domain pipelin
 - `Tool\ToolInterface`, `Tool\RecordingToolInterface` (since 1.22), `Tool\ToolRegistryFactoryInterface`
 - `Pipeline\PipelineInterface`, `Pipeline\StageInterface`, `Pipeline\CoverageRecorderInterface`
 
+### Record tool factories (extension points)
+
+Two interfaces under `Audit\Application\Agent\` are extension points too. Each builds the tool the model records its answers through. Override its alias to publish your own schema:
+
+- `RecordVulnerabilityToolFactoryInterface`: the attacker's `record_vulnerability` tool, whose payloads go to `VulnerabilityCollector::add()`.
+- `RecordReviewToolFactoryInterface`: the reviewer's `record_review` tool, whose payloads go to `ReviewCollector::add()`.
+
+`add()` is the only method of the two collectors under the promise. Their constructors and every other method are `@internal`: the agents build the collectors and read them back.
+
 ### Domain models and exceptions
 
 - Value objects and enums under `src/Audit/Domain/Model/`: `Vulnerability`, `AuditReport`, `AuditContext`, `VulnerabilitySeverity`, `VulnerabilityType`, etc. Their public accessors are stable.
@@ -148,7 +157,7 @@ A feature marked **experimental** is shipped for early feedback and is **not** c
 
 Anything tagged `@internal` may be refactored, renamed, or removed in any `MINOR` release. This includes:
 
-- All concrete classes under `Audit/Application/Agent/` and `Audit/Application/Pipeline/` (`AttackerAgent`, `ReviewerAgent`, `EscalatingAttackerAgent`, `AuditOrchestrator`, `VulnerabilityFactory`, `PoCSynthesizer`, `AuditPipeline`, `IngestionStage`, `MappingStage`, `AuditStage`, `PoCSynthesisStage`).
+- All concrete classes under `Audit/Application/Agent/` and `Audit/Application/Pipeline/` (`AttackerAgent`, `ReviewerAgent`, `EscalatingAttackerAgent`, `AuditOrchestrator`, `VulnerabilityFactory`, `PoCSynthesizer`, `AuditPipeline`, `IngestionStage`, `MappingStage`, `AuditStage`, `PoCSynthesisStage`), except the `add()` method of `VulnerabilityCollector` and `ReviewCollector` (see [Record tool factories](#record-tool-factories-extension-points)).
 - `Audit\Application\UseCase\EstimateAuditCostUseCase`: the `--dry-run` estimator. `RunAuditUseCase` above is the only BC-protected entry point; this one is a collaborator of `AuditCommand` and its constructor changes whenever the estimate gains a new input.
 - All concrete adapters under `Audit/Infrastructure/`: `SymfonyAiLLMClient`, `ProjectFileScanner`, `AttackerPromptBuilder`, `ReviewerPromptBuilder`, `FilesystemAttackerCache`, `NullAttackerCache`, `ComposerAuditAdvisoryDatabase`, `InMemoryAdvisoryDatabase`, `SymfonyProcessComposerAuditRunner`, `ReadFileTool`, `GrepTool`, `ListFilesTool`, `LookupAdvisoryTool`, `SymfonyToolRegistryFactory`, `ReportRenderer`.
 - Command-internal collaborators: `AuditCommandInput`, `AuditPresenter`, `ReportWriter`, `AuditExitCodeResolver`.
