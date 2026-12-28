@@ -152,15 +152,15 @@ final readonly class SecurityRelevantLineClassifier implements LineRetentionDeci
     }
 
     /**
-     * Matches an ASCII line byte by byte and any other line as Unicode text,
-     * with the same outcome.
+     * Matches a structural prefix after any Unicode leading space and a
+     * security token whatever character follows it, a combining mark included.
      */
     private function isStructuralOrHoldsSecurityToken(string $line): bool
     {
         if (1 === preg_match(self::NON_ASCII_BYTE, $line)) {
             $text = u($line);
 
-            return $text->trimStart()->startsWith(self::STRUCTURAL_PREFIXES) || $text->containsAny(self::SECURITY_TOKENS);
+            return $text->trimStart()->startsWith(self::STRUCTURAL_PREFIXES) || $this->holdsSecurityToken($text->toString());
         }
 
         return $this->startsWithStructuralPrefix(ltrim($line, self::ASCII_LEADING_SPACE)) || $this->holdsSecurityToken($line);
