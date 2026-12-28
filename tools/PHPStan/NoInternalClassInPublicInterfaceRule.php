@@ -63,7 +63,7 @@ final readonly class NoInternalClassInPublicInterfaceRule implements Rule
             foreach ($this->internalClassesIn($variant) as $internalClass) {
                 $errors[] = RuleErrorBuilder::message(\sprintf('Public interface method %s::%s() exposes %s, which is @internal.', $node->getClassReflection()->getNativeReflection()->getShortName(), $method->getName(), $internalClass))
                     ->identifier('ssa.internalClassInPublicInterface')
-                    ->tip(\sprintf('Tag the method @internal, or untag %s and tag its internal methods instead.', $internalClass))
+                    ->tip(\sprintf('Untag %s and tag only its methods outside the BC promise.', $internalClass))
                     ->build();
             }
         }

@@ -24,7 +24,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Tooling\PHPStan\NoInternalClassInPublic
  */
 final class NoInternalClassInPublicInterfaceRuleTest extends RuleTestCase
 {
-    private const string TIP = 'Tag the method @internal, or untag InternalCollector and tag its internal methods instead.';
+    private const string TIP = 'Untag InternalCollector and tag only its methods outside the BC promise.';
 
     #[MaximumDuration(4000)]
     public function test_a_public_interface_method_taking_an_internal_class_is_reported(): void
