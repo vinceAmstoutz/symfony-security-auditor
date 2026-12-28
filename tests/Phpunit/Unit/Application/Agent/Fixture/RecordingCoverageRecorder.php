@@ -18,6 +18,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\FailureReasonRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\InconclusiveAnalysisRecorderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RecoverableFindingRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RejectedFindingRecorderInterface;
 
 /**
@@ -27,7 +28,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RejectedFindingRe
  * without mocking the port. Drain semantics mirror the production recorder
  * (return-and-clear).
  */
-final class RecordingCoverageRecorder implements CoverageRecorderInterface, RejectedFindingRecorderInterface, FailureReasonRecorderInterface, InconclusiveAnalysisRecorderInterface
+final class RecordingCoverageRecorder implements CoverageRecorderInterface, RecoverableFindingRecorderInterface, RejectedFindingRecorderInterface, FailureReasonRecorderInterface, InconclusiveAnalysisRecorderInterface
 {
     /** @var list<array{stage: string, filePath: string, status: string}> */
     public array $coverage = [];

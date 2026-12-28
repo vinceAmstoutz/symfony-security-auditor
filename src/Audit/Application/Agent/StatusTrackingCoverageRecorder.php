@@ -20,6 +20,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\FailureReasonRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\InconclusiveAnalysisRecorderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RecoverableFindingRecorderInterface;
 
 /**
  * Forwards to the recorder it wraps and remembers the attacker's last status
@@ -31,7 +32,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\InconclusiveAnaly
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */
-final class StatusTrackingCoverageRecorder implements CoverageRecorderInterface, FailureReasonRecorderInterface, InconclusiveAnalysisRecorderInterface
+final class StatusTrackingCoverageRecorder implements CoverageRecorderInterface, FailureReasonRecorderInterface, InconclusiveAnalysisRecorderInterface, RecoverableFindingRecorderInterface
 {
     private const string INCONCLUSIVE = 'inconclusive';
 
@@ -87,25 +88,29 @@ final class StatusTrackingCoverageRecorder implements CoverageRecorderInterface,
     #[Override]
     public function recordReviewedFinding(Vulnerability $vulnerability): void
     {
-        $this->coverageRecorder->recordReviewedFinding($vulnerability);
+        if ($this->coverageRecorder instanceof RecoverableFindingRecorderInterface) {
+            $this->coverageRecorder->recordReviewedFinding($vulnerability);
+        }
     }
 
     #[Override]
     public function drainReviewedFindings(): array
     {
-        return $this->coverageRecorder->drainReviewedFindings();
+        return $this->coverageRecorder instanceof RecoverableFindingRecorderInterface ? $this->coverageRecorder->drainReviewedFindings() : [];
     }
 
     #[Override]
     public function recordFoundVulnerability(Vulnerability $vulnerability): void
     {
-        $this->coverageRecorder->recordFoundVulnerability($vulnerability);
+        if ($this->coverageRecorder instanceof RecoverableFindingRecorderInterface) {
+            $this->coverageRecorder->recordFoundVulnerability($vulnerability);
+        }
     }
 
     #[Override]
     public function drainFoundVulnerabilities(): array
     {
-        return $this->coverageRecorder->drainFoundVulnerabilities();
+        return $this->coverageRecorder instanceof RecoverableFindingRecorderInterface ? $this->coverageRecorder->drainFoundVulnerabilities() : [];
     }
 
     /**

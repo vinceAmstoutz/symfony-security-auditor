@@ -18,6 +18,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProgressEvent;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\FindingReviewRecorderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RecoverableFindingRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RejectedFindingRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ProgressReporterInterface;
 
@@ -58,6 +59,16 @@ final readonly class ReviewerCoverageRecorder
     {
         foreach ($vulnerabilities as $vulnerability) {
             self::record($vulnerability, $status, $coverageRecorder, $progressReporter);
+        }
+    }
+
+    /**
+     * Keeps a reviewed finding recoverable, when the recorder keeps findings.
+     */
+    public static function recordReviewedFinding(Vulnerability $vulnerability, CoverageRecorderInterface $coverageRecorder): void
+    {
+        if ($coverageRecorder instanceof RecoverableFindingRecorderInterface) {
+            $coverageRecorder->recordReviewedFinding($vulnerability);
         }
     }
 

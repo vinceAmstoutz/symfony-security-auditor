@@ -6,6 +6,10 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+### Bugfixes 🐛
+
+- A class that implements `CoverageRecorderInterface` with its one method, `recordCoverage()`, loads again instead of failing on the four methods 1.13.0 added to this covered extension point. One written since then drops `#[Override]` from those four ([#839](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/839))
+
 ## [1.24.2] — 2026-12-26 — Suffix
 
 ### Bugfixes 🐛

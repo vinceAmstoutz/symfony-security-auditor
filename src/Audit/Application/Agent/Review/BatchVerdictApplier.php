@@ -149,7 +149,7 @@ final readonly class BatchVerdictApplier
             $coverageRecorder,
             $this->progressReporter,
         );
-        $coverageRecorder->recordReviewedFinding($applied);
+        ReviewerCoverageRecorder::recordReviewedFinding($applied, $coverageRecorder);
 
         if (!$atToolCap) {
             RejectionTriageRecorder::record($this->verdictApplier, $this->triageMemoryRecorder, $applied, $review);
@@ -171,7 +171,7 @@ final readonly class BatchVerdictApplier
     {
         $errored = $vulnerability->withReviewerValidation(false);
         ReviewerCoverageRecorder::record($vulnerability, 'errored', $coverageRecorder, $this->progressReporter);
-        $coverageRecorder->recordReviewedFinding($errored);
+        ReviewerCoverageRecorder::recordReviewedFinding($errored, $coverageRecorder);
 
         return $errored;
     }

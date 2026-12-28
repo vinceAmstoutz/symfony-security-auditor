@@ -95,6 +95,7 @@ docker compose exec php vendor/bin/phpunit -c phpunit.compat.xml
 The **API compatibility** job runs [roave/backward-compatibility-check](https://github.com/Roave/BackwardCompatibilityCheck) against the newest `X.Y.Z` tag of the target line (`1.*.*` for a pull request on `1.x`; a stacked one takes the release branch ticked in its description, else the one its commits are closest to).
 
 - It fails on a removed or changed class, method, property, constant or enum case, a narrowed type or an added required parameter. It skips `@internal` code.
+- It cannot see a type that is both `@internal` and listed as covered in `docs/versioning.md`. `PromisedTypesTest` fails on one: remove the tag, never the entry.
 - An added enum case passes ([versioning policy](docs/versioning.md#domain-models-and-exceptions)): `tools/BcCheck/RoaveEnumCaseAdditions.php` filters it out and fails once a Roave release no longer returns added cases the way it expects.
 
 Run it in a full clone that holds the tag (not a `git worktree`), with the `bcmath` and `intl` extensions:

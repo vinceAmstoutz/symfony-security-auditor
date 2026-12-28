@@ -15,10 +15,15 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Chun
 
 use PHPUnit\Framework\TestCase;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\Chunk\ChunkCoverageRecorder;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidCodeLocationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidProjectFileException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidVulnerabilityClassificationException;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidVulnerabilityNarrativeException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFile;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\CoverageOnlyRecorder;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\RecordingCoverageRecorder;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\ReviewerAgentHarness;
 
 final class ChunkCoverageRecorderTest extends TestCase
 {
@@ -77,5 +82,34 @@ final class ChunkCoverageRecorderTest extends TestCase
         $coverageRecorder->expects(self::once())->method('recordCoverage')->with('attacker', 'src/A.php', 'analyzed');
 
         ChunkCoverageRecorder::recordInconclusive([ProjectFile::create('src/A.php', 'src/A.php', '<?php')], $coverageRecorder);
+    }
+
+    /**
+     * @throws InvalidCodeLocationException
+     * @throws InvalidVulnerabilityClassificationException
+     * @throws InvalidVulnerabilityNarrativeException
+     */
+    public function test_the_findings_of_a_chunk_stay_recoverable_in_the_order_they_were_found(): void
+    {
+        $vulnerabilities = [ReviewerAgentHarness::vulnerabilityAt('src/A.php'), ReviewerAgentHarness::vulnerabilityAt('src/B.php')];
+        $recordingCoverageRecorder = new RecordingCoverageRecorder();
+
+        ChunkCoverageRecorder::recordFoundVulnerabilities($vulnerabilities, $recordingCoverageRecorder);
+
+        self::assertSame($vulnerabilities, $recordingCoverageRecorder->found);
+    }
+
+    /**
+     * @throws InvalidCodeLocationException
+     * @throws InvalidVulnerabilityClassificationException
+     * @throws InvalidVulnerabilityNarrativeException
+     */
+    public function test_a_recorder_that_keeps_no_finding_is_left_alone(): void
+    {
+        $coverageOnlyRecorder = new CoverageOnlyRecorder();
+
+        ChunkCoverageRecorder::recordFoundVulnerabilities([ReviewerAgentHarness::vulnerabilityAt('src/A.php')], $coverageOnlyRecorder);
+
+        self::assertSame([], $coverageOnlyRecorder->coverage);
     }
 }

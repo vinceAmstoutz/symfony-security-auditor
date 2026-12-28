@@ -361,9 +361,7 @@ final readonly class ConcurrentChunkAnalyzer
 
     private function recordFoundVulnerabilities(VulnerabilityHydrationResult $vulnerabilityHydrationResult, CoverageRecorderInterface $coverageRecorder): void
     {
-        foreach ($vulnerabilityHydrationResult->vulnerabilities() as $vulnerability) {
-            $coverageRecorder->recordFoundVulnerability($vulnerability);
-        }
+        ChunkCoverageRecorder::recordFoundVulnerabilities($vulnerabilityHydrationResult->vulnerabilities(), $coverageRecorder);
     }
 
     /**
@@ -411,9 +409,7 @@ final readonly class ConcurrentChunkAnalyzer
     private function recordDrainedFindings(PendingChunk $pendingChunk, CoverageRecorderInterface $coverageRecorder): void
     {
         $vulnerabilities = $this->vulnerabilityFactory->fromList($pendingChunk->session->drain(), $pendingChunk->chunkContext->knownFiles)->vulnerabilities();
-        foreach ($vulnerabilities as $vulnerability) {
-            $coverageRecorder->recordFoundVulnerability($vulnerability);
-        }
+        ChunkCoverageRecorder::recordFoundVulnerabilities($vulnerabilities, $coverageRecorder);
 
         ChunkFindingProgress::report($this->progressReporter, $vulnerabilities);
     }

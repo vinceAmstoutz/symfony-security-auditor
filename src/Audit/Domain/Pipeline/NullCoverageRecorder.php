@@ -16,7 +16,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline;
 use Override;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 
-final readonly class NullCoverageRecorder implements CoverageRecorderInterface
+final readonly class NullCoverageRecorder implements CoverageRecorderInterface, RecoverableFindingRecorderInterface
 {
     #[Override]
     public function recordCoverage(string $stage, string $filePath, string $status): void

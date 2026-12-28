@@ -15,9 +15,11 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\Chunk;
 
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AgentRole;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFile;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\FailureReasonRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\InconclusiveAnalysisRecorderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RecoverableFindingRecorderInterface;
 
 /**
  * Records attacker coverage for every file in a chunk under a single status.
@@ -72,6 +74,23 @@ final readonly class ChunkCoverageRecorder
 
         foreach ($chunk as $file) {
             $coverageRecorder->recordInconclusiveAnalysis(AgentRole::Attacker->value, $file->relativePath());
+        }
+    }
+
+    /**
+     * Keeps the findings of a chunk recoverable, when the recorder keeps
+     * findings.
+     *
+     * @param list<Vulnerability> $vulnerabilities
+     */
+    public static function recordFoundVulnerabilities(array $vulnerabilities, CoverageRecorderInterface $coverageRecorder): void
+    {
+        if (!$coverageRecorder instanceof RecoverableFindingRecorderInterface) {
+            return;
+        }
+
+        foreach ($vulnerabilities as $vulnerability) {
+            $coverageRecorder->recordFoundVulnerability($vulnerability);
         }
     }
 }
