@@ -82,6 +82,9 @@ src/
       Scan/            # Narrowing the scanned surface to the `--path` values
       Pipeline/        # AuditPipeline + its stages
       Agent/           # AttackerAgent, ReviewerAgent, EscalatingAttackerAgent, AuditOrchestrator, chunking, collectors, PoC/fix synthesizers
+      Budget/          # BudgetTracker, CostCalculator
+      Exception/       # Application exceptions (audit aborted by budget or provider, negative token count)
+      Telemetry/       # TokenUsageRecorder
     Infrastructure/    # I/O adapters implementing Domain ports
       LLM/             # SymfonyAiLLMClient (the only namespace importing symfony/ai), retries, rate limits, token estimators
         WorkloadIdentity/ # Anthropic workload identity federation
@@ -95,6 +98,7 @@ src/
       Progress/        # Progress reporters
       Tool/            # File tools, advisory lookup, record_vulnerability / record_review tools
       Config/          # Standalone configuration, credential store, platform and project-config guards, bundle config nodes
+      Ollama/          # Lists the models a local Ollama has pulled
       Bridge/          # Provider bridge installer of the standalone binary
       Patch/           # Suggested fixes read as unified diffs
       Report/          # One renderer per output format + templates
