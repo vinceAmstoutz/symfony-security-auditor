@@ -538,7 +538,7 @@ reviewer_model: claude-haiku-5-5
 - Any Claude model id works, as do the aliases `opus`, `sonnet` and `haiku`.
 - On a CI runner, set `CLAUDE_CODE_OAUTH_TOKEN` to the token `claude setup-token` prints.
 - The auditor ignores `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, the Bedrock, Vertex and Foundry switches and the `apiKeyHelper` of your settings files. You get a warning when an API key still bills in place of your subscription, such as one set by managed settings. When `claude` names no subscription plan, only such a helper, the audit refuses to start.
-- Claude Code ignores the MCP servers of the machine.
+- Claude Code ignores the MCP servers of the machine and keeps nothing of the session, which needs Claude Code 2.0.63 or later.
 - Claude Code takes the auditor's instructions as one argument and the rest of the prompt as another, so the project mapping and the file share 128 KiB: about 110 KB for a PHP file on a small project, less as the mapping grows.
 - In a Symfony application, require `symfony/ai-claude-code-platform` and set `cli_agent: { platform: claudecode, effort: medium }` with `model: claude-opus-5-5` and `reviewer_model: claude-haiku-5-5` under `symfony_security_auditor:`. Your application's own `symfony/ai` platform is left as it is.
 
