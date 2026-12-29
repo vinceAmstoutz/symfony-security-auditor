@@ -61,7 +61,7 @@ final readonly class ReviewOutcomeRecorder
             $coverageRecorder,
             $this->progressReporter,
         );
-        $coverageRecorder->recordReviewedFinding($reviewed);
+        ReviewerCoverageRecorder::recordReviewedFinding($reviewed, $coverageRecorder);
 
         if (!$atToolCap) {
             RejectionTriageRecorder::record($this->verdictApplier, $this->triageMemoryRecorder, $reviewed, $review);
@@ -107,7 +107,7 @@ final readonly class ReviewOutcomeRecorder
     {
         ReviewerCoverageRecorder::record($vulnerability, 'errored', $coverageRecorder, $this->progressReporter);
         $errored = $vulnerability->withReviewerValidation(false);
-        $coverageRecorder->recordReviewedFinding($errored);
+        ReviewerCoverageRecorder::recordReviewedFinding($errored, $coverageRecorder);
 
         return $errored;
     }

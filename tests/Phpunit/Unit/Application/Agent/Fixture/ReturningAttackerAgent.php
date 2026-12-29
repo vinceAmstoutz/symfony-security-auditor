@@ -16,6 +16,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixt
 use Override;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\AttackerAgentInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\AttackerAnalysisRequest;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\Chunk\ChunkCoverageRecorder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
 
@@ -33,9 +34,7 @@ final readonly class ReturningAttackerAgent implements AttackerAgentInterface
     #[Override]
     public function analyze(AttackerAnalysisRequest $attackerAnalysisRequest, CoverageRecorderInterface $coverageRecorder): array
     {
-        foreach ($this->recordedFindings as $recordedFinding) {
-            $coverageRecorder->recordFoundVulnerability($recordedFinding);
-        }
+        ChunkCoverageRecorder::recordFoundVulnerabilities($this->recordedFindings, $coverageRecorder);
 
         return $this->returnFindings;
     }

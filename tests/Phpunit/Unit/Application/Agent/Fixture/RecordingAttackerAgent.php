@@ -17,6 +17,7 @@ use Override;
 use Throwable;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\AttackerAgentInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\AttackerAnalysisRequest;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent\Chunk\ChunkCoverageRecorder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\AgentRole;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFile;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
@@ -91,9 +92,7 @@ final class RecordingAttackerAgent implements AttackerAgentInterface
             }
         }
 
-        foreach ([...$this->returnFindings, ...$this->hiddenRecordedFindings] as $returnFinding) {
-            $coverageRecorder->recordFoundVulnerability($returnFinding);
-        }
+        ChunkCoverageRecorder::recordFoundVulnerabilities([...$this->returnFindings, ...$this->hiddenRecordedFindings], $coverageRecorder);
 
         if ($this->throwable instanceof Throwable) {
             throw $this->throwable;

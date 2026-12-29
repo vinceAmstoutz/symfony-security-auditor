@@ -18,9 +18,10 @@ use Override;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidAuditContextException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\FindingReviewRecorderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RecoverableFindingRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RejectedFindingRecorderInterface;
 
-final class AuditContext implements CoverageRecorderInterface, RejectedFindingRecorderInterface, FindingReviewRecorderInterface
+final class AuditContext implements CoverageRecorderInterface, RecoverableFindingRecorderInterface, RejectedFindingRecorderInterface, FindingReviewRecorderInterface
 {
     /** @var list<ProjectFile> */
     private array $projectFiles = [];

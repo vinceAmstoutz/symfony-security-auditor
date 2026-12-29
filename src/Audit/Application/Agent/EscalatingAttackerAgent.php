@@ -18,6 +18,7 @@ use Psr\Log\LoggerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFile;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\Vulnerability;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RecoverableFindingRecorderInterface;
 
 /**
  * Runs a cheap-model attacker over every chunk, then the expensive model over
@@ -91,6 +92,10 @@ final readonly class EscalatingAttackerAgent implements AttackerAgentInterface
      */
     private function withdrawFromRecovery(CoverageRecorderInterface $coverageRecorder, array $discarded): void
     {
+        if (!$coverageRecorder instanceof RecoverableFindingRecorderInterface) {
+            return;
+        }
+
         foreach ($coverageRecorder->drainFoundVulnerabilities() as $vulnerability) {
             if (!\in_array($vulnerability, $discarded, true)) {
                 $coverageRecorder->recordFoundVulnerability($vulnerability);
