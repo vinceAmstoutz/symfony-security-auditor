@@ -31,11 +31,11 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SubscriptionCl
 final readonly class CliAgentPlatformRegistrar
 {
     /**
-     * Turns each CLI's built-in tools off and makes it ignore the machine's
-     * own configuration.
+     * Turns each CLI's built-in tools off, makes it ignore the machine's own
+     * configuration and keeps it from saving the session.
      */
     private const array ISOLATING_OPTIONS = [
-        'claudecode' => ['tools' => [], 'strict_mcp_config' => true],
+        'claudecode' => ['tools' => [], 'strict_mcp_config' => true, 'no_session_persistence' => true],
         'codex' => [
             'sandbox' => 'read-only',
             'skip_git_repo_check' => true,
