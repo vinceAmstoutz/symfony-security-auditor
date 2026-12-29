@@ -259,7 +259,8 @@ function runCodeQualityTools(bool $fixMode = false): void
     run('docker compose exec php vendor/bin/phpstan analyse --memory-limit=500M');
 
     io()->section('Deptrac');
-    run('docker compose exec php vendor/bin/deptrac analyse --no-progress');
+    run('docker compose exec php vendor/bin/deptrac analyse --no-progress --fail-on-uncovered --report-uncovered');
+    run('docker compose exec php vendor/bin/deptrac debug:unassigned');
 
     io()->section('Swiss Knife');
     run('docker compose exec php vendor/bin/swiss-knife check-commented-code src tests tools');

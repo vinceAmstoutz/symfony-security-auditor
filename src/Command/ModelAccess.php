@@ -43,9 +43,9 @@ enum ModelAccess: string
         return match ($this) {
             self::Cloud => self::CLOUD_PLATFORMS,
             self::Gateway => self::GATEWAYS,
-            self::Subscription => array_keys(CliAgentPlatforms::FACTORIES),
+            self::Subscription => CliAgentPlatforms::names(),
             self::Local => ['ollama'],
-            self::ApiKey => self::mostCommonFirst(array_diff(InitProviderChoices::names(), self::CLOUD_PLATFORMS, self::GATEWAYS, array_keys(CliAgentPlatforms::FACTORIES))),
+            self::ApiKey => self::mostCommonFirst(array_diff(InitProviderChoices::names(), self::CLOUD_PLATFORMS, self::GATEWAYS, CliAgentPlatforms::names())),
         };
     }
 

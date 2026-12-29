@@ -67,6 +67,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\NullReviewer
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AttackerAgentDefinitionFactory;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AuditConfigurationDefinition;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CheapAttackerClientNoticePass;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CliAgentPlatformRegistrar;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CliAgentPlatforms;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\ConfiguredOutputCaps;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\ContainerParameterRegistrar;
@@ -167,10 +168,10 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         $cliAgent = CliAgentPlatforms::agentIn($config);
         if (null !== $cliAgent) {
             $config = CliAgentPlatforms::withToolFreeAudit($config);
-            CliAgentPlatforms::register($builder, [$cliAgent => $config['cli_agent']]);
+            CliAgentPlatformRegistrar::register($builder, [$cliAgent => $config['cli_agent']]);
         }
 
-        $platformServiceId = null === $cliAgent ? PlatformInterface::class : CliAgentPlatforms::serviceIdOf($cliAgent);
+        $platformServiceId = null === $cliAgent ? PlatformInterface::class : CliAgentPlatformRegistrar::serviceIdOf($cliAgent);
         $builder->setParameter(PulledModelNoticePass::PLATFORM_SERVICE_PARAMETER, $platformServiceId);
 
         $newerModelsByKey = NewerModelNoticeConfig::modelsByKey($config);

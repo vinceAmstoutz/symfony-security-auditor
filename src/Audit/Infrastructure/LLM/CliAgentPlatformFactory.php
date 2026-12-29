@@ -29,6 +29,18 @@ use Symfony\AI\Platform\Platform;
 final readonly class CliAgentPlatformFactory
 {
     /**
+     * The `symfony/ai` bridge factory of each CLI.
+     *
+     * @var array<string, class-string>
+     */
+    public const array BRIDGE_FACTORIES = [
+        'claudecode' => ClaudeCodeFactory::class,
+        'codex' => CodexFactory::class,
+    ];
+
+    public const string CREATED_CLASS = Platform::class;
+
+    /**
      * The models each CLI offers a subscription, the suggested one first.
      */
     public const array SUBSCRIPTION_MODELS = [
