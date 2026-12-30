@@ -176,6 +176,9 @@ jobs:
       - name: Review suggestion tests
         run: sh tests/Shell/review_suggestions_test.sh
 
+      - name: Action audit step tests
+        run: sh tests/Shell/action_audit_step_test.sh
+
       - name: Binary build plan tests
         run: sh tests/Shell/plan_binary_build_test.sh
 
