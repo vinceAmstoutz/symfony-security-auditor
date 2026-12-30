@@ -83,6 +83,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\UnselectedP
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\GitTrackedIgnoredFiles;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\NullSecretScrubber;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\RegexSecretScrubber;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\AnthropicBridgeModels;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Delay\SleeperInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\LlmClientRole;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ModelSetting;
@@ -292,7 +293,7 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         }
 
         $servicesConfigurator->get(AuditCommand::class)->arg('$newerModelNotice', inline_service(ThrottledNewerModelNotice::class)->args([
-            inline_service(ModelsDevNewerModelFinder::class)->args([service(ModelsDevPricingProvider::class)]),
+            inline_service(ModelsDevNewerModelFinder::class)->args([service(ModelsDevPricingProvider::class), inline_service(AnthropicBridgeModels::class)]),
             inline_service(FilesystemNewerModelAnnouncementStore::class)->args([param('symfony_security_auditor.cache.dir'), service(Filesystem::class), service('logger')]),
             service(Clock::class),
             param(PricingPlatformPass::PARAMETER),
