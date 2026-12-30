@@ -17,7 +17,6 @@ use Override;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ProviderKey;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\PricedModel;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\PricedModelListInterface;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\SuggestedModel;
 
 /**
  * The newest paid model of each family the price catalog lists for the
@@ -28,6 +27,8 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\SuggestedM
  */
 final readonly class PricedModels implements ModelSourceInterface
 {
+    private const string SUGGESTED_MODEL_ID = '#(?:^|[./])claude-opus-5-5(?:@[a-z0-9-]+)?$#';
+
     public function __construct(
         private ?PricedModelListInterface $pricedModelList,
     ) {}
@@ -57,7 +58,7 @@ final readonly class PricedModels implements ModelSourceInterface
     private function suggested(array $modelIds): string
     {
         foreach ($modelIds as $modelId) {
-            if (SuggestedModel::isNamedBy($modelId)) {
+            if (1 === preg_match(self::SUGGESTED_MODEL_ID, $modelId)) {
                 return $modelId;
             }
         }

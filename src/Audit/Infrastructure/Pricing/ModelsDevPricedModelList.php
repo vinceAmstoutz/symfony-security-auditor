@@ -17,7 +17,7 @@ use Override;
 
 /**
  * Offers the ten newest models a platform's catalog listing prices and marks
- * as calling tools, along with the suggested one when newer models hide it.
+ * as calling tools.
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */
@@ -52,23 +52,9 @@ final readonly class ModelsDevPricedModelList implements PricedModelListInterfac
         }
 
         $offered = \array_slice($newestOfEachFamily, 0, self::OFFERED_MODELS);
-        $offered = [...$offered, ...$this->hiddenSuggestedModel($offered, $pricedModels)];
         usort($offered, static fn (PricedModel $left, PricedModel $right): int => self::cost($right) <=> self::cost($left));
 
         return $offered;
-    }
-
-    /**
-     * @param array<array-key, PricedModel> $offered
-     * @param array<array-key, PricedModel> $pricedModels
-     *
-     * @return array<array-key, PricedModel>
-     */
-    private function hiddenSuggestedModel(array $offered, array $pricedModels): array
-    {
-        $isSuggested = static fn (PricedModel $pricedModel): bool => SuggestedModel::isNamedBy($pricedModel->id);
-
-        return [] === array_filter($offered, $isSuggested) ? \array_slice(array_filter($pricedModels, $isSuggested), 0, 1) : [];
     }
 
     private static function cost(PricedModel $pricedModel): float

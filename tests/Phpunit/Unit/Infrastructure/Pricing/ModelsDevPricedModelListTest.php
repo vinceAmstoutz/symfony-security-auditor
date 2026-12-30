@@ -26,22 +26,4 @@ final class ModelsDevPricedModelListTest extends TestCase
 
         self::assertSame('42', $modelsDevPricedModelList->pricedModels('openai')[0]->id);
     }
-
-    public function test_it_offers_the_suggested_model_once_when_it_is_the_newest_of_its_family(): void
-    {
-        self::assertSame(['claude-opus-5-5', 'claude-haiku-5-5'], $this->offeredModels('anthropic'));
-    }
-
-    public function test_it_offers_the_suggested_model_of_one_region_once_a_newer_model_hides_them_all(): void
-    {
-        self::assertSame(['us.anthropic.claude-opus-5-6', 'eu.anthropic.claude-opus-5-5'], $this->offeredModels('bedrock'));
-    }
-
-    /** @return list<string> */
-    private function offeredModels(string $platform): array
-    {
-        $modelsDevPricedModelList = new ModelsDevPricedModelList(new ModelsDevPricingProvider(new NullLogger(), __DIR__.'/Fixture/suggested-model.json'));
-
-        return array_column($modelsDevPricedModelList->pricedModels($platform), 'id');
-    }
 }
