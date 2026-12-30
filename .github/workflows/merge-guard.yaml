@@ -33,23 +33,17 @@ jobs:
       GH_REPO: ${{ github.repository }}
       NUMBER: ${{ github.event.pull_request.number }}
     steps:
-      - name: Check that GitHub verified every commit of the pull request
-        run: |
-          gh api "repos/$GH_REPO/pulls/$NUMBER/commits?per_page=100" --paginate --slurp > "$RUNNER_TEMP/commits.json"
-          listed=$(jq 'add // [] | length' "$RUNNER_TEMP/commits.json")
-          total=$(gh api "repos/$GH_REPO/pulls/$NUMBER" --jq .commits)
-          if [ "$listed" != "$total" ]; then
-            echo "::error::GitHub lists $listed of the $total commits of this pull request, so the others cannot be checked. Keep it under 250 commits."
-            exit 1
-          fi
-          unverified=$(jq -r 'add | .[] | select(.commit.verification.verified != true) | "\(.sha) \(.commit.verification.reason)"' "$RUNNER_TEMP/commits.json")
-          if [ -n "$unverified" ]; then
-            while read -r sha reason; do
-              echo "::error title=Unverified commit::$sha is not verified by GitHub (reason: $reason)"
-            done <<< "$unverified"
-            exit 1
-          fi
-          echo "GitHub verified all $total commits of this pull request."
+      - name: Checkout the check script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Check that GitHub verified the commits of a maintainer
+        env:
+          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: sh .github/scripts/check-signed-commits.sh
 
   base-green:
     name: Base branch is green
