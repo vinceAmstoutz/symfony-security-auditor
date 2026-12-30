@@ -30,6 +30,7 @@ final readonly class ModelsDevNewerModelFinder implements NewerModelFinderInterf
 
     public function __construct(
         private ModelsDevPricingProvider $modelsDevPricingProvider,
+        private ?RunnableModelsInterface $runnableModels = null,
     ) {}
 
     #[Override]
@@ -44,7 +45,7 @@ final readonly class ModelsDevNewerModelFinder implements NewerModelFinderInterf
         $newest = null;
         $newestListing = $current;
         foreach ($listings as $candidate => $listing) {
-            if (\is_array($listing) && $this->isOfferedStableRelease((string) $candidate, $listing) && $current['family'] === ($listing['family'] ?? null) && $this->releaseDate($listing) > $this->releaseDate($newestListing)) {
+            if (\is_array($listing) && false !== $this->runnableModels?->runs($platform, (string) $candidate) && $this->isOfferedStableRelease((string) $candidate, $listing) && $current['family'] === ($listing['family'] ?? null) && $this->releaseDate($listing) > $this->releaseDate($newestListing)) {
                 $newest = (string) $candidate;
                 $newestListing = $listing;
             }
