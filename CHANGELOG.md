@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ### Bugfixes 🐛
 
+- On GitHub Actions, an audit that saves its report to a file no longer lists each finding with its type, file and line in the log of the run, which anyone can read on a public repository. The log keeps the progress, the number of findings and the errors
 - With an Anthropic API key, `init` and the newer-model notice offer only the Claude models the Anthropic bridge runs. They no longer offer `claude-fable-5-2`, `claude-opus-5-6` or `claude-sonnet-5-6`, on which every audit failed. `init` suggests `claude-opus-5-5` again
 - A class that implements `CoverageRecorderInterface` with its one method, `recordCoverage()`, loads again instead of failing on the four methods 1.13.0 added to this covered extension point. One written since then drops `#[Override]` from those four ([#839](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/839))
 - An audit on a Claude subscription (`claudecode`) no longer leaves the audited code in the session files of Claude Code, which needs version 2.0.63 or later. To remove what earlier audits left, delete the folders of `~/.claude/projects` whose name contains `symfony-security-auditor-cli-` ([#842](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/842))
