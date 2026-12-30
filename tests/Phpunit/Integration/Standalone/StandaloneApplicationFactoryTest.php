@@ -36,6 +36,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CredentialI
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneConfigLoader;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfigResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPathResolver;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricingProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Report\ReportPackage;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\ModelsDevCatalogRefresher;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\SelfUpdate\NullPricingCatalogRefresher;
@@ -97,6 +98,20 @@ final class StandaloneApplicationFactoryTest extends TestCase
         (new CommandTester($standaloneApplication->find('init')))->execute(['--provider' => 'anthropic', '--model' => 'claude-opus-5-5', '--env-var' => 'ANTHROPIC_API_KEY'], ['interactive' => false]);
 
         self::assertSame([['anthropic', $dataHome.'/symfony-security-auditor']], $recordingBridgeInstaller->installations);
+    }
+
+    public function test_init_writes_a_claude_model_the_bridge_runs_when_the_price_catalog_is_ahead_of_it(): void
+    {
+        $this->refreshCatalogAheadOfTheBridge();
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment([
+            'XDG_CONFIG_HOME' => $this->cacheHome.'/config',
+            'XDG_CACHE_HOME' => $this->cacheHome,
+            'XDG_DATA_HOME' => $this->cacheHome.'/data',
+        ], bridgeInstaller: new RecordingBridgeInstaller())->create();
+
+        (new CommandTester($standaloneApplication->find('init')))->execute(['--provider' => 'anthropic'], ['interactive' => false]);
+
+        self::assertStringContainsString('model: claude-opus-5-5', (string) file_get_contents($this->cacheHome.'/config/symfony-security-auditor/config.yaml'));
     }
 
     public function test_it_registers_the_audit_command_without_reading_a_config_file(): void
@@ -777,6 +792,19 @@ final class StandaloneApplicationFactoryTest extends TestCase
         );
     }
 
+    public function test_doctor_suggests_no_newer_claude_model_the_bridge_does_not_run(): void
+    {
+        $this->refreshCatalogAheadOfTheBridge();
+        $this->writeConfig("platform:\n    anthropic:\n        api_key: 'sk-ant-test'\nmodel: claude-opus-5-5\n");
+        $standaloneApplication = StandaloneApplicationFactory::fromEnvironment(['XDG_CONFIG_HOME' => $this->configHome, 'XDG_CACHE_HOME' => $this->cacheHome, 'XDG_DATA_HOME' => $this->cacheHome.'/data'])->create();
+        $standaloneApplication->setAutoExit(false);
+
+        $applicationTester = new ApplicationTester($standaloneApplication);
+        $applicationTester->run(['command' => 'doctor']);
+
+        self::assertStringNotContainsString('newer release', $applicationTester->getDisplay());
+    }
+
     public function test_auth_status_reports_workload_identity_federation_as_the_credential_an_audit_uses(): void
     {
         $this->writeConfig("platform:\n    anthropic:\n        api_key: '%env(ANTHROPIC_API_KEY)%'\nmodel: claude-opus-5-5\n");
@@ -1086,5 +1114,13 @@ final class StandaloneApplicationFactoryTest extends TestCase
             ['format', 'output', 'dry-run', 'no-cache', 'path', 'since', 'baseline', 'generate-baseline', 'fail-on', 'min-score'],
             $optionNames,
         ));
+    }
+
+    private function refreshCatalogAheadOfTheBridge(): void
+    {
+        (new Filesystem())->copy(
+            __DIR__.'/../../Unit/Infrastructure/Pricing/Fixture/models-ahead-of-the-bridge.json',
+            $this->cacheHome.'/symfony-security-auditor/'.ModelsDevPricingProvider::CATALOG_FILENAME,
+        );
     }
 }

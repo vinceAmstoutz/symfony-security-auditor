@@ -114,6 +114,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PricingPlat
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\GitTrackedIgnoredFiles;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\NullSecretScrubber;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\RegexSecretScrubber;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\AnthropicBridgeModels;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
@@ -123,6 +124,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RateLimit\Null
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\RateLimit\TokenBucketRateLimiter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\SymfonyAiLLMClient;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelNotice;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevNewerModelFinder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ThrottledNewerModelNotice;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\AttackerPromptBuilder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\CompositeReviewerFeedbackProvider;
@@ -512,6 +514,19 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         $kernel = $this->boot(['model' => 'claude-opus-5']);
 
         self::assertInstanceOf(ThrottledNewerModelNotice::class, (new ReflectionProperty(AuditCommand::class, 'newerModelNotice'))->getValue($this->getPrivateService($kernel, AuditCommand::class)));
+    }
+
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
+    public function test_an_audit_names_only_newer_claude_models_the_bridge_runs(): void
+    {
+        $kernel = $this->boot(['model' => 'claude-opus-5']);
+        $newerModelNotice = (new ReflectionProperty(AuditCommand::class, 'newerModelNotice'))->getValue($this->getPrivateService($kernel, AuditCommand::class));
+        self::assertInstanceOf(ThrottledNewerModelNotice::class, $newerModelNotice);
+        $newerModelFinder = (new ReflectionProperty(ThrottledNewerModelNotice::class, 'newerModelFinder'))->getValue($newerModelNotice);
+        self::assertInstanceOf(ModelsDevNewerModelFinder::class, $newerModelFinder);
+
+        self::assertInstanceOf(AnthropicBridgeModels::class, (new ReflectionProperty(ModelsDevNewerModelFinder::class, 'runnableModels'))->getValue($newerModelFinder));
     }
 
     /**
