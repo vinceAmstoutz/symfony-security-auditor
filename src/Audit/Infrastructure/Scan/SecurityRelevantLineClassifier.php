@@ -158,9 +158,7 @@ final readonly class SecurityRelevantLineClassifier implements LineRetentionDeci
     private function isStructuralOrHoldsSecurityToken(string $line): bool
     {
         if (1 === preg_match(self::NON_ASCII_BYTE, $line)) {
-            $text = u($line);
-
-            return $text->trimStart()->startsWith(self::STRUCTURAL_PREFIXES) || $this->holdsSecurityToken($text->toString());
+            return u($line)->trimStart()->startsWith(self::STRUCTURAL_PREFIXES) || $this->holdsSecurityToken($line);
         }
 
         return $this->startsWithStructuralPrefix(ltrim($line, self::ASCII_LEADING_SPACE)) || $this->holdsSecurityToken($line);
