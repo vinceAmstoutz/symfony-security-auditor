@@ -284,6 +284,9 @@ function runCodeQualityTools(bool $fixMode = false): void
     io()->section('Superseded run tests');
     run('sh tests/Shell/run_until_superseded_test.sh');
 
+    io()->section('Signed commits check tests');
+    run('sh tests/Shell/signed_commits_check_test.sh');
+
     io()->section('Release script tests');
     run('sh tests/Shell/release_script_test.sh');
 

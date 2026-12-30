@@ -185,6 +185,9 @@ jobs:
       - name: Superseded run tests
         run: sh tests/Shell/run_until_superseded_test.sh
 
+      - name: Signed commits check tests
+        run: sh tests/Shell/signed_commits_check_test.sh
+
       - name: Release script tests
         run: sh tests/Shell/release_script_test.sh
 
