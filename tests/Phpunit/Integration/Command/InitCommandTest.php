@@ -566,6 +566,15 @@ final class InitCommandTest extends TestCase
         self::assertSame('anthropic/claude-opus-5-5', $this->configuredValue('model'));
     }
 
+    public function test_it_defaults_to_claude_opus_5_5_once_a_newer_opus_is_listed(): void
+    {
+        $commandTester = $this->commandTester(new ModelsDevPricedModelList(new ModelsDevPricingProvider(new NullLogger(), __DIR__.'/Fixture/superseded-default-model.json')));
+
+        $commandTester->execute(['--provider' => 'anthropic'], ['interactive' => false]);
+
+        self::assertSame('claude-opus-5-5', $this->configuredValue('model'));
+    }
+
     public function test_it_names_the_default_model_by_its_id_alone(): void
     {
         $commandTester = $this->commandTester(new ModelsDevPricedModelList(new ModelsDevPricingProvider(new NullLogger(), __DIR__.'/Fixture/init-catalog.json')));

@@ -220,7 +220,7 @@ runs:
           done
           return 1
         }
-        inode_of() { ls -di -- "$1" 2>/dev/null | awk '{print $1}'; }
+        inode_of() { ls -di -- "$1" 2>/dev/null | awk '{print $1}' || true; }
         output_inode="$(inode_of "$SSA_OUTPUT")"
 
         # Capture the audit exit code without letting the inherited errexit

@@ -275,6 +275,9 @@ function runCodeQualityTools(bool $fixMode = false): void
     io()->section('Review suggestion tests');
     run('sh tests/Shell/review_suggestions_test.sh');
 
+    io()->section('Action audit step tests');
+    run('sh tests/Shell/action_audit_step_test.sh');
+
     io()->section('Binary build plan tests');
     run('sh tests/Shell/plan_binary_build_test.sh');
 
