@@ -16,7 +16,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\Pricing
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\AnthropicBridgeModels;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\BridgeModels;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevNewerModelFinder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricingProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModel;
@@ -66,6 +66,6 @@ final class ModelsDevNewerModelFinderTest extends TestCase
 
     private function finder(string $catalog = 'newer-models.json'): ModelsDevNewerModelFinder
     {
-        return new ModelsDevNewerModelFinder(new ModelsDevPricingProvider(new NullLogger(), __DIR__.'/Fixture/'.$catalog), new AnthropicBridgeModels());
+        return new ModelsDevNewerModelFinder(new ModelsDevPricingProvider(new NullLogger(), __DIR__.'/Fixture/'.$catalog), new BridgeModels());
     }
 }
