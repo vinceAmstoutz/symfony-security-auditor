@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ### Bugfixes 🐛
 
+- On GitHub Actions, an audit that saves its report to a file no longer lists each finding with its type, file and line in the log of the run, which anyone can read on a public repository. The log keeps the progress, the number of findings and the errors
 - With an OpenAI or a Gemini API key, `init` and the newer-model notice offer only the models the provider's bridge runs. By default `init` no longer writes `gpt-6.1-sol-healthcare` or `gemini-helium`, on which every audit failed
 - With an Anthropic API key, `init` and the newer-model notice offer only the Claude models the Anthropic bridge runs. They no longer offer `claude-fable-5-2`, `claude-opus-5-6` or `claude-sonnet-5-6`, on which every audit failed. `init` suggests `claude-opus-5-5` again
 - A class that implements `CoverageRecorderInterface` with its one method, `recordCoverage()`, loads again instead of failing on the four methods 1.13.0 added to this covered extension point. One written since then also implements `RecoverableFindingRecorderInterface` (`@internal`, outside the BC promise), without which its `#[Override]` on those four fails and it no longer receives the findings they carry ([#839](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/839))

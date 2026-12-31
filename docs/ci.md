@@ -94,6 +94,8 @@ All major providers offer budget alerts or hard caps. Set one before enabling sc
 | External storage (S3, GCS + IAM) | **Safe** | Access controlled by your cloud IAM policy |
 | Notification only (Slack, email) | **Safe** | No persistent file stored |
 
+**The log of the run is public too**, whichever method you pick. On GitHub Actions, an audit that saves its report to a file keeps its findings out of the log, which shows only the progress, the number of findings and the errors. Up to 1.24.2 or on any other CI, the log lists each finding with its type, file and line: add `--quiet` to the audit (`extra-args: --quiet` with the GitHub Action), which also hides the errors.
+
 ### Option 1: GitHub Code Scanning (recommended for GitHub)
 
 SARIF upload to Code Scanning is restricted to collaborators even on public repositories. The workflow shown below already uses this approach: prefer it over raw artifact uploads.
