@@ -14,10 +14,12 @@ declare(strict_types=1);
 namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM;
 
 use Symfony\AI\Platform\Result\DeferredResult;
+use Symfony\Component\Process\Exception\ProcessStartFailedException;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Throwable;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\CliAgentStartFailedException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\CliAgentTimedOutException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\TransientHttpStatusException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\UnconvertedAnswerException;
@@ -28,9 +30,10 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\Unco
  * output limit cut off, or an HTTP 413, read as too large. A 408, 425, 429 or
  * 5xx is wrapped as transient whatever the bridge made of its body; any other
  * HTTP 4xx is wrapped as a refusal that books nothing yet is classified by
- * the bridge's message. A CLI timeout loses its command line, which holds the
- * audited code. Returns any other failure unchanged, a failure that is not
- * the conversion of that very answer included.
+ * the bridge's message. A CLI that timed out or could not start loses its
+ * command line, which holds the audited code. Returns any other failure
+ * unchanged, a failure that is not the conversion of that very answer
+ * included.
  *
  * @internal not part of the BC promise, see docs/versioning.md
  */
@@ -57,6 +60,10 @@ final readonly class ConversionFailureExplainer
     {
         if ($throwable instanceof ProcessTimedOutException) {
             return CliAgentTimedOutException::from($throwable);
+        }
+
+        if ($throwable instanceof ProcessStartFailedException) {
+            return CliAgentStartFailedException::from($throwable);
         }
 
         if (!$deferredResult instanceof DeferredResult || !$this->isConversionFailure($throwable, $deferredResult)) {
