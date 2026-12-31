@@ -14,6 +14,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 - An audit on a Claude subscription (`claudecode`) no longer leaves the audited code in the session files of Claude Code, which needs version 2.0.63 or later. To remove what earlier audits left, delete the folders of `~/.claude/projects` whose name contains `symfony-security-auditor-cli-` ([#842](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/842))
 - An audit on a Claude or ChatGPT subscription (`claudecode`, `codex`) no longer puts the audited code in the logs and in its error message when a call to the CLI times out
 - The GitHub Action runs the audit when the file its `output` input names does not exist yet, instead of failing with exit code `2` before the audit starts
+- The GitHub Action leaves `findings-count`, `highest-severity`, `grade` and `complete` empty when the audit wrote no report, instead of reading them from an earlier or committed file at `output`
 
 ### Performance Improvements 🚀
 
