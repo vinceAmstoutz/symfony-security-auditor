@@ -214,6 +214,7 @@ final class RegexCodeSlicerTest extends TestCase
         yield 'an opening tag after a byte-order mark' => ["\u{FEFF}<?php", true];
         yield 'a sink call followed by an accented comment' => ['        $hash = md5($input); // empreinte calculée', true];
         yield 'a sink call whose opening parenthesis carries a combining mark' => ["        \$hash = md5(\u{0301}\$input);", true];
+        yield 'a security keyword whose last letter a combining mark composes with' => ["        {{ body|raw\u{0301} }}", true];
         yield 'an assignment of accented text' => ["        \$label = 'Café';", false];
     }
 

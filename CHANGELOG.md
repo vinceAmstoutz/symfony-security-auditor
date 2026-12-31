@@ -18,7 +18,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ### Performance Improvements 🚀
 
-- Code slicing (`audit.code_slicing.enabled`, on under the `fast` profile) is about three times faster on a code base where some lines hold accents or other non-ASCII characters, with the same slices except that a line where a combining mark directly follows a security keyword is now kept ([#836](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/836))
+- Code slicing (`audit.code_slicing.enabled`, on under the `fast` profile) is about three times faster on a code base where some lines hold accents or other non-ASCII characters, with the same slices except that a line where a combining mark, an emoji modifier or a zero-width joiner directly follows a security keyword is now kept ([#836](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/836))
 
 ## [1.24.2] — 2026-12-26 — Suffix
 
