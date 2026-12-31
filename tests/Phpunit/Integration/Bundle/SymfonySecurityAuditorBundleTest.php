@@ -114,7 +114,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\PricingPlat
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\GitTrackedIgnoredFiles;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\NullSecretScrubber;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\RegexSecretScrubber;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\AnthropicBridgeModels;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\BridgeModels;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\InvalidRetryConfigurationException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\MissingAiPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\NonTransientLLMFailureException;
@@ -526,7 +526,7 @@ final class SymfonySecurityAuditorBundleTest extends TestCase
         $newerModelFinder = (new ReflectionProperty(ThrottledNewerModelNotice::class, 'newerModelFinder'))->getValue($newerModelNotice);
         self::assertInstanceOf(ModelsDevNewerModelFinder::class, $newerModelFinder);
 
-        self::assertInstanceOf(AnthropicBridgeModels::class, (new ReflectionProperty(ModelsDevNewerModelFinder::class, 'runnableModels'))->getValue($newerModelFinder));
+        self::assertInstanceOf(BridgeModels::class, (new ReflectionProperty(ModelsDevNewerModelFinder::class, 'runnableModels'))->getValue($newerModelFinder));
     }
 
     /**

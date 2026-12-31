@@ -55,7 +55,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneC
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfigResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPathResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\YamlStandaloneConfigWriter;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\AnthropicBridgeModels;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\BridgeModels;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ProcessCliAgentAccountProbe;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\WorkloadIdentity\WorkloadIdentityFederation;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\OllamaPulledModelList;
@@ -305,7 +305,7 @@ final readonly class StandaloneApplicationFactory
             new YamlStandaloneConfigWriter(),
             $this->bridgeInstaller,
             $this->credentialStore,
-            pricedModelList: new ModelsDevPricedModelList(new ModelsDevPricingProvider(new NullLogger(), $this->refreshedCatalogPath()), new AnthropicBridgeModels()),
+            pricedModelList: new ModelsDevPricedModelList(new ModelsDevPricingProvider(new NullLogger(), $this->refreshedCatalogPath()), new BridgeModels()),
             connectionTestRunner: new ProcessConnectionTestRunner(new SelfInvocation($this->runningBinaryPath)),
             pulledModelList: new OllamaPulledModelList(HttpClient::create()),
         );
@@ -454,7 +454,7 @@ final readonly class StandaloneApplicationFactory
                 ),
                 workloadIdentityFederation: $this->workloadIdentityFederation(),
                 federatedSignInRefusal: $this->federatedSignInRefusal(),
-                newerModelCheck: new NewerModelCheck(new ModelsDevNewerModelFinder(new ModelsDevPricingProvider(new NullLogger(), $this->refreshedCatalogPath()), new AnthropicBridgeModels())),
+                newerModelCheck: new NewerModelCheck(new ModelsDevNewerModelFinder(new ModelsDevPricingProvider(new NullLogger(), $this->refreshedCatalogPath()), new BridgeModels())),
             ), $this->configuredCredentialVariable(), new ProcessCliAgentAccountProbe()),
             new StandaloneConnectionCheck($this->standaloneConfigLoader, $this->xdgConfigPathResolver, $this->standaloneContainerFactory),
         );

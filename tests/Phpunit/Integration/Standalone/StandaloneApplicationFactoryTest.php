@@ -100,7 +100,8 @@ final class StandaloneApplicationFactoryTest extends TestCase
         self::assertSame([['anthropic', $dataHome.'/symfony-security-auditor']], $recordingBridgeInstaller->installations);
     }
 
-    public function test_init_writes_a_claude_model_the_bridge_runs_when_the_price_catalog_is_ahead_of_it(): void
+    #[DataProvider('platformsWhoseBridgeListsItsModels')]
+    public function test_init_writes_a_model_the_bridge_runs_when_the_price_catalog_is_ahead_of_it(string $platform, string $model): void
     {
         $this->refreshCatalogAheadOfTheBridge();
         $standaloneApplication = StandaloneApplicationFactory::fromEnvironment([
@@ -109,9 +110,17 @@ final class StandaloneApplicationFactoryTest extends TestCase
             'XDG_DATA_HOME' => $this->cacheHome.'/data',
         ], bridgeInstaller: new RecordingBridgeInstaller())->create();
 
-        (new CommandTester($standaloneApplication->find('init')))->execute(['--provider' => 'anthropic'], ['interactive' => false]);
+        (new CommandTester($standaloneApplication->find('init')))->execute(['--provider' => $platform], ['interactive' => false]);
 
-        self::assertStringContainsString('model: claude-opus-5-5', (string) file_get_contents($this->cacheHome.'/config/symfony-security-auditor/config.yaml'));
+        self::assertStringContainsString(\sprintf("model: %s\n", $model), (string) file_get_contents($this->cacheHome.'/config/symfony-security-auditor/config.yaml'));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function platformsWhoseBridgeListsItsModels(): iterable
+    {
+        yield 'anthropic' => ['anthropic', 'claude-opus-5-5'];
+        yield 'gemini' => ['gemini', 'gemini-4-argon'];
+        yield 'openai' => ['openai', 'gpt-6.1-sol'];
     }
 
     public function test_it_registers_the_audit_command_without_reading_a_config_file(): void

@@ -35,6 +35,7 @@ awk '
 mkdir -p "$work/bin" "$work/project"
 cat > "$work/bin/symfony-security-auditor" <<'AUDITOR'
 #!/bin/sh
+if [ -n "${AUDIT_FAILS_BEFORE_WRITING:-}" ]; then exit 1; fi
 for argument in "$@"; do
   case "$argument" in
     --output=*)
@@ -59,6 +60,13 @@ run_step() {
 
 run_step
 expect 'an audit runs when its report file does not exist yet' "$status $(grep '^report-written=' "$work/outputs")" '0 report-written=true'
+
+AUDIT_FAILS_BEFORE_WRITING=1
+export AUDIT_FAILS_BEFORE_WRITING
+run_step
+expect 'an audit that wrote no report publishes nothing of an earlier one' \
+  "$(grep -E '^(exit-code|report-written|findings-count|highest-severity|grade|complete)=' "$work/outputs" | tr '\n' ' ')" \
+  'exit-code=1 report-written=false complete= '
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures test(s) failed"
