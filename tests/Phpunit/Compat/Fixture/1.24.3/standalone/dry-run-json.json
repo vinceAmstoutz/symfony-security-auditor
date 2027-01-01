@@ -1,0 +1,86 @@
+{
+    "scenario": "standalone/dry-run-json",
+    "artifacts": [],
+    "result": {
+        "runs": [
+            {
+                "command": "audit <project-path>='{project}' --format='json' --dry-run=true",
+                "exit": 0,
+                "stdout": {
+                    "json": {
+                        "audit_id": "AUDIT-<ID>",
+                        "project": "<WORKSPACE>/project",
+                        "started_at": "<TIMESTAMP>",
+                        "completed_at": "<TIMESTAMP>",
+                        "duration_seconds": 0,
+                        "files_scanned": 7,
+                        "files_discovered": 7,
+                        "complete": false,
+                        "risk_score": 0,
+                        "risk_level": "SAFE",
+                        "score": 100,
+                        "grade": "A",
+                        "total_vulnerabilities": 0,
+                        "by_severity": {
+                            "critical": 0,
+                            "high": 0,
+                            "medium": 0,
+                            "low": 0,
+                            "info": 0
+                        },
+                        "vulnerabilities": [],
+                        "cost": {
+                            "input_tokens": 415986,
+                            "output_tokens": 62399,
+                            "total_tokens": 478385,
+                            "estimated_cost_usd": 1.663955,
+                            "primary_model": "gpt-4o",
+                            "by_role": {
+                                "attacker": {
+                                    "model": "gpt-4o",
+                                    "input_tokens": 415797,
+                                    "output_tokens": 62370,
+                                    "estimated_cost_usd": 1.663193
+                                },
+                                "reviewer": {
+                                    "model": "gpt-4o",
+                                    "input_tokens": 189,
+                                    "output_tokens": 29,
+                                    "estimated_cost_usd": 0.000763
+                                }
+                            },
+                            "by_model": [],
+                            "interrupted_calls": 0
+                        },
+                        "scope": {
+                            "since": null,
+                            "paths": []
+                        },
+                        "coverage": [],
+                        "suppressed_fingerprints": [],
+                        "suppressed_baseline_fingerprints": []
+                    }
+                },
+                "stderr": {
+                    "lines": [
+                        "",
+                        " SECURITY AUDITOR",
+                        " Symfony - multi-agent LLM audit",
+                        " https://github.com/vinceAmstoutz/symfony-security-auditor",
+                        "",
+                        "API key: compat…6789",
+                        " Project: <WORKSPACE>/project",
+                        "",
+                        "",
+                        "Estimating audit cost (dry run)...",
+                        "----------------------------------"
+                    ]
+                }
+            }
+        ],
+        "files": [],
+        "llm": {
+            "lines": []
+        }
+    }
+}

@@ -19,8 +19,9 @@ use Composer\InstalledVersions;
  * Removes what differs between two runs of the same release: the workspace
  * and checkout paths, the discard device, the clock and the date, run identifiers,
  * durations, the PHP version and the versions of the packages the binary
- * prints or pins, the line numbers of an uncaught exception's origin and the
- * position PHP adds to a JSON syntax error from 8.6 on.
+ * prints or pins, the line numbers of an uncaught exception's origin, the
+ * position PHP adds to a JSON syntax error from 8.6 on and the accepted values
+ * Symfony adds to the help of an option from 8.2 on.
  */
 final readonly class Normalizer
 {
@@ -35,6 +36,7 @@ final readonly class Normalizer
         '/(\*\*Duration:\*\*\s*)\d+(?:\.\d+)?s\b/' => '$1<DURATION>',
         '/\b\d+\.\d+s\b/' => '<DURATION>',
         '/\b(Syntax error) near location \d+:\d+/' => '$1',
+        '/ \[possible values: [^\]]+\]/' => '',
     ];
 
     private const array VOLATILE_KEYS = ['duration_seconds' => 0, 'durationSeconds()' => 0];
@@ -63,7 +65,7 @@ final readonly class Normalizer
         $realTreeRoot = realpath($treeRoot);
 
         $replacements = [
-            $workspace->nullDevice() => '<NULL-DEVICE>',
+            str_replace($workspace->root, '<WORKSPACE>', $workspace->nullDevice()) => '<NULL-DEVICE>',
             $workspace->root => '<WORKSPACE>',
             str_replace('/', '\/', $workspace->root) => '<WORKSPACE>',
             false === $realTreeRoot ? $treeRoot : $realTreeRoot => '<TREE>',

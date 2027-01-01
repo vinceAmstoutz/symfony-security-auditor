@@ -1,0 +1,1324 @@
+{
+    "release": "1.24.3",
+    "php": "8.3.6",
+    "packages": {
+        "beberlei/assert": "v3.3.4",
+        "brianium/paratest": "v7.20.0",
+        "brick/math": "1.0.0",
+        "clue/ndjson-react": "v1.3.0",
+        "composer/pcre": "3.4.0",
+        "composer/semver": "3.6.2",
+        "composer/xdebug-handler": "3.1.1",
+        "deptrac/deptrac": "4.7.3",
+        "doctrine/deprecations": "1.2.0",
+        "entropy/entropy": "0.4.44",
+        "ergebnis/agent-detector": "3.0.0",
+        "ergebnis/composer-normalize": "2.59.0",
+        "ergebnis/differ": "1.1.0",
+        "ergebnis/json": "1.9.0",
+        "ergebnis/json-normalizer": "4.14.0",
+        "ergebnis/json-pointer": "3.12.0",
+        "ergebnis/json-printer": "3.11.0",
+        "ergebnis/json-schema-validator": "4.8.0",
+        "ergebnis/phpunit-agent-reporter": "1.8.1",
+        "ergebnis/phpunit-slow-test-detector": "2.29.0",
+        "evenement/evenement": "v3.0.2",
+        "fidry/cpu-core-counter": "1.5.0",
+        "friendsofphp/php-cs-fixer": "v3.95.33",
+        "jean85/pretty-package-versions": "2.1.1",
+        "jetbrains/phpstorm-stubs": "v2026.3",
+        "justinrainbow/json-schema": "6.16.0",
+        "league/uri-interfaces": "7.10.1",
+        "league/uri-polyfill": "7.10.1",
+        "marc-mabe/php-enum": "v4.7.2",
+        "mcp/sdk": "v0.10.0",
+        "nikic/php-parser": "v5.10.0",
+        "nikolaposa/version": "4.2.1",
+        "opis/json-schema": "2.6.3",
+        "opis/string": "2.2.0",
+        "opis/uri": "1.2.0",
+        "oskarstark/enum-helper": "1.9.0",
+        "phar-io/manifest": "2.0.4",
+        "phar-io/version": "3.2.1",
+        "php-http/discovery": "1.22.0",
+        "phpdocumentor/graphviz": "2.1.0",
+        "phpdocumentor/reflection-common": "2.2.1",
+        "phpdocumentor/reflection-docblock": "6.0.3",
+        "phpdocumentor/type-resolver": "2.1.1",
+        "phpstan/extension-installer": "1.4.4",
+        "phpstan/phpdoc-parser": "2.6.1",
+        "phpstan/phpstan": "2.4.1",
+        "phpstan/phpstan-deprecation-rules": "2.0.7",
+        "phpstan/phpstan-phpunit": "2.1.11",
+        "phpstan/phpstan-strict-rules": "2.1.3",
+        "phpstan/phpstan-symfony": "2.1.3",
+        "phpunit/php-code-coverage": "12.5.12",
+        "phpunit/php-file-iterator": "6.0.2",
+        "phpunit/php-invoker": "6.0.0",
+        "phpunit/php-text-template": "5.0.1",
+        "phpunit/php-timer": "8.0.0",
+        "phpunit/phpunit": "12.5.52",
+        "psr/cache": "3.0.0",
+        "psr/clock": "1.0.0",
+        "psr/container": "2.0.2",
+        "psr/event-dispatcher": "1.0.0",
+        "psr/http-client": "1.0.3",
+        "psr/http-factory": "1.1.0",
+        "psr/http-message": "2.0",
+        "psr/http-server-handler": "1.0.2",
+        "psr/http-server-middleware": "1.0.2",
+        "psr/log": "3.0.2",
+        "react/cache": "v1.2.0",
+        "react/child-process": "v0.6.7",
+        "react/dns": "v1.14.0",
+        "react/event-loop": "v1.6.0",
+        "react/promise": "v3.3.0",
+        "react/socket": "v1.17.0",
+        "react/stream": "v1.4.0",
+        "rector/rector": "2.9.8",
+        "rector/swiss-knife": "2.7.0",
+        "rowbot/idna": "0.3.0",
+        "rowbot/punycode": "1.0.5",
+        "rowbot/url": "4.2.1",
+        "sebastian/cli-parser": "4.2.1",
+        "sebastian/comparator": "7.1.9",
+        "sebastian/complexity": "5.0.1",
+        "sebastian/diff": "7.0.2",
+        "sebastian/environment": "8.1.2",
+        "sebastian/exporter": "7.0.3",
+        "sebastian/global-state": "8.0.5",
+        "sebastian/lines-of-code": "4.0.1",
+        "sebastian/object-enumerator": "7.0.0",
+        "sebastian/object-reflector": "5.0.0",
+        "sebastian/recursion-context": "7.0.1",
+        "sebastian/type": "6.0.4",
+        "sebastian/version": "6.0.2",
+        "spaze/phpstan-disallowed-calls": "v4.15.1",
+        "staabm/phpstan-todo-by": "0.3.6",
+        "staabm/side-effects-detector": "1.0.6",
+        "symfony/ai-anthropic-platform": "v0.15.0",
+        "symfony/ai-bundle": "v0.15.0",
+        "symfony/ai-claude-code-platform": "v0.15.0",
+        "symfony/ai-codex-platform": "v0.15.0",
+        "symfony/ai-gemini-platform": "v0.15.0",
+        "symfony/ai-open-ai-platform": "v0.15.0",
+        "symfony/ai-open-responses-platform": "v0.15.0",
+        "symfony/ai-platform": "v0.15.0",
+        "symfony/cache": "v7.4.28",
+        "symfony/cache-contracts": "v3.8.1",
+        "symfony/clock": "v7.4.28",
+        "symfony/config": "v7.4.28",
+        "symfony/console": "v7.4.28",
+        "symfony/dependency-injection": "v7.4.28",
+        "symfony/deprecation-contracts": "v3.8.1",
+        "symfony/dotenv": "v7.4.28",
+        "symfony/error-handler": "v7.4.28",
+        "symfony/event-dispatcher": "v7.4.17",
+        "symfony/event-dispatcher-contracts": "v3.8.1",
+        "symfony/filesystem": "v7.4.28",
+        "symfony/finder": "v7.4.28",
+        "symfony/framework-bundle": "v7.4.28",
+        "symfony/http-client": "v7.4.28",
+        "symfony/http-client-contracts": "v3.8.1",
+        "symfony/http-foundation": "v7.4.28",
+        "symfony/http-kernel": "v7.4.28",
+        "symfony/models-dev": "v268.0",
+        "symfony/options-resolver": "v7.4.22",
+        "symfony/polyfill-ctype": "v1.37.0",
+        "symfony/polyfill-intl-grapheme": "v1.44.1",
+        "symfony/polyfill-intl-normalizer": "v1.43.0",
+        "symfony/polyfill-mbstring": "v1.44.1",
+        "symfony/polyfill-php80": "v1.43.0",
+        "symfony/polyfill-php81": "v1.38.1",
+        "symfony/polyfill-php83": "v1.44.1",
+        "symfony/polyfill-php84": "v1.43.0",
+        "symfony/polyfill-php85": "v1.44.0",
+        "symfony/polyfill-uuid": "v1.43.0",
+        "symfony/process": "v7.4.28",
+        "symfony/property-access": "v7.4.28",
+        "symfony/property-info": "v7.4.28",
+        "symfony/routing": "v7.4.28",
+        "symfony/serializer": "v7.4.28",
+        "symfony/service-contracts": "v3.8.1",
+        "symfony/stopwatch": "v7.4.25",
+        "symfony/string": "v7.4.28",
+        "symfony/translation-contracts": "v3.8.1",
+        "symfony/type-info": "v7.4.28",
+        "symfony/uid": "v7.4.28",
+        "symfony/validator": "v7.4.28",
+        "symfony/var-dumper": "v7.4.28",
+        "symfony/var-exporter": "v7.4.27",
+        "symfony/yaml": "v7.4.28",
+        "symplify/phpstan-rules": "14.22.1",
+        "theseer/tokenizer": "2.0.1",
+        "webmozart/assert": "2.6.0"
+    },
+    "recordings": [
+        {
+            "scenario": "api/domain-models",
+            "sha256": "cdaf0ba12161337bfbe93e98e26b660b334a1a8c9f66c786b7ab7c95ae165b3c"
+        },
+        {
+            "scenario": "api/run-audit-use-case",
+            "sha256": "9adaf853d000b093c7056aa3cebdf7c9040eea35ed446feee4785e3fe4056d83"
+        },
+        {
+            "scenario": "api/run-audit-use-case-accepted-fingerprints",
+            "sha256": "e55c2d107016063cd1ba94f168cd662ee99c9c1b841c4287d3df86d61ceff28e"
+        },
+        {
+            "scenario": "api/run-audit-use-case-bypass-cache",
+            "sha256": "01f575741c4b47cc619c1f3d5548ad3ee68fb6ad8a600d9655e30e81717a7c69"
+        },
+        {
+            "scenario": "api/run-audit-use-case-scan-paths",
+            "sha256": "5f35980380a4f0d61d463f079bb87359b665fdcaa0599b33ed826d65933b94ca"
+        },
+        {
+            "scenario": "api/run-audit-use-case-since",
+            "sha256": "1e9ef865f3611908d0f9d7c95f2aab0b679f4c9ff4776099f1e74fd22b573311"
+        },
+        {
+            "scenario": "baseline/generated-by-release",
+            "sha256": "5dd08264576c430d83564be2a7705d7a2e36372417dc7e4e5f99ec708e8e0673"
+        },
+        {
+            "scenario": "baseline/generated-by-release-config-key",
+            "sha256": "30eea782dbcc87356b8ef08d9d2ae4cd2614a677d81655b80198b5324d975a38"
+        },
+        {
+            "scenario": "baseline/generated-by-release-console",
+            "sha256": "7bb07b4e5db68311493f476b327d6927f70ab3c2aed46f66b3fe7801b9556210"
+        },
+        {
+            "scenario": "baseline/generated-by-release-on-changed-project",
+            "sha256": "25877de8a275d3eba81b401239a1ad4f78b28156d7826fd0b64364f566b6d4f5"
+        },
+        {
+            "scenario": "baseline/generated-by-release-regenerated",
+            "sha256": "f1704b8160eee9e19395b43e5407971faafaf10cacaa4b9cd96100ef2c7b1664"
+        },
+        {
+            "scenario": "baseline/generated-by-release-sarif",
+            "sha256": "6c02135fb09fd4312da1e05d6bb006aee1ed64bf692d0677396aa53c5b7e6a9c"
+        },
+        {
+            "scenario": "cache/written-by-release",
+            "sha256": "59946c3e2e831eb9ec51832db82acdf086f71d730d7b1eb9e002da899b34b2c5"
+        },
+        {
+            "scenario": "cache/written-by-release-batch",
+            "sha256": "7a8202265c32849bb7c2c44dd3acdd56ce2a6bc779a3c6202582a27cb63d6b27"
+        },
+        {
+            "scenario": "cache/written-by-release-changed-project",
+            "sha256": "2e27e9f75a4bf04b7c4f65834310fe4a2b5d6a59822d14238d315e618e014ff6"
+        },
+        {
+            "scenario": "cache/written-by-release-no-cache",
+            "sha256": "d01a17a7156942175dfdd041713943f555202647144ecef2572344ac69a5eb04"
+        },
+        {
+            "scenario": "config-file/architecture-01",
+            "sha256": "380be32b92d9308c1fe7804b1ab16a5fff2d56b81d62b528f61f6aa69d5aec96"
+        },
+        {
+            "scenario": "config-file/architecture-02",
+            "sha256": "34469eaf99d5fef36c8b3f31aac41adb503b49b92055dbc283e0286cc2cdd8b5"
+        },
+        {
+            "scenario": "config-file/ci-01",
+            "sha256": "93d077bb76e134dbd1aaf965af32e332cd9055f67bff6fea06832f7d72949b32"
+        },
+        {
+            "scenario": "config-file/ci-02",
+            "sha256": "af52b3a6c296b1abd6c465ce4682549776853642f4bd4d68adc4fc72398d0b8a"
+        },
+        {
+            "scenario": "config-file/configuration-02",
+            "sha256": "bf939b84a5507567a0f4fb2fe2bd95afb23751e63c64e5f8c7dab40c5d0f876d"
+        },
+        {
+            "scenario": "config-file/configuration-03",
+            "sha256": "66e9008f1c0e98a3fbe3f75b539d9d9b2ad262f65a7cff65142230b05346a8b6"
+        },
+        {
+            "scenario": "config-file/configuration-04",
+            "sha256": "caa1ec36c8ea8d04594d9fd1cf2f6d926300f628b379d9ecc121e434696e779e"
+        },
+        {
+            "scenario": "config-file/configuration-05",
+            "sha256": "b676d2fb888b2202329310fd682305a06d9a3d19f1d670d0b02b2198560217e1"
+        },
+        {
+            "scenario": "config-file/configuration-06",
+            "sha256": "bd067d4f15f6e2447b4bcf94ff820545987a8a1e107d0ea9384b05cb4983ea5d"
+        },
+        {
+            "scenario": "config-file/configuration-07",
+            "sha256": "61b4cb936ae7899d9ea618524e8d020f458b44ac185616c89a4418babdc7970a"
+        },
+        {
+            "scenario": "config-file/cost-and-performance-01",
+            "sha256": "c67a536c2aa45008c0d13f0efbd564acc84ac1c00a09c868d2ec01aaf0212382"
+        },
+        {
+            "scenario": "config-file/example-ci-optimized",
+            "sha256": "73fa7df8372a5ced06c86fb2269edfc7b8873e7496e5dd5c57bbeeff9000b97f"
+        },
+        {
+            "scenario": "config-file/example-cost-aware",
+            "sha256": "035a7cc069ad6e77af8417243bd09be183ffbae3e063c24b2aef4481e8cb8534"
+        },
+        {
+            "scenario": "config-file/example-dev-fast",
+            "sha256": "6f78ceb0ad59e2d6f9b9f558605be35d86b942e200203353bfe310c9a9870d00"
+        },
+        {
+            "scenario": "config-file/faq-01",
+            "sha256": "ead9b0aeef5328989c9e019ca55007aaf1ff0f2ae7c91159c72e1f5749a6717c"
+        },
+        {
+            "scenario": "config-file/faq-03",
+            "sha256": "f7e8cb67433a7d26447a4bbe1916a4223ab432046296dfba4d75452ba1830874"
+        },
+        {
+            "scenario": "config-file/faq-04",
+            "sha256": "9e23b2b2161b5396501170cb2281e6373a4420ba65b877eac5566955338a798f"
+        },
+        {
+            "scenario": "config-file/faq-05",
+            "sha256": "7b3f17ee47b6c693ddb255b0b13428e060c5905ca325806c48cced7602e5deb7"
+        },
+        {
+            "scenario": "config-file/readme-01",
+            "sha256": "58b182acc4417cd0ce5b924e257cff4bf92da02fe118fd1638bd038341dc053f"
+        },
+        {
+            "scenario": "config-file/readme-02",
+            "sha256": "557b8dcdc85c3bf1481bc494c1c884c508f3af0f19874bbfb4936238c96126fd"
+        },
+        {
+            "scenario": "config-file/troubleshooting-01",
+            "sha256": "4f2616832e47cd5f95a87440a5296ee1d5f5c5a951b56bef1b90cbbf5b42b861"
+        },
+        {
+            "scenario": "config-file/troubleshooting-02",
+            "sha256": "f51a0bc0876ca688e6b2ee29b996ed3399973e3e816371592d7ffed724d66f58"
+        },
+        {
+            "scenario": "config-file/troubleshooting-03",
+            "sha256": "2a4eddde5a478e33a797f813017f30c56ca0b5a8f499da37de01e4823300c9d7"
+        },
+        {
+            "scenario": "config-file/troubleshooting-04",
+            "sha256": "f3c1509bdb14ea0dc3bdcb6f235c16ac4a3fb00c1299e2fa6bf1261394046b12"
+        },
+        {
+            "scenario": "format/config-key",
+            "sha256": "91822afe91723ba955f760c6050e742cf20f11eb3a8ffddc8d439ba4901d8583"
+        },
+        {
+            "scenario": "format/console",
+            "sha256": "a7e5d7c90d2bcc75d288d1358489a0ea79e149e8f4d8fa0fe36d977ecb1902c9"
+        },
+        {
+            "scenario": "format/console-no-finding",
+            "sha256": "940f8c31d3857f51b5d8e8eceb6f816654ad328a0f5ef831b1cda64c086eb829"
+        },
+        {
+            "scenario": "format/console-to-file",
+            "sha256": "0e83bd37d39f2e0428a59ae09261060df2e9ae1c63b20d5ca9d41fa56f7317cf"
+        },
+        {
+            "scenario": "format/executive",
+            "sha256": "61b84d30e8aaca864c3acf1f6f1970e62bb99999b6b6165db6652cd40d92620c"
+        },
+        {
+            "scenario": "format/executive-no-finding",
+            "sha256": "8905a2c26e98ced28a1fff39adaea17a12afacba1a8a9db8e2ab1ff912e3a421"
+        },
+        {
+            "scenario": "format/executive-to-file",
+            "sha256": "ac9d8f482e94056c7b09c6ac1fe35e7625e33c80ac1edc14d23f24844abf9a30"
+        },
+        {
+            "scenario": "format/github",
+            "sha256": "9ef85df161e14a07f9953f83b82ef1a7027aaccb4cdba7aed32602748ffe4bd9"
+        },
+        {
+            "scenario": "format/github-comment",
+            "sha256": "5537546fd3fcb7488845228b910d278f8e8f09f05c691ef446b27c3b8263123d"
+        },
+        {
+            "scenario": "format/github-comment-no-finding",
+            "sha256": "4e932cd27a10a2aea958b00ce6a5a76030fab0e0b3fd408e0a5e518ec796a912"
+        },
+        {
+            "scenario": "format/github-comment-to-file",
+            "sha256": "b5e0c447035aa5ccd3dab06115eeb6198ae6a32b16c19fd3ca3d20b655f27453"
+        },
+        {
+            "scenario": "format/github-incomplete-run",
+            "sha256": "a648068d6192e73478e7275550d3c00a4d891e463de260c543eb37c353c96665"
+        },
+        {
+            "scenario": "format/github-no-finding",
+            "sha256": "f390fc21c3e23643ef4a118dd035447395ee9bf8ec5227171dadbbf07e0595ef"
+        },
+        {
+            "scenario": "format/github-to-file",
+            "sha256": "4f6f0face7f40306c049f938e442339d4fa34212b1d0bc076625ce3ea626ebc5"
+        },
+        {
+            "scenario": "format/html",
+            "sha256": "8a4042d07bbea0a28907a19a69624b80878b6bfc17258c696a461148662c4042"
+        },
+        {
+            "scenario": "format/html-no-finding",
+            "sha256": "589c352efd7203374b7b6aa6cad6a7ac4e8530aeafa4d840411f75e959dd6814"
+        },
+        {
+            "scenario": "format/html-to-file",
+            "sha256": "be4b9e984fb216faea60619e3be328d5404669c93e94ab2419f0e47d3cdf6359"
+        },
+        {
+            "scenario": "format/json",
+            "sha256": "44593ce4e2af55c2d36425f6cfa3d45f10b456d471eb6351a60b753d5086b80e"
+        },
+        {
+            "scenario": "format/json-no-finding",
+            "sha256": "23b5ce2be5ea542a6459563ed74ac21992a197f91d22d5718027ee3e3c61b458"
+        },
+        {
+            "scenario": "format/json-to-file",
+            "sha256": "3b251e6495a2724cd888422e12837bfead10c066b6649b2e363534ac4f39df33"
+        },
+        {
+            "scenario": "format/junit",
+            "sha256": "d9b8e468dad2ce8ed5e6d9ab37c979d55a73e650ed12cb36cebbc99c9115c852"
+        },
+        {
+            "scenario": "format/junit-no-finding",
+            "sha256": "f983580270f9ce7be2b8ca3ef34e8b61e6332458d8ddad9dc0603ce63a52210e"
+        },
+        {
+            "scenario": "format/junit-to-file",
+            "sha256": "148cd11d9b263e3a722b3ab0d78a837ce80278a78a880a828a5cc072b471dc60"
+        },
+        {
+            "scenario": "format/markdown",
+            "sha256": "0e1d61a5585986b7d61dda2064d90b6d9af2c97308af4f68fae4fbcaebd92917"
+        },
+        {
+            "scenario": "format/markdown-no-finding",
+            "sha256": "24ea0ed5e4de63f3ae94f4087c2f6bc76f13639fb4ac3747b184979b543694f6"
+        },
+        {
+            "scenario": "format/markdown-to-file",
+            "sha256": "e6f5d3622a714459f6e1ef2f082b57dde92be3f1d7545b96bb0e20f4077cac6c"
+        },
+        {
+            "scenario": "format/sarif",
+            "sha256": "afbd108c216788e78152aaac51abe78d37f20a28d0a0a6e5a936d79fd57a6ded"
+        },
+        {
+            "scenario": "format/sarif-incomplete-run",
+            "sha256": "d8524498b383550379aa95b3992b4f4e04cfbd06508da4665eeb677057a13146"
+        },
+        {
+            "scenario": "format/sarif-no-finding",
+            "sha256": "36f28a3d67f2f5d75affdf73e01c2773d00893421d9aca57d1c646de11711e23"
+        },
+        {
+            "scenario": "format/sarif-to-file",
+            "sha256": "735ae22bcc1a577ccb14b81c622a19205229b680dceaeb5fe0bbd8a7509695c8"
+        },
+        {
+            "scenario": "format/short-option",
+            "sha256": "dfaf331149752eee050eeb541d3b77dca3a5aba880ae2c42aa19efc1b86c9f86"
+        },
+        {
+            "scenario": "format/unknown",
+            "sha256": "3345811f669727b62e9eabc4fa9f36de108f62d1b66208801a3a31d5ef73bd49"
+        },
+        {
+            "scenario": "gate/config-fail-on-critical",
+            "sha256": "0c3d844c3b53fcd625e24acb9b7226f6a1792b111b60112d54feda6720674381"
+        },
+        {
+            "scenario": "gate/config-fail-on-incomplete",
+            "sha256": "1eb117936e1f0b872fc5b94affafce6c23cb789a2b189ba56110f8b9725fbc3d"
+        },
+        {
+            "scenario": "gate/config-fail-on-low",
+            "sha256": "8135574082512b181aa756e37db8fb7bfdc0d0adfcd0e7c73b467e2f6d7c7484"
+        },
+        {
+            "scenario": "gate/config-min-score",
+            "sha256": "8eb0d38711a6fcb02b799ff360958151cbb57ad7507e9ce3ef800b404efd5314"
+        },
+        {
+            "scenario": "gate/fail-on-and-min-score",
+            "sha256": "7af5bc48cc4e3224995d3e1f6f5089371d315fb0dfa6c0d723e7097e69035443"
+        },
+        {
+            "scenario": "gate/fail-on-bogus",
+            "sha256": "9e7da7194d7de47328c38020a1e5ebb1cbfcc27503e370dda2e64a8aa6a0e61d"
+        },
+        {
+            "scenario": "gate/fail-on-critical",
+            "sha256": "bd838416841a250ccca0732641a917f2b81df5ec89073b1a092fe9e71ddb5633"
+        },
+        {
+            "scenario": "gate/fail-on-high",
+            "sha256": "4c3529dad6110eecdb97fd136af057a36c2aab25ce1b43ff899f594b3def9b22"
+        },
+        {
+            "scenario": "gate/fail-on-low",
+            "sha256": "8c8949fa692c43090c7f33b99974a767f89ed16e0c44bcacda87629fa3b06174"
+        },
+        {
+            "scenario": "gate/fail-on-medium",
+            "sha256": "a44ea839698625e718483672effb9e9ee81a090f6f95c6eb3c53dac8ece07650"
+        },
+        {
+            "scenario": "gate/fail-on-safe",
+            "sha256": "0ae9936533fce8c7f3797559aa94dc3a0f901c1fcd31ff9aac7b3ce33e661da6"
+        },
+        {
+            "scenario": "gate/fail-on-upper-case-high",
+            "sha256": "8bc7f649ff912109432724f0b5b61f2cc56b673bd07bbc45f3b7ae1b8aec23a3"
+        },
+        {
+            "scenario": "gate/incomplete-run",
+            "sha256": "3a6c52350f5bcf0dbde5d81e2970e976d7c62b9e0d969014aecde1827bc82c2d"
+        },
+        {
+            "scenario": "gate/incomplete-run-config-fail-on-incomplete",
+            "sha256": "ead050aeebe301ee0273e5957bf8156a19afdb9510e52755ba9e2d70981fb0fe"
+        },
+        {
+            "scenario": "gate/incomplete-run-fail-on-incomplete",
+            "sha256": "7d05bfee42c848bd8c320f09d95e20e21e4ab216121ad405296f7834b5600df0"
+        },
+        {
+            "scenario": "gate/min-score--5",
+            "sha256": "96f802382f5604d1915179cb57de68b6d31a40dc577f210e3d39d136d0c75498"
+        },
+        {
+            "scenario": "gate/min-score-0",
+            "sha256": "1fb5c093ae8d8c32041b34ca2ea201e848286a6888a30f815b1db304bbb7a168"
+        },
+        {
+            "scenario": "gate/min-score-100",
+            "sha256": "d657f917661b3e5fe2aaa302df3f8482fdebd852627c78084c07540f33038bc7"
+        },
+        {
+            "scenario": "gate/min-score-101",
+            "sha256": "bfce6d193402f4c85c1d5af5087bef5c1f83f684c530fb05d4817f4363538b7f"
+        },
+        {
+            "scenario": "gate/min-score-150",
+            "sha256": "710f405f07cc75c4ca7df88db04a8e40ff2b16d11b2ed6b0199de78c45742a86"
+        },
+        {
+            "scenario": "gate/min-score-80",
+            "sha256": "193a733fd52027d3b553247c8cbefd3f5e08873805014e5bce76ad2f8225c20f"
+        },
+        {
+            "scenario": "gate/min-score-81",
+            "sha256": "513237e714272e94829a2972eb23bbf6ef0376498a361418521d353b050e6c90"
+        },
+        {
+            "scenario": "gate/min-score-81.5",
+            "sha256": "d65837c182166948add251ca715de83eeacf4771db10d9252d131b9d4609a062"
+        },
+        {
+            "scenario": "gate/min-score-82",
+            "sha256": "11b5b1dcd5c4d273564136a59b26c8627996dd8a1466301f030a0a56bca57160"
+        },
+        {
+            "scenario": "gate/min-score-abc",
+            "sha256": "66c4d7ea0c83b80c5ce8d07a74f56e7966b2a5a3fdae0038347f11cec74abfdd"
+        },
+        {
+            "scenario": "gate/no-finding-min-score-100",
+            "sha256": "73e9141e3c693c1ace4bd96ae192f3a3c11faf370c8c9fccec6015206af3e867"
+        },
+        {
+            "scenario": "mcp/tools-list",
+            "sha256": "292c5045f48d9cca612d73e540f169d401d5f01978456541a22c26ee76d748c4"
+        },
+        {
+            "scenario": "option/alias",
+            "sha256": "46ed6cff7f5d9444712690fc2353efe38e95be038d17ec286a209307a129c51a"
+        },
+        {
+            "scenario": "option/baseline-malformed-file",
+            "sha256": "ad60db52ee3777d5d66cae9f852a818f63283498ddc7ac4465dd244930d581a9"
+        },
+        {
+            "scenario": "option/baseline-missing-file",
+            "sha256": "caa0b99015ced82442fea5cfe5208b7bfce8b95bb50a9ef4be39133c03e13a74"
+        },
+        {
+            "scenario": "option/dry-run",
+            "sha256": "0f04b4efbb1c3d14bf210edc0aba8117523295a08c4e42376cf1e96bd08dba0f"
+        },
+        {
+            "scenario": "option/dry-run-json",
+            "sha256": "09babc370c09f82c0418a30d7c5e44626199ae33e2543e92da8aa3cfe5f109c8"
+        },
+        {
+            "scenario": "option/fail-on-incomplete",
+            "sha256": "a1ba1959ce4071f12a85f64f4c84707ade51912f93937ae9f37f9ab6c76c873f"
+        },
+        {
+            "scenario": "option/generate-baseline",
+            "sha256": "7ed2657ec80c19ad238cd48869dbf8a5f28ed10ae1e0d1898936913957aa54c0"
+        },
+        {
+            "scenario": "option/generate-baseline-console",
+            "sha256": "4cb0ee2482bb957600ba15dec3e64b07305eebcf416e0124a3ac06b17d8c0338"
+        },
+        {
+            "scenario": "option/no-cache",
+            "sha256": "bb08bd83988a69846608c797b34caf315fcad3f3af895498f376d451ea2cabd2"
+        },
+        {
+            "scenario": "option/path-short",
+            "sha256": "1d97eca0f3960556e1799f0303544f8943ddd77b65741f68b59b48506f5bdf5c"
+        },
+        {
+            "scenario": "option/project-path-missing",
+            "sha256": "648b13e6a609fb267095c0fa483f9b492086fcd452e7e69eb756f459b3d07cdb"
+        },
+        {
+            "scenario": "option/project-path-omitted",
+            "sha256": "7505a95ae521822f181b6de14e89069eedaab772b5f9794023e94676746480d4"
+        },
+        {
+            "scenario": "option/project-path-only",
+            "sha256": "7b127ba200ae324e779a2c42cd314829cbfb96d85232709af5a2e26136437b00"
+        },
+        {
+            "scenario": "option/project-path-relative",
+            "sha256": "ac48d0593440336df311d684bf164523efba4951557f3e53b3b530d12934d5a9"
+        },
+        {
+            "scenario": "option/show-scanned",
+            "sha256": "6b016cf5f44bbcc2c8371a64b916cab6333dd64209e51236fe97d520b890be52"
+        },
+        {
+            "scenario": "option/show-scanned-dry-run",
+            "sha256": "f3c79ff328382a04fd2935f3c1a9e813ec8f52ed12629d33bbafa551d621d555"
+        },
+        {
+            "scenario": "option/since-without-git",
+            "sha256": "62652e70d826287eaa2cb94b199aae90f90811057b3dbe670fe1f7c57bcb6459"
+        },
+        {
+            "scenario": "output/config-key",
+            "sha256": "b823b5badbafe0c66dc0fba0b156474ab871a74877462b5af19382e9a0fe257b"
+        },
+        {
+            "scenario": "output/dev-null",
+            "sha256": "1fa7656e6f5a25c1d5241538b45f3b8ca62ffb8cbc3b0a2430d854294c3dbe5b"
+        },
+        {
+            "scenario": "output/directory",
+            "sha256": "d999f3d93b3689d1973fd5f5503f7869e1feb5bef8da1200b90f004e0957e381"
+        },
+        {
+            "scenario": "output/existing-file",
+            "sha256": "375660d71e35bb5a0eba8a3f79fa26c366ee3d7408f41aff915722e1c65adbf0"
+        },
+        {
+            "scenario": "output/extension-without-format",
+            "sha256": "211d1e45a87bc31c4a21b75f189bf6484ccf8ecd844ab5c5d14dfddf8e38f54d"
+        },
+        {
+            "scenario": "output/missing-directory",
+            "sha256": "5ce78f924174a71cedba75095e03b919e6f2b78024a92e742349576bc96eb6fc"
+        },
+        {
+            "scenario": "output/relative-path",
+            "sha256": "4a5694ee9433c486b92dd2254c17af68e998cb0a313f27e222916c52508ee486"
+        },
+        {
+            "scenario": "output/short-option",
+            "sha256": "109099eefbfaaab978628ef69cdaa1adaedf988e6dd4cd9e13cc67ee4cbf45ec"
+        },
+        {
+            "scenario": "report-commands/baseline-create",
+            "sha256": "d325dde4792e7775ad421ff1a072b0be5bfd63a176d18f0d9c3f3e6a67274135"
+        },
+        {
+            "scenario": "report-commands/baseline-default-file",
+            "sha256": "77fc737150cf971c1bc476fd9b47b9ddd0956f8b7160a2f7db70b69a40f080f5"
+        },
+        {
+            "scenario": "report-commands/baseline-merge",
+            "sha256": "db173f8edfdf1b59434d7fc1306ea7592ea5e8589bae0dd88d91f3832fc47c28"
+        },
+        {
+            "scenario": "report-commands/baseline-prune",
+            "sha256": "e0ada75784975ac0b5d592f5999343e65db3bd29760e7575a769e9eb782be097"
+        },
+        {
+            "scenario": "report-commands/baseline-prune-scoped",
+            "sha256": "516480d4dcf8b8075855c1ac61ce4581e318688dd787443ea5d6d4eebd02fdfc"
+        },
+        {
+            "scenario": "report-commands/diff",
+            "sha256": "e115bc9604c41bfe677bc75a499a59f58e8338c963c97af9bfe10d67aeb4536b"
+        },
+        {
+            "scenario": "report-commands/diff-json",
+            "sha256": "0e298322df6233c72d575395a8a97014482eec069c60cf14dd9add99730ead51"
+        },
+        {
+            "scenario": "report-commands/diff-missing-report",
+            "sha256": "4b3b8b444245cca041b40600bc80bf62545d95787c9228006f2dba9f7d30ea29"
+        },
+        {
+            "scenario": "report-commands/diff-scoped-json",
+            "sha256": "b607924b835caf86bb3b5edbf0f14381cd6b51b8e0a07789c4ecada1a0cdd00d"
+        },
+        {
+            "scenario": "report-commands/trend",
+            "sha256": "61bb746c867f0ca22aabe2d31c815957bb4b5b564d1a720ded2a3604e7439a5e"
+        },
+        {
+            "scenario": "report-commands/trend-html",
+            "sha256": "e9639c0ebd2e9f638d8803379e6d611ba56bda1e973119cfdde0fb13a07e68f5"
+        },
+        {
+            "scenario": "report-commands/trend-json",
+            "sha256": "aed353fa1d1e7b9e21ebc2798d3a4cb0618868fa5926c3bd3986287b1882ee33"
+        },
+        {
+            "scenario": "report-commands/trend-single-report",
+            "sha256": "1530029301bcaac286fe0a17fba2a437936024aa2a26c2f00b23d155f35b069b"
+        },
+        {
+            "scenario": "run/advisory-lookup",
+            "sha256": "11f26be21c20a5708ed4e6bcfde66405db3daadf24333cfb6c9c0b231750367c"
+        },
+        {
+            "scenario": "run/base",
+            "sha256": "9f3777c0e82123c7d7cbde24234cb6719ffa5e0adb8278510ebc73083716b785"
+        },
+        {
+            "scenario": "run/budget-cost-exceeded",
+            "sha256": "9219b93589e5d8dd588ee0d94701232a7b2963e07ec0182daf7ad0a36b4eeaee"
+        },
+        {
+            "scenario": "run/budget-tokens-exceeded",
+            "sha256": "064ea9bf8872d1969cc98ff5a732975ac1c27fcea720c1668c99a018a44175e9"
+        },
+        {
+            "scenario": "run/budget-unpriced-model",
+            "sha256": "6b8b11a40f2a2e64c928e5eec2fea25db8ea958f12f547c52f84ed9e75639f00"
+        },
+        {
+            "scenario": "run/budget-within",
+            "sha256": "51202536557670cde8c0828867c8e7e4ae50c5e839090f2cb2d5cd2a18f7184a"
+        },
+        {
+            "scenario": "run/cache-cold",
+            "sha256": "2c8f2f20dcb1b473fdb44b11aba075c4310fbfa444078185c75c90cdc4ebac8c"
+        },
+        {
+            "scenario": "run/cache-cold-batch",
+            "sha256": "aee1d40d8e725f0646d6375f588343cdf8a964270a8c574604b4af4a18f885ef"
+        },
+        {
+            "scenario": "run/chunking-type",
+            "sha256": "ffd717ce40ab95ba6e9f295f383afbf1ecd12582617eb47454abc9ea6ca200d1"
+        },
+        {
+            "scenario": "run/concurrent",
+            "sha256": "7a6aaccb3d8505e568855e9be321b4508d149e234664a109cb7819a51130df5f"
+        },
+        {
+            "scenario": "run/concurrent-json",
+            "sha256": "7422ca02fb2febf35f8e64fab6eb664f9e0fccb711eac783ca5ab26046e6d2c5"
+        },
+        {
+            "scenario": "run/custom-client-and-stage",
+            "sha256": "a2f8211f843aa818639be386a5e8e30a276c98d5c0487493c154bf1607aeaa15"
+        },
+        {
+            "scenario": "run/custom-client-and-stage-json",
+            "sha256": "06e4bc2cfd46da560209ba16237f37881ed534fcfe0c96b9ce65151e1654dcf4"
+        },
+        {
+            "scenario": "run/dedupe-overlapping",
+            "sha256": "c6ff6be694d842c160d1ece8e32027b93c6641016794bfb7e6224ff0fbf4581e"
+        },
+        {
+            "scenario": "run/dedupe-same-id",
+            "sha256": "a8e1171fcef78aa6017cfbc8aaae05686ba72ecfd4d640f6386bf5f6f38e1b0a"
+        },
+        {
+            "scenario": "run/empty-project",
+            "sha256": "79fdc8dfaf90e553a8c9ad4ff3b723f36bb3681b5559bff7c8b5de41ac5fdd66"
+        },
+        {
+            "scenario": "run/empty-project-console",
+            "sha256": "ffd0c889094861fb53f8a00cff2dd114e1ebb9ff490e7cbef8f18a150f2fba6b"
+        },
+        {
+            "scenario": "run/escalation",
+            "sha256": "903397f172525fd956bd4c7f17dc9ce9bff6baa6453013594e0ed7bcaa1caf54"
+        },
+        {
+            "scenario": "run/escalation-default",
+            "sha256": "f1a3c06efb3b5b0bca34b72fb999a875ae0b36b3b642a7b14182d2590e234e00"
+        },
+        {
+            "scenario": "run/excluded-types",
+            "sha256": "2279d28e8f36ce66b6f85f9baeef067231495f77a678af00af715e6e9b5835b2"
+        },
+        {
+            "scenario": "run/finding-absolute-path",
+            "sha256": "9fb79b7d97f54104f58e97572c497f463c735e1f25bc0a76d918ee2cdd1ead2c"
+        },
+        {
+            "scenario": "run/finding-path-spellings",
+            "sha256": "6d61107ce4ceab9e72a9343a1f937f42583d96f94a09fa8df9586a725c61f7ce"
+        },
+        {
+            "scenario": "run/included-types",
+            "sha256": "a981291961ef71d8ff848942afa1f9136a099fbe34d80695b0fa3afb13ef8e5f"
+        },
+        {
+            "scenario": "run/iterations",
+            "sha256": "96793e83e07670caf2b2bbef010c488a01c289ae8b9da45cb3f05641d856446c"
+        },
+        {
+            "scenario": "run/iterations-overlap",
+            "sha256": "58a944d7daa703ceaf90dd4b5835e58113be63e3c6313833879f414e1129c4e6"
+        },
+        {
+            "scenario": "run/iterations-reviewer-sequence",
+            "sha256": "1aac480c716c023e3822ac3d2f6343f188a4705dccd6630a29e5deec30bdda02"
+        },
+        {
+            "scenario": "run/json-collection",
+            "sha256": "27a8c23dc4bd0951a7bbc651438e664494466be72630f9f2e25695786a968133"
+        },
+        {
+            "scenario": "run/min-confidence",
+            "sha256": "25d4df48b2727047fda69d2e4f586d1dc55e0f535c687692af57a530cee749b7"
+        },
+        {
+            "scenario": "run/path-directory",
+            "sha256": "736d72add254689333217559078276172c1874452d853c46a3fb4ac0fda43ca0"
+        },
+        {
+            "scenario": "run/path-dot",
+            "sha256": "59193f9c0cb5181151fac00d97f5725130163be319b6e8d7f02528996962897e"
+        },
+        {
+            "scenario": "run/path-dot-dot",
+            "sha256": "bc29bacbf62eb87cd58c3d47e207e2306e4d75401b6225cd19b2ea52f27aacd3"
+        },
+        {
+            "scenario": "run/path-dot-slash",
+            "sha256": "4a84637675ce3fbbc71e56e6a7d301d37eb88d5c451cae50d0de8fa453431b07"
+        },
+        {
+            "scenario": "run/path-empty",
+            "sha256": "4004290b437c2182359afba74bbb90735f1340c7ae348d7ec222a4a28c44c89d"
+        },
+        {
+            "scenario": "run/path-file",
+            "sha256": "6f7d624ab7021acf580c2ef2ae4c8bfd78c63624d93c388cc44fadd9d6de349a"
+        },
+        {
+            "scenario": "run/path-file-and-directory",
+            "sha256": "56c95f7fd6ff850868e24957069c5f35634db00571ff2e6fed822516a8b4c8c7"
+        },
+        {
+            "scenario": "run/path-glob",
+            "sha256": "27cf77a74d1d5bde1c4a71049580ff1b7467239c87eb7b56e3a11840ef77a803"
+        },
+        {
+            "scenario": "run/path-missing",
+            "sha256": "e35ab32fa3050ead99a6f608736427e7c59877f3e03aa8256cba4c4f61654bfc"
+        },
+        {
+            "scenario": "run/path-mixed",
+            "sha256": "3f7bfef618a3e46ceeacd08ac693d4ef53ccc614e5f6bcd5a092533e41eed051"
+        },
+        {
+            "scenario": "run/path-outside-included-paths",
+            "sha256": "f325a47120280d40d89ba1c1fe9ac1efc3640ae1cfccac179c1b8e063052e38d"
+        },
+        {
+            "scenario": "run/path-overlapping",
+            "sha256": "118b2a36a8e89349189646c1a04ca3745b0027536d7a92cab6c6f1b4bffc7bf5"
+        },
+        {
+            "scenario": "run/path-secret-files",
+            "sha256": "74c7e30dec92e817f963a7d9658ddbf5a4743b8fc5ee9fbc45ce13fc7dc9a950"
+        },
+        {
+            "scenario": "run/path-spelled-with-dot-and-backslash",
+            "sha256": "34a1cd02f9c0c5c48c0c7e1f5e50332c3ed42deeb59ab7b03d48b5b134d381e0"
+        },
+        {
+            "scenario": "run/path-tilde",
+            "sha256": "170bbc8dc1532f1b3322082d8f2076b145c4c873ce8d49f0b71d968f6aa72109"
+        },
+        {
+            "scenario": "run/path-upper-case",
+            "sha256": "fe999954dec3322c23cbfe6e987c633134b5634741c102056a17cfabd7ffffb0"
+        },
+        {
+            "scenario": "run/path-whitespace",
+            "sha256": "e97081de9dcf6181877cf8310824778f3d1e0d6601667d41a9149f63c3e0cb11"
+        },
+        {
+            "scenario": "run/poc-and-fix",
+            "sha256": "129fb14802f5971d2ef14909a807610d79b6dbda08178c89d5390a77421d4a94"
+        },
+        {
+            "scenario": "run/prescan-off",
+            "sha256": "02ca7e3d3e83f9210a81930de8cb1d2ec1af400dc6eee170f0684a75cccb9bad"
+        },
+        {
+            "scenario": "run/profile-balanced",
+            "sha256": "cd74e43065899ceffaf454a0dcf36c2580a07c3b48e7bc5410fff2e441b804c7"
+        },
+        {
+            "scenario": "run/profile-fast",
+            "sha256": "02e89faee7db0d166e0769510edfaf57c876b12bffea77dee78a750b7c1f58da"
+        },
+        {
+            "scenario": "run/profile-thorough",
+            "sha256": "3aa188f11833bc705a4d2f6782339f86bdebd8d2c5ac10f562007c77250ae4b6"
+        },
+        {
+            "scenario": "run/provider-error",
+            "sha256": "c2d7eb1edef1b7d5b27555f26e1e3f5e8d687a825f843fea93750ee60434ee90"
+        },
+        {
+            "scenario": "run/provider-error-fail-on-incomplete",
+            "sha256": "ff4541013959d038c390ff394bcb84867fe6e6d82a8625beac458ed8139dc508"
+        },
+        {
+            "scenario": "run/provider-retried",
+            "sha256": "5b95763ce2b769f4ca713e64861e9b4ff6fb36162292f8863f261bc999ba0cc5"
+        },
+        {
+            "scenario": "run/provider-unauthorized",
+            "sha256": "20a9d495dbe6b9fa316dea3afb7b36c58a38ac6f92a7d82e81eb3ba8deb337e1"
+        },
+        {
+            "scenario": "run/rate-limited",
+            "sha256": "17365821a55a17c9ae0736d775f5822ae50c24373413c9e7e698c65dbdc5d4cb"
+        },
+        {
+            "scenario": "run/reviewer-accepted-spellings",
+            "sha256": "11bd632733a56102eb8f08f1137a0076cfbb3491cd1dddcf7cb944bf38180f46"
+        },
+        {
+            "scenario": "run/reviewer-accepted-spellings-batch",
+            "sha256": "f33f0fab984d35f0af1dfbc2280a92a0c65c5679d12d1748e72aa3aa5a406985"
+        },
+        {
+            "scenario": "run/reviewer-accepted-spellings-fail-on-incomplete",
+            "sha256": "02ea2bba07ddda098d829d52e1b97a9aab6fdce35d4b815dfb19d1ed2b68e38f"
+        },
+        {
+            "scenario": "run/reviewer-batch",
+            "sha256": "9dbd6a71c31eef38281f94eb1cd881b7564f185a3ece7563f0bc4e55f085fb8a"
+        },
+        {
+            "scenario": "run/reviewer-batch-json",
+            "sha256": "6283ec20a9711bc76a67f795a6aed09a3bc31325e06b035cc9a4f455a2d911ca"
+        },
+        {
+            "scenario": "run/reviewer-tools",
+            "sha256": "3f95e0376824de072bd4242228e15e056a77edd4c35604b6b3bebfb476b7e83c"
+        },
+        {
+            "scenario": "run/scan-layout",
+            "sha256": "7015b2f10ebb107baf6934ae0e6c04e8eb114558479cbc88f17e8bc772172768"
+        },
+        {
+            "scenario": "run/scan-layout-formats",
+            "sha256": "95d1f38e7cf59a97f0e8b9e48741d69e7e8fa1cbf26e97920cd11b53eee265bb"
+        },
+        {
+            "scenario": "run/scan-layout-git",
+            "sha256": "81abbda4f38c15dfcfc47f90fef9dc3122130ac3c3be706edb756fbe964ddc52"
+        },
+        {
+            "scenario": "run/scan-layout-included-paths",
+            "sha256": "94934635f2f9bfcae6c993e72dafcf3ab499eb6142b232c79ae536eb4eb0541d"
+        },
+        {
+            "scenario": "run/scan-layout-no-gitignore",
+            "sha256": "2e252233ba744c4f573764d61dcb8641ccec51255dac4945d1b31f347b39b315"
+        },
+        {
+            "scenario": "run/since",
+            "sha256": "3c95cf92d5a377a650e6d6bee6bc3bae303eba28e79b12e0a8ba6a5bcfecc720"
+        },
+        {
+            "scenario": "run/since-tools",
+            "sha256": "768a5a04fab4387f1e3c385577aa232d1edd928724822117eda28f510fff53f6"
+        },
+        {
+            "scenario": "run/sloppy-findings-fail-on-incomplete",
+            "sha256": "19671d6f6c1079a8e949c85ea594cd64c06dc2acec0c2b6f018ba4a349876541"
+        },
+        {
+            "scenario": "run/sloppy-findings-json",
+            "sha256": "7aae8476b2ceb299ba67852bd0046450500205c1dfd8b37a2f6c512966b5aea4"
+        },
+        {
+            "scenario": "run/sloppy-findings-structured",
+            "sha256": "b9a53be5362e545341cd27a34019c6bf1bf122c3af0341f9f553389425f1a257"
+        },
+        {
+            "scenario": "run/split-models",
+            "sha256": "0cd6456cf615e5db45f1f49f402e75bae0329b4f718af8663a9d9fcd195f5f1d"
+        },
+        {
+            "scenario": "run/tools-disabled",
+            "sha256": "589790bf9442bd90d27b35a1312bc493d15077f79b4181653a9e3aae035f9a66"
+        },
+        {
+            "scenario": "standalone/auth-remove",
+            "sha256": "fb34091a44f6df41d7a511f70db0deb4337394e641cb5fb2f3cef27555c435e3"
+        },
+        {
+            "scenario": "standalone/auth-set-non-interactive",
+            "sha256": "221cc445ea53e56c84579783d98f0dc1a2b51793a9bee2e183109451731c1147"
+        },
+        {
+            "scenario": "standalone/auth-status-environment",
+            "sha256": "3eaf6e61ac3a536e6efcc31e7dbb48790874261fe4fa48b1e5f0f66e19d40a3f"
+        },
+        {
+            "scenario": "standalone/auth-status-invalid-name",
+            "sha256": "ee8d0e1bf7f71b0d90f019ab26d93467dcfedd13d28245cc39d51262e817add7"
+        },
+        {
+            "scenario": "standalone/auth-status-other-variable",
+            "sha256": "4cfacf700a143a74396414113aa33a1d137f09101ed0be55b69b3f8584706a51"
+        },
+        {
+            "scenario": "standalone/auth-status-stored",
+            "sha256": "b193b180e1cae360f1e4f590bd4ee00cff74a6781edabcda099b0141068e166c"
+        },
+        {
+            "scenario": "standalone/cache-written-by-release",
+            "sha256": "7ca7bedc8d555b3c43269fac14686e1d8905e0fb2f4d222f4b3da81af2a2c08d"
+        },
+        {
+            "scenario": "standalone/credential-store-readable-by-others",
+            "sha256": "3c765ab41ee5c1e14216baa099e5df10274c87c6a09d9f395c2528bca576550a"
+        },
+        {
+            "scenario": "standalone/credential-store-used",
+            "sha256": "99b3e83c37dab112c2b05d7fdae46cc74b0a30aab247f6643f85360293e0ce79"
+        },
+        {
+            "scenario": "standalone/doc-anthropic-without-bridge",
+            "sha256": "d9b735dae27efb97691ceaec34f512446aaefcc816de3615d99519800a5cfba8"
+        },
+        {
+            "scenario": "standalone/doc-generic-gateway",
+            "sha256": "10fd420d0bf8efa91344fccd5d5f0c592126a2c947218869e4464f40c5dd2de8"
+        },
+        {
+            "scenario": "standalone/dry-run",
+            "sha256": "eee18172d11be8556d82e5e5267f4270ac957a728ff754ace49ea22d64aa7bbb"
+        },
+        {
+            "scenario": "standalone/dry-run-json",
+            "sha256": "1c91873eb933d7e9192fa1b80fc49270f63c27a1d095b108293dea6eec719143"
+        },
+        {
+            "scenario": "standalone/format-console",
+            "sha256": "ed3924dfa08e707a50fc41f15759677fbb78faff4571c2dee9703c18363cdd15"
+        },
+        {
+            "scenario": "standalone/format-executive",
+            "sha256": "60750318a2d9b8a73683f93083c37cfa1ce280ac3e545f01076bf83a8cf9b2e9"
+        },
+        {
+            "scenario": "standalone/format-github",
+            "sha256": "3ca1c6a5b4a5240ebfd17615bedcbd4f52fde663426f14f79c42636f5d509a16"
+        },
+        {
+            "scenario": "standalone/format-github-comment",
+            "sha256": "7a49fcdb1314ca4245e5a241d0d13b04e801027eeff5cf2ce12540cc39447a95"
+        },
+        {
+            "scenario": "standalone/format-html",
+            "sha256": "f16c52264e252170840abe862a78a5cb51f33e4f062dd2928cd98a46f73d8961"
+        },
+        {
+            "scenario": "standalone/format-json",
+            "sha256": "5f320ded4d2b9fe8ee5835411de47ac0064feb85851a528bb291ace7da1db91b"
+        },
+        {
+            "scenario": "standalone/format-junit",
+            "sha256": "ab93b7c470ccfda5972f45d35879c76b41e00a4e792d859ff1c91474834be81b"
+        },
+        {
+            "scenario": "standalone/format-markdown",
+            "sha256": "a3348def877b0c641810013b6d0782fbeae117af613a040fdfe908686120a201"
+        },
+        {
+            "scenario": "standalone/format-sarif",
+            "sha256": "c45d018f63a3d5384df4431b581a63e98221ebb5be81f54348ff193b8ede3271"
+        },
+        {
+            "scenario": "standalone/generate-baseline-and-use",
+            "sha256": "b49315615d33778c445bdb8b5a8760ee92da8c213dd11e695e041a85a7da5439"
+        },
+        {
+            "scenario": "standalone/help-audit",
+            "sha256": "d55464c3ca65bd2f12f8faf1e14becdd196853a1a586c4a9a1066132a5919e21"
+        },
+        {
+            "scenario": "standalone/help-init",
+            "sha256": "e1d0caf8e8e13175d138b18523626f0da8bff381f575819a20fa8623d73830dc"
+        },
+        {
+            "scenario": "standalone/init-anthropic-defaults",
+            "sha256": "a1cdcfc774a9ff4294e0092448c529b33d9d2f6abd5a05f3fc91dba566c6aefa"
+        },
+        {
+            "scenario": "standalone/init-base-url-refused",
+            "sha256": "5c47ee796197b88a5f317d0577a8e3c0d7330660ffa02fd747b866c7c09fe172"
+        },
+        {
+            "scenario": "standalone/init-existing-confirmed",
+            "sha256": "fe4edfae58c80ea8e822afe9d4372885327bffb1abb0f369071d785c368c3736"
+        },
+        {
+            "scenario": "standalone/init-existing-not-forced",
+            "sha256": "810bb6479cfe1a1db22efda5c8da1ad7974d4dbde3011931f29d2d913b6eb2e8"
+        },
+        {
+            "scenario": "standalone/init-force",
+            "sha256": "4fd644c563f3f6b8bb34a8a7e903406e9d20d06a75d2865b83d4b0b48a1d9e6c"
+        },
+        {
+            "scenario": "standalone/init-force-same-provider",
+            "sha256": "808f22c9b5075d3648012f027357b9d6e50c146b236b939f5b77b2f04f237d94"
+        },
+        {
+            "scenario": "standalone/init-generic",
+            "sha256": "ec7399139aa43d8112140cfe36f46cfb0429152a1d0a198e06bd5698fd644070"
+        },
+        {
+            "scenario": "standalone/init-generic-no-api-key",
+            "sha256": "bc523ac080b6ee9065fcd7282d8f14bf5a32cc53dfcaa24d16bd8c5b131556ba"
+        },
+        {
+            "scenario": "standalone/init-ollama",
+            "sha256": "09cdd2db6cfd0ec3ed5fe49d98b332c757c0570ebd574da372b97fa32a192042"
+        },
+        {
+            "scenario": "standalone/init-openai",
+            "sha256": "e5a0937aa3c9eed67c8469556b9b6a522987650fbe35210a7a8f27a75c860fa4"
+        },
+        {
+            "scenario": "standalone/init-then-audit",
+            "sha256": "73bce246266cf207383af9844e5c69fe13fdeaaef063778dc3168a39234b9c57"
+        },
+        {
+            "scenario": "standalone/init-unknown-provider",
+            "sha256": "065bdde992a35541e895cb2c9ba51e48a756a068b6bff2db3fe81b8b92909f2f"
+        },
+        {
+            "scenario": "standalone/list",
+            "sha256": "88060981e860b16a70d8d667a2df37817000c10d8a77d6f77a42ba53431f8507"
+        },
+        {
+            "scenario": "standalone/output-dev-null",
+            "sha256": "3c4f4749ea95ead284270a11cb369d7997e2d9546548a45e19d3a026f19bdfa8"
+        },
+        {
+            "scenario": "standalone/output-file",
+            "sha256": "7af4f221560e56dd47b412a507f6898ed670de2d111b7a4cbd06868d13c3baba"
+        },
+        {
+            "scenario": "standalone/path",
+            "sha256": "13cea10f4a24aed4f456385d47e9a15adddc37e093db4d7e9212ba26fac6c063"
+        },
+        {
+            "scenario": "standalone/project-config-budget-loosened",
+            "sha256": "e0c8df7a6104dbaed38b099535ad1455adc35083af318b80de133d2318fc7cd0"
+        },
+        {
+            "scenario": "standalone/project-config-budget-tightened",
+            "sha256": "ba4f165b0d4900c1570bf0f4294d21a04339d2aba5b1b565d054be464fe63432"
+        },
+        {
+            "scenario": "standalone/project-config-cache",
+            "sha256": "437604c1ee47fbc3df15c8b7d647652e3ef22d93afb6245598c7b72c3e116e66"
+        },
+        {
+            "scenario": "standalone/project-config-custom-risk-patterns",
+            "sha256": "f0388766df424731a9329adafb8d3775ab0f3da16dbc485bafbbe53dd8a23d99"
+        },
+        {
+            "scenario": "standalone/project-config-custom-skills",
+            "sha256": "2680cd4128140fbb04652d323a7af399b4f6d79216cca6e934aeb3b5f8a49d99"
+        },
+        {
+            "scenario": "standalone/project-config-env-placeholder",
+            "sha256": "efeca1bfc93a616625266094f9aea1cc5587ee3ae283a1b102d345f5edf0ce0e"
+        },
+        {
+            "scenario": "standalone/project-config-hyphenated-keys",
+            "sha256": "00f9af2b749f86e5d38abc6e4199357b69d9d9facf573ed67407602b30eac5e4"
+        },
+        {
+            "scenario": "standalone/project-config-import-sarif",
+            "sha256": "e3cf88df44fa8b4f371d38611b97279e7d07f9822a71fe6848a81baf3e2120a1"
+        },
+        {
+            "scenario": "standalone/project-config-malformed",
+            "sha256": "3a93e90539135f690e0dc4e0838558d86f5b47bab9ec98db2d423788bdf94966"
+        },
+        {
+            "scenario": "standalone/project-config-not-a-map",
+            "sha256": "2ea02c9d0e0ef49cf056a25260d6134df2300c2cb3bef0da254a9d46fab16d68"
+        },
+        {
+            "scenario": "standalone/project-config-parameter-reference",
+            "sha256": "b7241c37fcc2258630f40c69f8480577d297f6026925a0bda381a19361ba021c"
+        },
+        {
+            "scenario": "standalone/project-config-platform",
+            "sha256": "c1f3bcb0e94c33df110aeb0bd1f9fac1b4e82f65a220f31a5fb886350ec8b68b"
+        },
+        {
+            "scenario": "standalone/project-config-privacy",
+            "sha256": "b783b07dbf3f59d66b6362dbf7ca7c9ef00fc3e32ec6dd52f6ddaa41ea91f247"
+        },
+        {
+            "scenario": "standalone/project-config-provider",
+            "sha256": "e7e726686771d3cbcc60dfb9a01ec8af72f2e958f27da606f83ea69578e470f3"
+        },
+        {
+            "scenario": "standalone/project-config-secret-scrubbing",
+            "sha256": "af6b34564699968dfc8f7df4b9b8b402fe19368117b5dc05437d4d5325d26087"
+        },
+        {
+            "scenario": "standalone/report-commands",
+            "sha256": "d97e76a7488e53c6540a8f0a63f2b3d253c70ce36b3ec10844943cdc058c4092"
+        },
+        {
+            "scenario": "standalone/run-alias-audit-run",
+            "sha256": "9eca2feef65ae699f1a7c6b25cdcb120af392e8cb8720e85f2e8ac110b7876ac"
+        },
+        {
+            "scenario": "standalone/run-inside-project",
+            "sha256": "f528700477389e33b00b5782c2a845f41dca8dbdc87ca51423972abca3fab95c"
+        },
+        {
+            "scenario": "standalone/show-scanned",
+            "sha256": "22e7afa3cb63567bfdaa6716a3f26322c2f36a3742b0b7b1146ff8c0cf9f9743"
+        },
+        {
+            "scenario": "standalone/since",
+            "sha256": "7ecb7c335dc11fbc93d0a179ed9cb8083a550ccde294385e896e31a1b647237c"
+        },
+        {
+            "scenario": "standalone/stack-flag-over-working-directory",
+            "sha256": "783938f6e6f1e3ffd0c5664b0324fb0faf3a6252b73bd1bdf7d2c814bebef22e"
+        },
+        {
+            "scenario": "standalone/stack-inside-project",
+            "sha256": "a1d52c293816f51a66c4a3207f1b22f90f6180e509b490cce63c0a09428f54ad"
+        },
+        {
+            "scenario": "standalone/stack-project-directory",
+            "sha256": "5d5b0a9ac996957ec4668301e9db6a7cca5ea07255d4907289c2f02a5388691b"
+        },
+        {
+            "scenario": "standalone/stack-user-config-gate",
+            "sha256": "bed38f2461cbc797b3841d1b22b37f142120a46bdd8ba17662597e4ce4948ae4"
+        },
+        {
+            "scenario": "standalone/stack-user-config-only",
+            "sha256": "47fe7d757aa8c2890320d4854776a5a82d3b245b3350dd4f87026a6fd2e38553"
+        },
+        {
+            "scenario": "standalone/stack-working-directory",
+            "sha256": "6e72e3759de6376eb63799f9e570f2a830af32b57ad799fa08184d8efcadb779"
+        },
+        {
+            "scenario": "standalone/stack-working-directory-and-project",
+            "sha256": "83e2ee931d5150a7263553e3bc0c20d9fa099fe69b607eea690b1302dea78e90"
+        },
+        {
+            "scenario": "standalone/stack-working-directory-model",
+            "sha256": "8ec9dcb088e34da32c588c753046be3529603c1e398bc12a26b0d6b1be8c79f4"
+        },
+        {
+            "scenario": "standalone/stack-working-directory-profile",
+            "sha256": "c96430d7fc749370065f333c59ad8c9ab529a17ad38024715384f4318de78720"
+        },
+        {
+            "scenario": "standalone/stack-working-directory-scan-paths",
+            "sha256": "1d4d1b3a644ee46b3eeb68c6a9fbd605fe0b4c37c5832bf54ee84add62af8bd5"
+        },
+        {
+            "scenario": "standalone/user-config-full",
+            "sha256": "932d22f19f3c9f67a69e1e1b661e19c227dfae1c325b0c590b900802a8c9f1c2"
+        },
+        {
+            "scenario": "standalone/user-config-http-timeout",
+            "sha256": "dd67dd69f6d32356cc66c10b4f5b3ce063074122de9cf4371ba22801aa410712"
+        },
+        {
+            "scenario": "standalone/user-config-hyphenated-keys",
+            "sha256": "f61ea1e2ed6208b3dedb0ce05f156938be7e619a19cf5b3c57bffcc7adeb334d"
+        },
+        {
+            "scenario": "standalone/user-config-malformed",
+            "sha256": "eb450ee8f87f8c2faf02c5713d50e5fc6644455aff5305433eff03169f0710cb"
+        },
+        {
+            "scenario": "standalone/user-config-missing",
+            "sha256": "98029518f0636127a1d9984a463f782ae5286dbfdeb6392c17afc05cfc15cff2"
+        },
+        {
+            "scenario": "standalone/user-config-missing-api-key",
+            "sha256": "1be6308de397cd2a2eb6be740b5c5013ced00c26be79ea024fb1c512298d2a86"
+        },
+        {
+            "scenario": "standalone/user-config-offline-only-remote",
+            "sha256": "1f5c6014c0ef1ae2c90fc30d906f128ea45fb7f22a91af3d7a36b5c37c18882e"
+        },
+        {
+            "scenario": "standalone/user-config-provider-selector",
+            "sha256": "99d2a40c2145029106f1bc7dae87aab680d1667561ad040bc1c013d13f3f0df5"
+        },
+        {
+            "scenario": "standalone/user-config-unknown-key",
+            "sha256": "c8684e69e5af5f229ee54791ed2c73b151da801f34c07b4ba8f9594ba9f2633f"
+        },
+        {
+            "scenario": "standalone/user-config-unknown-provider",
+            "sha256": "a3a8c47248dc033dcfb1b4862dd3d15ca4c7127850fd34da025c3e4141888dba"
+        }
+    ],
+    "unrecorded": [],
+    "seal": "70470e55b0b472ee8c9bed3ecc7653ce0b5b5ff2dd0192aa4712e18e731a5d70"
+}
