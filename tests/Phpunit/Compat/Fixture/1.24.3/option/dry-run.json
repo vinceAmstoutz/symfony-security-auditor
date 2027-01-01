@@ -1,0 +1,48 @@
+{
+    "scenario": "option/dry-run",
+    "artifacts": [],
+    "result": {
+        "runs": [
+            {
+                "command": "audit:run <project-path>='{project}' --dry-run=true",
+                "exit": 0,
+                "stdout": {
+                    "lines": [
+                        "",
+                        " SECURITY AUDITOR",
+                        " Symfony - multi-agent LLM audit",
+                        " https://github.com/vinceAmstoutz/symfony-security-auditor",
+                        "",
+                        " Project: <WORKSPACE>/project",
+                        "",
+                        "",
+                        "Estimating audit cost (dry run)...",
+                        "----------------------------------",
+                        "",
+                        " * Model : gpt-4o",
+                        " * Tokens: 415,986 in / 62,399 out (total: 478,385)",
+                        " * Cost  : $1.6640 (estimate)",
+                        " *   attacker (gpt-4o): $1.6632 — 415,797 in / 62,370 out",
+                        " *   reviewer (gpt-4o): $0.0008 — 189 in / 29 out",
+                        "",
+                        " // No LLM call was made. The reviewer figure assumes ~0% of the attacker input. Prompt-cache discounts or warm caches",
+                        " // usually make a real run cheaper.",
+                        "",
+                        "  Dry run complete.",
+                        "",
+                        " // Tip: run with --show-scanned to list the 7 file(s) that would be audited."
+                    ]
+                },
+                "stderr": {
+                    "lines": [
+                        ""
+                    ]
+                }
+            }
+        ],
+        "files": [],
+        "llm": {
+            "lines": []
+        }
+    }
+}

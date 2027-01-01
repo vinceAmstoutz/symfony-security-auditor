@@ -1,0 +1,46 @@
+{
+    "scenario": "standalone/auth-status-environment",
+    "artifacts": [],
+    "result": {
+        "runs": [
+            {
+                "command": "auth:status",
+                "exit": 0,
+                "stdout": {
+                    "lines": [
+                        " ---------- -----------------------------------------------",
+                        "  Provider   Your OpenAI-compatible gateway",
+                        "  Model      gpt-4o",
+                        "  Billing    per call, to the API key COMPAT_API_KEY holds",
+                        " ---------- -----------------------------------------------",
+                        "",
+                        " ----------------- --------------------------------------------------------------------------------------------------------",
+                        "  Variable          COMPAT_API_KEY",
+                        "  Source            the environment",
+                        "  Key               compat…6789",
+                        "  Fingerprint       SHA256:876f2b5044e5b44d",
+                        "  Credential file   <WORKSPACE>/home/config/symfony-security-auditor/credentials.json",
+                        " ----------------- --------------------------------------------------------------------------------------------------------",
+                        "",
+                        " Run \"auth:test\" to check that this key works. It sends one short test request, which a paid API bills, usually well under a cent.",
+                        "",
+                        " ! [NOTE] A key is also stored on this machine, but the exported COMPAT_API_KEY wins. Unset it to go back to the stored",
+                        " !        one."
+                    ]
+                },
+                "stderr": {
+                    "lines": [
+                        "",
+                        " SECURITY AUDITOR",
+                        " Symfony - multi-agent LLM audit",
+                        " https://github.com/vinceAmstoutz/symfony-security-auditor"
+                    ]
+                }
+            }
+        ],
+        "files": [],
+        "llm": {
+            "lines": []
+        }
+    }
+}

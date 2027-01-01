@@ -1,0 +1,60 @@
+{
+    "scenario": "standalone/init-generic-no-api-key",
+    "artifacts": [],
+    "result": {
+        "runs": [
+            {
+                "command": "init --provider='generic.local' --model='gpt-4o' --base-url='http://127.0.0.1:9' --no-api-key=true",
+                "exit": 0,
+                "stdout": {
+                    "lines": [
+                        " Installing support for your OpenAI-compatible gateway — this can take a minute…",
+                        "",
+                        " [OK] Configuration written to",
+                        "      <WORKSPACE>/home/config/symfony-security-auditor/config.yaml.",
+                        "",
+                        " ---------- ---------------",
+                        "  Provider   generic.local",
+                        "  Model      gpt-4o",
+                        " ---------- ---------------"
+                    ]
+                },
+                "stderr": {
+                    "lines": [
+                        "",
+                        " SECURITY AUDITOR",
+                        " Symfony - multi-agent LLM audit",
+                        " https://github.com/vinceAmstoutz/symfony-security-auditor"
+                    ]
+                }
+            }
+        ],
+        "files": {
+            "home/config/symfony-security-auditor/config.yaml": {
+                "lines": [
+                    "provider: generic.local",
+                    "platform:",
+                    "    generic: { local: { base_url: 'http://127.0.0.1:9' } }",
+                    "model: gpt-4o",
+                    "audit:",
+                    "    report_static_findings: true"
+                ]
+            },
+            "home/data/symfony-security-auditor/composer.json": {
+                "json": {
+                    "config": {
+                        "platform": {
+                            "php": "<PHP-VERSION>"
+                        }
+                    },
+                    "require": {
+                        "symfony/ai-platform": "<PACKAGE-VERSION>"
+                    }
+                }
+            }
+        },
+        "llm": {
+            "lines": []
+        }
+    }
+}

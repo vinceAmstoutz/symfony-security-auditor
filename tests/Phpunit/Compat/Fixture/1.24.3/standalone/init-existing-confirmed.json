@@ -1,0 +1,75 @@
+{
+    "scenario": "standalone/init-existing-confirmed",
+    "artifacts": [],
+    "result": {
+        "runs": [
+            {
+                "command": "init --provider='openai' --model='gpt-4o'",
+                "exit": 0,
+                "stdout": {
+                    "lines": [
+                        "",
+                        " A configuration already exists at <WORKSPACE>/home/config/symfony-security-auditor/config.yaml. Overwrite it? (yes/no) [no]:",
+                        " >",
+                        " Installing support for OpenAI (GPT) — this can take a minute…",
+                        "",
+                        " [OK] Configuration written to",
+                        "      <WORKSPACE>/home/config/symfony-security-auditor/config.yaml.",
+                        "",
+                        " ------------------ ----------------",
+                        "  Provider           openai",
+                        "  Model              gpt-4o",
+                        "  API key variable   OPENAI_API_KEY",
+                        " ------------------ ----------------",
+                        "",
+                        " Paste the API key for OPENAI_API_KEY to store it on this machine, or press Enter to skip (input stays hidden):",
+                        " >",
+                        "",
+                        " ! [NOTE] No key stored. Export OPENAI_API_KEY before auditing, or run \"auth:set\" at any time to store it. Keeping the",
+                        " !        key out of your shell history: docs/configuration.md#providing-the-api-key",
+                        "",
+                        " Send one short test request to check that the provider answers? A paid API bills it, usually well under a cent; a subscription counts it against its usage; a local model costs nothing (yes/no) [no]:",
+                        " >",
+                        "",
+                        " ! [NOTE] Run \"doctor --check-connection\" to test it later."
+                    ]
+                },
+                "stderr": {
+                    "lines": [
+                        "",
+                        " SECURITY AUDITOR",
+                        " Symfony - multi-agent LLM audit",
+                        " https://github.com/vinceAmstoutz/symfony-security-auditor"
+                    ]
+                }
+            }
+        ],
+        "files": {
+            "home/config/symfony-security-auditor/config.yaml": {
+                "lines": [
+                    "provider: openai",
+                    "platform:",
+                    "    openai: { api_key: '%env(OPENAI_API_KEY)%' }",
+                    "model: gpt-4o",
+                    "audit:",
+                    "    report_static_findings: true"
+                ]
+            },
+            "home/data/symfony-security-auditor/composer.json": {
+                "json": {
+                    "config": {
+                        "platform": {
+                            "php": "<PHP-VERSION>"
+                        }
+                    },
+                    "require": {
+                        "symfony/ai-platform": "<PACKAGE-VERSION>"
+                    }
+                }
+            }
+        },
+        "llm": {
+            "lines": []
+        }
+    }
+}

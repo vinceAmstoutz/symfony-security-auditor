@@ -1,0 +1,66 @@
+{
+    "scenario": "option/show-scanned-dry-run",
+    "artifacts": [],
+    "result": {
+        "runs": [
+            {
+                "command": "audit:run <project-path>='{project}' --show-scanned=true --dry-run=true",
+                "exit": 0,
+                "stdout": {
+                    "lines": [
+                        "",
+                        " SECURITY AUDITOR",
+                        " Symfony - multi-agent LLM audit",
+                        " https://github.com/vinceAmstoutz/symfony-security-auditor",
+                        "",
+                        " Project: <WORKSPACE>/project",
+                        "",
+                        "",
+                        "Scanned files (7)",
+                        "-----------------",
+                        "",
+                        " config (1)",
+                        " * config/packages/security.yaml",
+                        "",
+                        " controller (4)",
+                        " * src/Controller/AdminController.php",
+                        " * src/Controller/ApiController.php",
+                        " * src/Controller/LowConfController.php",
+                        " * src/Controller/UserController.php",
+                        "",
+                        " template (1)",
+                        " * templates/base.html.twig",
+                        "",
+                        " php · uncategorized (1)",
+                        " * src/Service/Clean.php",
+                        "",
+                        "  7 file(s) in scope.",
+                        "",
+                        "Estimating audit cost (dry run)...",
+                        "----------------------------------",
+                        "",
+                        " * Model : gpt-4o",
+                        " * Tokens: 415,986 in / 62,399 out (total: 478,385)",
+                        " * Cost  : $1.6640 (estimate)",
+                        " *   attacker (gpt-4o): $1.6632 — 415,797 in / 62,370 out",
+                        " *   reviewer (gpt-4o): $0.0008 — 189 in / 29 out",
+                        "",
+                        " // No LLM call was made. The reviewer figure assumes ~0% of the attacker input. Prompt-cache discounts or warm caches",
+                        " // usually make a real run cheaper.",
+                        "",
+                        "  Dry run complete."
+                    ]
+                },
+                "stderr": {
+                    "lines": [
+                        ""
+                    ]
+                }
+            }
+        ],
+        "files": [],
+        "llm": {
+            "lines": []
+        }
+    }
+}
