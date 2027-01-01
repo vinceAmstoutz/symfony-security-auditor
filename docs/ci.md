@@ -94,7 +94,7 @@ All major providers offer budget alerts or hard caps. Set one before enabling sc
 | External storage (S3, GCS + IAM) | **Safe** | Access controlled by your cloud IAM policy |
 | Notification only (Slack, email) | **Safe** | No persistent file stored |
 
-**The log of the run is public too**, whichever method you pick. On GitHub Actions, an audit that saves its report to a file keeps its findings out of the log, which shows only the progress, the number of findings and the errors. Up to 1.24.2 or on any other CI, the log lists each finding with its type, file and line: add `--quiet` to the audit (`extra-args: --quiet` with the GitHub Action), which also hides the errors.
+**The log of the run is public too**, whichever method you pick. On GitHub Actions, an audit that saves its report to a file keeps its findings out of the log, which shows only the progress, the number of findings and the errors. Up to 1.24.2 or on any other CI, the log lists each finding with its type, file and line: add `--quiet` to the audit (`extra-args: --quiet` with the GitHub Action), which also hides the errors. In a Symfony application, the messages your own logger prints are not filtered: with Monolog's console handler, a warning can name a suspected finding and its file, so add `--quiet` there too.
 
 ### Option 1: GitHub Code Scanning (recommended for GitHub)
 
@@ -163,7 +163,7 @@ jobs:
           fetch-depth: 0 # full history so `since` can diff against the base branch
 
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -189,7 +189,7 @@ Outputs: `exit-code`, `report-path`, `badge-path`, `comment-url`, `complete` (_s
 ```yaml
       - name: Symfony Security Audit
         id: audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -205,7 +205,7 @@ Outputs: `exit-code`, `report-path`, `badge-path`, `comment-url`, `complete` (_s
 
 ```yaml
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -229,7 +229,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
           ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
@@ -395,7 +395,7 @@ permissions:
 # …
 
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # required by comment-pr
@@ -421,7 +421,7 @@ It needs a JSON report to read the grade from (`format: json` plus a non-empty `
 
 ```yaml
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:

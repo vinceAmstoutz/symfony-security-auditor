@@ -6,20 +6,22 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 ## [Unreleased]
 
+## [1.24.3] — 2026-12-31 — Ballast
+
 ### Bugfixes 🐛
 
-- On GitHub Actions, an audit that saves its report to a file no longer lists each finding with its type, file and line in the log of the run, which anyone can read on a public repository. The log keeps the progress, the number of findings and the errors
-- With an OpenAI or a Gemini API key, `init` and the newer-model notice offer only the models the provider's bridge runs. By default `init` no longer writes `gpt-6.1-sol-healthcare` or `gemini-helium`, on which every audit failed
-- With an Anthropic API key, `init` and the newer-model notice offer only the Claude models the Anthropic bridge runs. They no longer offer `claude-fable-5-2`, `claude-opus-5-6` or `claude-sonnet-5-6`, on which every audit failed. `init` suggests `claude-opus-5-5` again
-- A class that implements `CoverageRecorderInterface` with its one method, `recordCoverage()`, loads again instead of failing on the four methods 1.13.0 added to this covered extension point. One written since then also implements `RecoverableFindingRecorderInterface` (`@internal`, outside the BC promise), without which its `#[Override]` on those four fails and it no longer receives the findings they carry ([#839](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/839))
-- An audit on a Claude subscription (`claudecode`) no longer leaves the audited code in the session files of Claude Code, which needs version 2.0.63 or later. To remove what earlier audits left, delete the folders of `~/.claude/projects` whose name contains `symfony-security-auditor-cli-` ([#842](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/842))
-- An audit on a Claude or ChatGPT subscription (`claudecode`, `codex`) no longer puts the audited code in the logs and in its error message when the CLI times out or cannot start
-- The GitHub Action runs the audit when the file its `output` input names does not exist yet, instead of failing with exit code `2` before the audit starts
-- The GitHub Action leaves `findings-count`, `highest-severity`, `grade` and `complete` empty when the audit wrote no report, instead of reading them from an earlier or committed file at `output`
+- On GitHub Actions, an audit that saves its report to a file no longer lists each finding with its type, file and line in the log of the run, which anyone can read on a public repository. The log keeps the progress, the number of findings and the errors ([#847](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/847))
+- With an OpenAI or a Gemini API key, `init` and the newer-model notice offer only the models the provider's bridge runs. By default `init` no longer writes `gpt-6.1-sol-healthcare` or `gemini-helium`, on which every audit failed ([#848](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/848))
+- With an Anthropic API key, `init` and the newer-model notice offer only the Claude models the Anthropic bridge runs. They no longer offer `claude-fable-5-2`, `claude-opus-5-6` or `claude-sonnet-5-6`, on which every audit failed. `init` suggests `claude-opus-5-5` again ([#846](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/846))
+- A class that implements `CoverageRecorderInterface` with its one method, `recordCoverage()`, loads again instead of failing on the four methods 1.13.0 added to this covered extension point. One written since then also implements `RecoverableFindingRecorderInterface` (`@internal`, outside the BC promise): without it, `#[Override]` on those four fails and their findings no longer arrive ([#839](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/839))
+- An audit on a Claude subscription (`claudecode`) no longer leaves the audited code in the session files of Claude Code. This needs version 2.0.63 or later: with an older `claude` the audit now fails, so update it first. To remove what earlier audits left, delete the folders of `~/.claude/projects` whose name contains `symfony-security-auditor-cli-` ([#842](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/842))
+- An audit on a Claude or ChatGPT subscription (`claudecode`, `codex`) no longer puts the audited code in the logs and in its error message when the CLI times out or cannot start. A call that timed out is always retried after the usual short wait: words of the prompt no longer lengthen the wait or prevent the retry ([#849](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/849), [#853](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/853))
+- The GitHub Action runs the audit when its `output` input is empty or names a file that does not exist yet, instead of failing with exit code `2` before the audit starts ([#844](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/844))
+- The GitHub Action leaves `findings-count`, `highest-severity`, `grade` and `complete` empty when the audit wrote no report, instead of reading them from an earlier or committed file at `output` ([#850](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/850))
 
 ### Performance Improvements 🚀
 
-- Code slicing (`audit.code_slicing.enabled`, on under the `fast` profile) is about three times faster on a code base where some lines hold accents or other non-ASCII characters, with the same slices except that a line where a combining mark, an emoji modifier or a zero-width joiner directly follows a security keyword is now kept ([#836](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/836))
+- Code slicing (`audit.code_slicing.enabled`, on under the `fast` profile) is two to three times faster on files with accents or other non-ASCII text. Two kinds of line change: one where a combining mark, an emoji modifier or a zero-width joiner follows a security keyword is now kept and one with a zero-width space inside a keyword is left out ([#836](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/836), [#851](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/851))
 
 ## [1.24.2] — 2026-12-26 — Suffix
 
@@ -1080,6 +1082,7 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 - The secret scrubber no longer relies on a temporary error handler around its regular expressions ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 - The bundle is meant to be registered in the `dev` and `test` environments only ([#9](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/9))
 
+[1.24.3]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.3
 [1.24.2]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.2
 [1.24.1]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.1
 [1.24.0]: https://github.com/vinceAmstoutz/symfony-security-auditor/releases/tag/1.24.0
