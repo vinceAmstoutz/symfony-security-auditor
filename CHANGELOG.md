@@ -23,6 +23,10 @@ This project adheres to [Semantic Versioning 2.0.0](https://semver.org). See [`d
 
 - Code slicing (`audit.code_slicing.enabled`, on under the `fast` profile) is two to three times faster on files with accents or other non-ASCII text. Two kinds of line change: one where a combining mark, an emoji modifier or a zero-width joiner follows a security keyword is now kept and one with a zero-width space inside a keyword is left out ([#836](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/836), [#851](https://github.com/vinceAmstoutz/symfony-security-auditor/pull/851))
 
+### Core 🧱
+
+- The project structure in `CLAUDE.md` lists the `Budget/`, `Exception/` and `Telemetry/` directories under `Application/` and `Ollama/` under `Infrastructure/`
+
 ## [1.24.2] — 2026-12-26 — Suffix
 
 ### Bugfixes 🐛
