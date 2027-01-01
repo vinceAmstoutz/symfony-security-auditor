@@ -21,6 +21,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevN
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricingProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModel;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\PricedModel;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\RunnableModelsInterface;
 
 final class ModelsDevNewerModelFinderTest extends TestCase
 {
@@ -61,11 +62,11 @@ final class ModelsDevNewerModelFinderTest extends TestCase
 
     public function test_it_suggests_no_newer_claude_model_the_anthropic_bridge_does_not_run(): void
     {
-        self::assertNull($this->finder('models-ahead-of-the-bridge.json')->newerModel('anthropic', 'claude-opus-5-5'));
+        self::assertNull($this->finder('models-ahead-of-the-bridge.json', new BridgeModels())->newerModel('anthropic', 'claude-opus-5-5'));
     }
 
-    private function finder(string $catalog = 'newer-models.json'): ModelsDevNewerModelFinder
+    private function finder(string $catalog = 'newer-models.json', ?RunnableModelsInterface $runnableModels = null): ModelsDevNewerModelFinder
     {
-        return new ModelsDevNewerModelFinder(new ModelsDevPricingProvider(new NullLogger(), __DIR__.'/Fixture/'.$catalog), new BridgeModels());
+        return new ModelsDevNewerModelFinder(new ModelsDevPricingProvider(new NullLogger(), __DIR__.'/Fixture/'.$catalog), $runnableModels);
     }
 }
