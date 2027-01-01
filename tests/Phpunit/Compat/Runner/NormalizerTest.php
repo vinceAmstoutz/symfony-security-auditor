@@ -32,7 +32,7 @@ final class NormalizerTest extends TestCase
         $this->workspace->remove();
     }
 
-    public function test_the_discard_device_reads_the_same_whether_or_not_it_is_in_the_workspace(): void
+    public function test_the_discard_device_is_normalized_to_a_placeholder(): void
     {
         $line = \sprintf('Report saved to %s', $this->workspace->nullDevice());
 
