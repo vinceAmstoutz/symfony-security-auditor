@@ -34,7 +34,6 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\ComposerPha
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\EmbeddedComposer;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Bridge\SelfInvocation;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AuditedProjectConfig;
-use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CliAgentPlatforms;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingEnvironmentVariableException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\MissingPlatformException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\Exception\NonLocalPlatformEndpointException;
@@ -47,6 +46,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandaloneP
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\StandalonePlatformConfigResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\XdgConfigPathResolver;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\CliAgentPlatform;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\CliAgentPlatformFactory;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Exception\UnobtainableIdentityTokenException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelNotice;
 use VinceAmstoutz\SymfonySecurityAuditor\Command\AuditCommand;
@@ -983,7 +983,7 @@ final class StandaloneContainerFactoryTest extends TestCase
     }
 
     /**
-     * @param key-of<CliAgentPlatforms::FACTORIES> $cliAgent
+     * @param key-of<CliAgentPlatformFactory::BRIDGE_FACTORIES> $cliAgent
      *
      * @throws AmbiguousPlatformException
      * @throws MissingBundleExtensionException
@@ -1004,7 +1004,7 @@ final class StandaloneContainerFactoryTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{key-of<CliAgentPlatforms::FACTORIES>, string}>
+     * @return iterable<string, array{key-of<CliAgentPlatformFactory::BRIDGE_FACTORIES>, string}>
      */
     public static function cliAgentBridges(): iterable
     {

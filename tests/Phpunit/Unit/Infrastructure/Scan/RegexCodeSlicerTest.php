@@ -16,6 +16,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\Scan;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Exception\InvalidProjectFileException;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\ProjectFile;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Scan\RegexCodeSlicer;
@@ -161,7 +162,7 @@ final class RegexCodeSlicerTest extends TestCase
     public static function structuralLineCases(): iterable
     {
         yield 'namespace' => ['namespace App\\Controller;'];
-        yield 'use' => ['use Symfony\\Component\\HttpFoundation\\Request;'];
+        yield 'use' => [\sprintf('use %s;', Request::class)];
         yield 'attribute' => ["#[Route('/users')]"];
         yield 'class declaration' => ['class UserController'];
         yield 'final class declaration' => ['final class WidgetController'];
@@ -212,6 +213,8 @@ final class RegexCodeSlicerTest extends TestCase
         yield 'a declaration indented with no-break spaces' => ["\u{A0}\u{A0}public function show(): void", true];
         yield 'an opening tag after a byte-order mark' => ["\u{FEFF}<?php", true];
         yield 'a sink call followed by an accented comment' => ['        $hash = md5($input); // empreinte calculée', true];
+        yield 'a sink call whose opening parenthesis carries a combining mark' => ["        \$hash = md5(\u{0301}\$input);", true];
+        yield 'a security keyword whose last letter a combining mark composes with' => ["        {{ body|raw\u{0301} }}", true];
         yield 'an assignment of accented text' => ["        \$label = 'Café';", false];
     }
 

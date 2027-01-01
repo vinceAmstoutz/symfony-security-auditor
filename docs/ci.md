@@ -94,6 +94,8 @@ All major providers offer budget alerts or hard caps. Set one before enabling sc
 | External storage (S3, GCS + IAM) | **Safe** | Access controlled by your cloud IAM policy |
 | Notification only (Slack, email) | **Safe** | No persistent file stored |
 
+**The log of the run is public too**, whichever method you pick. On GitHub Actions, an audit that saves its report to a file keeps its findings out of the log, which shows only the progress, the number of findings and the errors. Up to 1.24.2 or on any other CI, the log lists each finding with its type, file and line: add `--quiet` to the audit (`extra-args: --quiet` with the GitHub Action), which also hides the errors. In a Symfony application, the messages your own logger prints are not filtered: with Monolog's console handler, a warning can name a suspected finding and its file, so add `--quiet` there too.
+
 ### Option 1: GitHub Code Scanning (recommended for GitHub)
 
 SARIF upload to Code Scanning is restricted to collaborators even on public repositories. The workflow shown below already uses this approach: prefer it over raw artifact uploads.
@@ -161,7 +163,7 @@ jobs:
           fetch-depth: 0 # full history so `since` can diff against the base branch
 
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -182,12 +184,12 @@ On a monorepo whose project lives in a sub-folder (`project-path: backend`, or `
 
 Keep `output`, `baseline` and `generate-baseline` inside `working-directory`, or give an absolute path outside the checkout such as `${{ runner.temp }}/report.sarif`. A report or baseline write refuses a symlink on any directory between the working directory and the file, as well as on any directory between the audited project's root and the file, but trusts every directory above both: with a sub-directory `working-directory`, a path climbing out of it (`../build/reports/report.sarif`) passes through directories the checked-out repository controls, where a committed symlink could redirect the write.
 
-Outputs: `exit-code`, `report-path`, `badge-path`, `comment-url`, `complete` (_since 1.21_; `true` or `false` when `format` is `json` or `sarif` and the report went to a file) and, only when `format: json`, `findings-count`, `highest-severity` (the report's aggregate `risk_level`, in capitals as the JSON writes it: `SAFE`, `LOW`, `MEDIUM`, `HIGH` or `CRITICAL`, where `fail-on` takes them in lowercase) and `grade` (its `A`-`F` letter). When `complete` is `false`, those three cover only the files the run analyzed, so read them together with `complete`. _Since 1.22_, a run whose scan found no file to audit (it exits `1`, having no verdict) sets `highest-severity` to `UNKNOWN`, leaves `grade` empty and sets `complete` to `false`, as SARIF already did, instead of `SAFE`, `A` and `true`; a `--since` run whose diff left nothing changed keeps its grade. A run that could not fully analyze every file yet exited `0` raises a warning annotation naming `fail-on-incomplete` when `format` is `json` or `sarif` and the report went to a file (the cases where `complete` is populated); set `fail-on-incomplete` to fail the job instead. A run that exited `1` or `2` already fails the job. One that analyzed no file and found nothing exits `1` whatever the inputs (_since 1.21_).
+Outputs: `exit-code`, `report-path`, `badge-path`, `comment-url`, `complete` (_since 1.21_; `true` or `false` when `format` is `json` or `sarif` and the report went to a file) and, only when `format: json`, `findings-count`, `highest-severity` (the report's aggregate `risk_level`, in capitals as the JSON writes it: `SAFE`, `LOW`, `MEDIUM`, `HIGH` or `CRITICAL`, where `fail-on` takes them in lowercase) and `grade` (its `A`-`F` letter). When `complete` is `false`, those three cover only the files the run analyzed, so read them together with `complete`. All four stay empty when the run wrote no report, even if an earlier one is at `output`. _Since 1.22_, a run whose scan found no file to audit (it exits `1`, having no verdict) sets `highest-severity` to `UNKNOWN`, leaves `grade` empty and sets `complete` to `false`, as SARIF already did, instead of `SAFE`, `A` and `true`; a `--since` run whose diff left nothing changed keeps its grade. A run that could not fully analyze every file yet exited `0` raises a warning annotation naming `fail-on-incomplete` when `format` is `json` or `sarif` and the report went to a file (the cases where `complete` is populated); set `fail-on-incomplete` to fail the job instead. A run that exited `1` or `2` already fails the job. One that analyzed no file and found nothing exits `1` whatever the inputs (_since 1.21_).
 
 ```yaml
       - name: Symfony Security Audit
         id: audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -203,7 +205,7 @@ Outputs: `exit-code`, `report-path`, `badge-path`, `comment-url`, `complete` (_s
 
 ```yaml
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -227,7 +229,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
           ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
@@ -393,7 +395,7 @@ permissions:
 # …
 
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # required by comment-pr
@@ -419,7 +421,7 @@ It needs a JSON report to read the grade from (`format: json` plus a non-empty `
 
 ```yaml
       - name: Symfony Security Audit
-        uses: vinceamstoutz/symfony-security-auditor@1.24.2
+        uses: vinceamstoutz/symfony-security-auditor@1.24.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:

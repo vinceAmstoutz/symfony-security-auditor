@@ -73,7 +73,7 @@ The bundle remains a fully supported install method; neither method is deprecate
 ### GitHub Action
 
 - The composite action defined by `action.yml` at the repository root, its input names (`mode`, `project-path`, `format`, `output`, `baseline`, `generate-baseline`, `since`, `fail-on`, `min-score`, `fail-on-incomplete`, `comment-pr`, `update-badge`, `badge-path`, `extra-args`, `php-version`, `setup-php`, `install-dependencies`, `working-directory`, `review-suggestions` (since 1.23)) and its output names (`exit-code`, `report-path`, `complete`, `findings-count`, `highest-severity`, `grade`, `badge-path`, `comment-url`). New inputs/outputs may be added in a `MINOR`; renaming or removing one is a `MAJOR`. The Marketplace `name` (`Symfony Security Auditor`) is also stable.
-- **Version pinning.** Consumers pin the action to an exact release tag (`uses: vinceamstoutz/symfony-security-auditor@1.24.2`), matching the tag format used on Packagist. Bump the pin when upgrading. There is intentionally no floating `v1` tag: the `uses:` ref and the config-schema URL both point at the same release tag, so a given pin always resolves to one immutable release. At release time, `bin/castor release:bump X.Y.Z` rewrites every pinned location in one shot. The `Release Guard` workflow fails the tag push if any pin does not match the tag.
+- **Version pinning.** Consumers pin the action to an exact release tag (`uses: vinceamstoutz/symfony-security-auditor@1.24.3`), matching the tag format used on Packagist. Bump the pin when upgrading. There is intentionally no floating `v1` tag: the `uses:` ref and the config-schema URL both point at the same release tag, so a given pin always resolves to one immutable release. At release time, `bin/castor release:bump X.Y.Z` rewrites every pinned location in one shot. The `Release Guard` workflow fails the tag push if any pin does not match the tag.
 
 ### Domain models
 
@@ -124,6 +124,15 @@ All interfaces under `src/Audit/Domain/Port/` plus the documented Domain pipelin
 - `Tool\ToolInterface`, `Tool\RecordingToolInterface` (since 1.22), `Tool\ToolRegistryFactoryInterface`
 - `Pipeline\PipelineInterface`, `Pipeline\StageInterface`, `Pipeline\CoverageRecorderInterface`
 
+### Record tool factories (extension points)
+
+Two interfaces under `Audit\Application\Agent\` are extension points too. Each builds the tool the model records its answers through. Override its alias to publish your own schema:
+
+- `RecordVulnerabilityToolFactoryInterface`: the attacker's `record_vulnerability` tool, whose payloads go to `VulnerabilityCollector::add()`.
+- `RecordReviewToolFactoryInterface`: the reviewer's `record_review` tool, whose payloads go to `ReviewCollector::add()`.
+
+`add()` is the only method of the two collectors under the promise. Their constructors and every other method are `@internal`: the agents build the collectors and read them back.
+
 ### Domain models and exceptions
 
 - Value objects and enums under `src/Audit/Domain/Model/`: `Vulnerability`, `AuditReport`, `AuditContext`, `VulnerabilitySeverity`, `VulnerabilityType`, etc. Their public accessors are stable.
@@ -148,7 +157,7 @@ A feature marked **experimental** is shipped for early feedback and is **not** c
 
 Anything tagged `@internal` may be refactored, renamed, or removed in any `MINOR` release. This includes:
 
-- All concrete classes under `Audit/Application/Agent/` and `Audit/Application/Pipeline/` (`AttackerAgent`, `ReviewerAgent`, `EscalatingAttackerAgent`, `AuditOrchestrator`, `VulnerabilityFactory`, `PoCSynthesizer`, `AuditPipeline`, `IngestionStage`, `MappingStage`, `AuditStage`, `PoCSynthesisStage`).
+- All concrete classes under `Audit/Application/Agent/` and `Audit/Application/Pipeline/` (`AttackerAgent`, `ReviewerAgent`, `EscalatingAttackerAgent`, `AuditOrchestrator`, `VulnerabilityFactory`, `PoCSynthesizer`, `AuditPipeline`, `IngestionStage`, `MappingStage`, `AuditStage`, `PoCSynthesisStage`), except the `add()` method of `VulnerabilityCollector` and `ReviewCollector` (see [Record tool factories](#record-tool-factories-extension-points)).
 - `Audit\Application\UseCase\EstimateAuditCostUseCase`: the `--dry-run` estimator. `RunAuditUseCase` above is the only BC-protected entry point; this one is a collaborator of `AuditCommand` and its constructor changes whenever the estimate gains a new input.
 - All concrete adapters under `Audit/Infrastructure/`: `SymfonyAiLLMClient`, `ProjectFileScanner`, `AttackerPromptBuilder`, `ReviewerPromptBuilder`, `FilesystemAttackerCache`, `NullAttackerCache`, `ComposerAuditAdvisoryDatabase`, `InMemoryAdvisoryDatabase`, `SymfonyProcessComposerAuditRunner`, `ReadFileTool`, `GrepTool`, `ListFilesTool`, `LookupAdvisoryTool`, `SymfonyToolRegistryFactory`, `ReportRenderer`.
 - Command-internal collaborators: `AuditCommandInput`, `AuditPresenter`, `ReportWriter`, `AuditExitCodeResolver`.

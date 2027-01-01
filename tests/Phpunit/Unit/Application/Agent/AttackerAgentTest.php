@@ -60,6 +60,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilitySeverit
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityType;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\NullCoverageRecorder;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\RecoverableFindingRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\AttackerCacheInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\CodeSlicerInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Port\ContextAwareAttackerCacheInterface;
@@ -139,24 +140,6 @@ final class AttackerAgentTest extends TestCase
             public function recordCoverage(string $stage, string $filePath, string $status): void
             {
                 $this->statuses[] = $status;
-            }
-
-            #[Override]
-            public function recordReviewedFinding(Vulnerability $vulnerability): void {}
-
-            #[Override]
-            public function drainReviewedFindings(): array
-            {
-                return [];
-            }
-
-            #[Override]
-            public function recordFoundVulnerability(Vulnerability $vulnerability): void {}
-
-            #[Override]
-            public function drainFoundVulnerabilities(): array
-            {
-                return [];
             }
         };
 
@@ -2158,24 +2141,6 @@ final class AttackerAgentTest extends TestCase
             {
                 $this->statusByPath[$filePath] = $status;
             }
-
-            #[Override]
-            public function recordReviewedFinding(Vulnerability $vulnerability): void {}
-
-            #[Override]
-            public function drainReviewedFindings(): array
-            {
-                return [];
-            }
-
-            #[Override]
-            public function recordFoundVulnerability(Vulnerability $vulnerability): void {}
-
-            #[Override]
-            public function drainFoundVulnerabilities(): array
-            {
-                return [];
-            }
         };
 
         $this->callAnalyze($attackerAgent, [$projectFile, $clean], SymfonyMapping::of(ProjectFileInventory::fromGroups([]), new AccessControlMap()), $coverageRecorder);
@@ -2606,24 +2571,6 @@ final class AttackerAgentTest extends TestCase
             public function recordCoverage(string $stage, string $filePath, string $status): void
             {
                 $this->records[] = ['stage' => $stage, 'file' => $filePath, 'status' => $status];
-            }
-
-            #[Override]
-            public function recordReviewedFinding(Vulnerability $vulnerability): void {}
-
-            #[Override]
-            public function drainReviewedFindings(): array
-            {
-                return [];
-            }
-
-            #[Override]
-            public function recordFoundVulnerability(Vulnerability $vulnerability): void {}
-
-            #[Override]
-            public function drainFoundVulnerabilities(): array
-            {
-                return [];
             }
         };
 
@@ -3257,7 +3204,7 @@ final class AttackerAgentTest extends TestCase
             });
 
         $auditContext = AuditContext::forProject($this->tmpDir);
-        $coverageRecorder = new class($auditContext) implements CoverageRecorderInterface {
+        $coverageRecorder = new class($auditContext) implements CoverageRecorderInterface, RecoverableFindingRecorderInterface {
             public function __construct(private AuditContext $auditContext) {}
 
             #[Override]

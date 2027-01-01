@@ -28,6 +28,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityNarrati
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilitySeverity;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityType;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\NullCoverageRecorder;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\CoverageOnlyRecorder;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\RecordingCoverageRecorder;
 
 final class StatusTrackingCoverageRecorderTest extends TestCase
@@ -52,6 +53,25 @@ final class StatusTrackingCoverageRecorderTest extends TestCase
         self::assertSame([$vulnerability], $statusTrackingCoverageRecorder->drainReviewedFindings());
         self::assertSame([$found], $statusTrackingCoverageRecorder->drainFoundVulnerabilities());
         self::assertSame([], $recordingCoverageRecorder->found);
+    }
+
+    /**
+     * @throws InvalidCodeLocationException
+     * @throws InvalidVulnerabilityClassificationException
+     * @throws InvalidVulnerabilityNarrativeException
+     */
+    public function test_it_has_no_finding_to_recover_when_the_recorder_it_wraps_keeps_none(): void
+    {
+        $coverageOnlyRecorder = new CoverageOnlyRecorder();
+        $statusTrackingCoverageRecorder = new StatusTrackingCoverageRecorder($coverageOnlyRecorder);
+
+        $statusTrackingCoverageRecorder->recordCoverage('attacker', 'src/A.php', 'analyzed');
+        $statusTrackingCoverageRecorder->recordReviewedFinding($this->makeVulnerability('reviewed'));
+        $statusTrackingCoverageRecorder->recordFoundVulnerability($this->makeVulnerability('found'));
+
+        self::assertSame([['stage' => 'attacker', 'filePath' => 'src/A.php', 'status' => 'analyzed']], $coverageOnlyRecorder->coverage);
+        self::assertSame([], $statusTrackingCoverageRecorder->drainReviewedFindings());
+        self::assertSame([], $statusTrackingCoverageRecorder->drainFoundVulnerabilities());
     }
 
     /**

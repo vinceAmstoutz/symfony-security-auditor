@@ -142,6 +142,22 @@ final class ClaudeCodePlatformTest extends TestCase
      */
     #[RunInSeparateProcess]
     #[MaximumDuration(4000)]
+    public function test_the_claude_code_cli_saves_no_session_holding_the_audited_code(): void
+    {
+        $this->invoke([]);
+
+        self::assertContains('--no-session-persistence', $this->arguments());
+    }
+
+    /**
+     * @throws AmbiguousPlatformException
+     * @throws MissingBundleExtensionException
+     * @throws UnknownPlatformProviderException
+     * @throws NonLocalPlatformEndpointException
+     * @throws ProviderBridgeException
+     */
+    #[RunInSeparateProcess]
+    #[MaximumDuration(4000)]
     public function test_the_claude_code_cli_starts_in_a_directory_no_other_user_can_open(): void
     {
         $this->invoke([]);

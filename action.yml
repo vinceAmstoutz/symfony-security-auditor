@@ -220,7 +220,7 @@ runs:
           done
           return 1
         }
-        inode_of() { ls -di -- "$1" 2>/dev/null | awk '{print $1}'; }
+        inode_of() { ls -di -- "$1" 2>/dev/null | awk '{print $1}' || true; }
         output_inode="$(inode_of "$SSA_OUTPUT")"
 
         # Capture the audit exit code without letting the inherited errexit
@@ -240,7 +240,7 @@ runs:
           report_written=true
         fi
         echo "report-written=$report_written" >> "$GITHUB_OUTPUT"
-        if [ "$SSA_FORMAT" = "json" ] && [ -n "$SSA_OUTPUT" ] && [ -f "$SSA_OUTPUT" ]; then
+        if [ "$SSA_FORMAT" = "json" ] && [ "$report_written" = true ]; then
           echo "findings-count=$(jq -r '.total_vulnerabilities' "$SSA_OUTPUT")" >> "$GITHUB_OUTPUT"
           echo "highest-severity=$(jq -r 'if .files_discovered == 0 then "UNKNOWN" else .risk_level end' "$SSA_OUTPUT")" >> "$GITHUB_OUTPUT"
           echo "grade=$(jq -r 'if .files_discovered == 0 then "" else .grade end' "$SSA_OUTPUT")" >> "$GITHUB_OUTPUT"
@@ -249,7 +249,7 @@ runs:
         # jq must not fail the step: a runner without it, or a report it cannot
         # parse, leaves the complete output empty instead.
         complete=""
-        if [ -n "$SSA_OUTPUT" ] && [ -f "$SSA_OUTPUT" ]; then
+        if [ "$report_written" = true ]; then
           case "$SSA_FORMAT" in
             json) complete="$(jq -r 'if .files_discovered == 0 then false else .complete end' "$SSA_OUTPUT" 2>/dev/null)" || complete="" ;;
             sarif) complete="$(jq -r '.runs[0].invocations[0].executionSuccessful' "$SSA_OUTPUT" 2>/dev/null)" || complete="" ;;

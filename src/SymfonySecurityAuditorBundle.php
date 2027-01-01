@@ -67,6 +67,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Cache\NullReviewer
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AttackerAgentDefinitionFactory;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\AuditConfigurationDefinition;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CheapAttackerClientNoticePass;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CliAgentPlatformRegistrar;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\CliAgentPlatforms;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\ConfiguredOutputCaps;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\ContainerParameterRegistrar;
@@ -82,6 +83,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Config\UnselectedP
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\GitTrackedIgnoredFiles;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\NullSecretScrubber;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\FileSystem\RegexSecretScrubber;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\BridgeModels;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\Delay\SleeperInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\LlmClientRole;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\ModelSetting;
@@ -167,10 +169,10 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         $cliAgent = CliAgentPlatforms::agentIn($config);
         if (null !== $cliAgent) {
             $config = CliAgentPlatforms::withToolFreeAudit($config);
-            CliAgentPlatforms::register($builder, [$cliAgent => $config['cli_agent']]);
+            CliAgentPlatformRegistrar::register($builder, [$cliAgent => $config['cli_agent']]);
         }
 
-        $platformServiceId = null === $cliAgent ? PlatformInterface::class : CliAgentPlatforms::serviceIdOf($cliAgent);
+        $platformServiceId = null === $cliAgent ? PlatformInterface::class : CliAgentPlatformRegistrar::serviceIdOf($cliAgent);
         $builder->setParameter(PulledModelNoticePass::PLATFORM_SERVICE_PARAMETER, $platformServiceId);
 
         $newerModelsByKey = NewerModelNoticeConfig::modelsByKey($config);
@@ -291,7 +293,7 @@ final class SymfonySecurityAuditorBundle extends AbstractBundle
         }
 
         $servicesConfigurator->get(AuditCommand::class)->arg('$newerModelNotice', inline_service(ThrottledNewerModelNotice::class)->args([
-            inline_service(ModelsDevNewerModelFinder::class)->args([service(ModelsDevPricingProvider::class)]),
+            inline_service(ModelsDevNewerModelFinder::class)->args([service(ModelsDevPricingProvider::class), inline_service(BridgeModels::class)]),
             inline_service(FilesystemNewerModelAnnouncementStore::class)->args([param('symfony_security_auditor.cache.dir'), service(Filesystem::class), service('logger')]),
             service(Clock::class),
             param(PricingPlatformPass::PARAMETER),

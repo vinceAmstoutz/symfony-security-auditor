@@ -95,6 +95,7 @@ docker compose exec php vendor/bin/phpunit -c phpunit.compat.xml
 The **API compatibility** job runs [roave/backward-compatibility-check](https://github.com/Roave/BackwardCompatibilityCheck) against the newest `X.Y.Z` tag of the target line (`1.*.*` for a pull request on `1.x`; a stacked one takes the release branch ticked in its description, else the one its commits are closest to).
 
 - It fails on a removed or changed class, method, property, constant or enum case, a narrowed type or an added required parameter. It skips `@internal` code.
+- It cannot see a type that is both `@internal` and listed as covered in `docs/versioning.md`. `PromisedTypesTest` fails on one: remove the tag, never the entry.
 - An added enum case passes ([versioning policy](docs/versioning.md#domain-models-and-exceptions)): `tools/BcCheck/RoaveEnumCaseAdditions.php` filters it out and fails once a Roave release no longer returns added cases the way it expects.
 
 Run it in a full clone that holds the tag (not a `git worktree`), with the `bcmath` and `intl` extensions:
@@ -247,7 +248,7 @@ A custom LLM client, advisory source or provider is wired in the audited applica
 
 All eight CI jobs must pass before merging ([`docs/ci.md`](docs/ci.md)).
 
-Into a version branch, the [Merge guard](.github/workflows/merge-guard.yaml) checks must pass too: `Signed commits` fails when GitHub did not verify a commit of the pull request. `Base branch is green` waits for the CI run of the pull request to finish, then fails while the latest completed CI run of the base branch that was neither cancelled nor stopped by a newer commit did not succeed. A pull request that fixes the base branch passes it without a label: its own CI run tests it merged into the base branch, so it passes when that run succeeds and every job that failed on the base branch passed in it. Neither check re-runs when the base branch changes state: push again or re-run the `Base branch is green` job.
+Into a version branch, the [Merge guard](.github/workflows/merge-guard.yaml) checks must pass too: `Signed commits` fails when GitHub did not verify a commit of a maintainer's pull request or of a branch of this repository. In anyone else's pull request it only warns, so your commits do not have to be signed. `Base branch is green` waits for the CI run of the pull request to finish, then fails while the latest completed CI run of the base branch that was neither cancelled nor stopped by a newer commit did not succeed. A pull request that fixes the base branch passes it without a label: its own CI run tests it merged into the base branch, so it passes when that run succeeds and every job that failed on the base branch passed in it. Neither check re-runs when the base branch changes state: push again or re-run the `Base branch is green` job.
 
 ## Commit Style
 

@@ -155,7 +155,9 @@ jobs:
         run: vendor/bin/phpstan analyse --memory-limit=500M
 
       - name: Deptrac
-        run: vendor/bin/deptrac analyse --no-progress
+        run: |
+          vendor/bin/deptrac analyse --no-progress --fail-on-uncovered --report-uncovered
+          vendor/bin/deptrac debug:unassigned
 
       - name: Swiss Knife
         run: |
@@ -174,6 +176,9 @@ jobs:
       - name: Review suggestion tests
         run: sh tests/Shell/review_suggestions_test.sh
 
+      - name: Action audit step tests
+        run: sh tests/Shell/action_audit_step_test.sh
+
       - name: Binary build plan tests
         run: sh tests/Shell/plan_binary_build_test.sh
 
@@ -182,6 +187,9 @@ jobs:
 
       - name: Superseded run tests
         run: sh tests/Shell/run_until_superseded_test.sh
+
+      - name: Signed commits check tests
+        run: sh tests/Shell/signed_commits_check_test.sh
 
       - name: Release script tests
         run: sh tests/Shell/release_script_test.sh

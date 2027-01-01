@@ -282,9 +282,7 @@ final readonly class SequentialChunkAnalyzer
      */
     private function recordFindings(array $vulnerabilities, CoverageRecorderInterface $coverageRecorder): void
     {
-        foreach ($vulnerabilities as $vulnerability) {
-            $coverageRecorder->recordFoundVulnerability($vulnerability);
-        }
+        ChunkCoverageRecorder::recordFoundVulnerabilities($vulnerabilities, $coverageRecorder);
 
         ChunkFindingProgress::report($this->progressReporter, $vulnerabilities);
     }

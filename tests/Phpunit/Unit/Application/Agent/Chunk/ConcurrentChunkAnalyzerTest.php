@@ -362,24 +362,6 @@ final class ConcurrentChunkAnalyzerTest extends TestCase
                     throw new RuntimeException('coverage sink unavailable');
                 }
             }
-
-            #[Override]
-            public function recordReviewedFinding(Vulnerability $vulnerability): void {}
-
-            #[Override]
-            public function drainReviewedFindings(): array
-            {
-                return [];
-            }
-
-            #[Override]
-            public function recordFoundVulnerability(Vulnerability $vulnerability): void {}
-
-            #[Override]
-            public function drainFoundVulnerabilities(): array
-            {
-                return [];
-            }
         };
 
         $concurrentChunkAnalyzer = $this->makeAnalyzer($llmClient, 4, null, $logger);

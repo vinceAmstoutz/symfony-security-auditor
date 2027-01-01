@@ -1,6 +1,13 @@
 deptrac:
   paths:
     - ./src
+    # Deptrac sees a call to a library's function only when it reads the file that declares it.
+    - ./vendor/symfony/dependency-injection/Loader/Configurator
+    - ./vendor/symfony/string/Resources
+  exclude_files:
+    - '#vendor/symfony/(?!string/Resources/functions\.php$|dependency-injection/Loader/Configurator/ContainerConfigurator\.php$)#'
+  analyser:
+    types: [class, function, function_call, use]
   layers:
     - name: Domain
       collectors:
@@ -10,6 +17,7 @@ deptrac:
       collectors:
         - type: directory
           value: src/Audit/Application/.*
+    # Each class of Scan/ and Config/ is named here or under Infrastructure. debug:unassigned fails on one that is in neither list.
     - name: SymfonyProfile
       collectors:
         - type: directory
@@ -17,16 +25,21 @@ deptrac:
         - type: classLike
           value: .*\\Infrastructure\\Scan\\(AccessControlRequirementReader|GuardConstantReader|IsGrantedAttributeParser|KernelConfigurationLoader|PhpParserControllerAccessControlParser|PhpParserFormBindingParser|PhpParserVoterCapabilityParser|RouteAttributeParser|SymfonyYamlSecurityConfigParser|VoterSupportedAttributeCollector|YamlImportResolver)$
         - type: classLike
-          value: .*\\Infrastructure\\Config\\(AttackerAgentDefinitionFactory|AuditConfigurationDefinition|CheapAttackerClientNoticePass|ContainerParameterRegistrar|OptionalModelNode|OptionalModelNodeDefinition|PricingPlatformPass|TypedNodeEnvPlaceholderFinder|UnselectedPlatformsPass)$
+          value: .*\\Infrastructure\\Config\\(AttackerAgentDefinitionFactory|AuditConfigurationDefinition|CheapAttackerClientNoticePass|CliAgentPlatformRegistrar|ContainerParameterRegistrar|NullableFloatNode|NullableFloatNodeDefinition|NullableIntegerNode|NullableIntegerNodeDefinition|OptionalModelNode|OptionalModelNodeDefinition|PricingPlatformPass|PulledModelNoticePass|TextNode|TextNodeDefinition|TypedNodeEnvPlaceholderFinder|UnselectedPlatformsPass)$
+    - name: LlmAdapter
+      collectors:
+        - type: directory
+          value: src/Audit/Infrastructure/LLM/.*
     - name: Infrastructure
       collectors:
-        - type: bool
-          must:
-            - type: directory
-              value: src/Audit/Infrastructure/.*
-          must_not:
-            - type: layer
-              value: SymfonyProfile
+        - type: directory
+          value: src/Audit/Infrastructure/(Advisory|Bridge|Cache|Diff|FileSystem|Ollama|Patch|Pricing|Progress|Report|SelfUpdate|Tool)/.*
+        - type: directory
+          value: src/Audit/Infrastructure/(Scan|Config)/Exception/.*
+        - type: classLike
+          value: .*\\Infrastructure\\Scan\\(BlockCommentStripper|ClassConstantStrings|CommentScanState|ComposerJsonPhpVersionRequirementReader|ContinuationForcedLineRetentionDecider|HeredocLineTracker|LineRetentionContext|LineRetentionDeciderInterface|LiteralScanState|MemoizedStaticPreScanner|NestingDepthGuard|ParenContinuationTracker|ReachableCallIndex|RegexCodeSlicer|RegexStaticPreScanner|RepositoryYamlReader|SarifImportingPreScanner|SarifTaintPathFormatter|SecurityRelevantLineClassifier|StringLiteralMasker|ThisCallReachability|UnmatchedClosers|WindowsDrivePath)$
+        - type: classLike
+          value: .*\\Infrastructure\\Config\\(AuditedProjectBaseline|AuditedProjectConfig|BaseUrlPlatforms|BedrockMantleRoute|CliAgentPlatforms|CompoundPlatforms|ConfigKeyInstanceName|ConfiguredCredentialVariable|ConfiguredOutputCaps|ConfiguredProvider|ContainerParameterSyntax|CredentialIdentity|CredentialStoreInterface|DeclaredPlatforms|EndpointPlatforms|EnvironmentVariableName|EnvPlaceholder|FilesystemCredentialStore|FreeTextSettings|GuardedProjectConfigReader|HandWrittenPlatformBlock|HandWrittenPlatforms|HttpTimeout|InstanceKeyedPlatforms|NewerModelNoticeConfig|NullCredentialStore|OfflineOnlyPlatformGuard|OptionalApiKeyPlatforms|PlatformApiKey|PlatformConnection|PlatformEndpoint|PlatformServiceId|ProjectConfigPathAnchor|ProjectConfigValueGuard|RoundTripYaml|StandaloneConfig|StandaloneConfigFactory|StandaloneConfigFactoryInterface|StandaloneConfigFileReader|StandaloneConfigLoader|StandaloneConfigWriterInterface|StandalonePlatformConfig|StandalonePlatformConfigResolver|TerminalText|WorkflowCommandText|XdgConfigPathResolver|YamlLineNodes|YamlNesting|YamlStandaloneConfigWriter)$
     - name: Command
       collectors:
         - type: directory
@@ -34,37 +47,121 @@ deptrac:
     - name: Bundle
       collectors:
         - type: classLike
-          value: VinceAmstoutz\\SymfonySecurityAuditor\\SymfonySecurityAuditorBundle
+          value: VinceAmstoutz\\SymfonySecurityAuditor\\SymfonySecurityAuditorBundle$
     - name: Standalone
       collectors:
         - type: directory
           value: src/Standalone/.*
+    # Deptrac reads a type imported with @phpstan-import-type as a class.
+    - name: PhpstanTypeAlias
+      collectors:
+        - type: classLike
+          value: VinceAmstoutz\\SymfonySecurityAuditor\\(BundleConfigArray|Audit\\Infrastructure\\Pricing\\PricedCost)$
+    # Every library the code uses has a layer below. --fail-on-uncovered fails on one that has none.
+    - name: Psr
+      collectors:
+        - type: classLike
+          value: ^Psr\\(Clock|Log)\\.*
+    - name: PureLibrary
+      collectors:
+        - type: classLike
+          value: ^Symfony\\Component\\(String|Validator)\\.*
+        - type: classLike
+          value: ^Symfony\\Component\\Filesystem\\Path$
+        - type: directory
+          value: vendor/symfony/string/Resources/.*
+    - name: AdapterLibrary
+      collectors:
+        - type: classLike
+          value: ^Symfony\\Component\\(Clock|Console|Finder|HttpClient|Process|Yaml)\\.*
+        - type: classLike
+          value: ^Symfony\\Component\\Filesystem\\(?!Path$).*
+        - type: classLike
+          value: ^Symfony\\Contracts\\HttpClient\\.*
+        - type: classLike
+          value: ^PhpParser\\.*
+        - type: classLike
+          value: ^Composer\\InstalledVersions$
+    - name: ContainerLibrary
+      collectors:
+        - type: classLike
+          value: ^Symfony\\Component\\(Config|DependencyInjection|EventDispatcher|ExpressionLanguage|HttpKernel)\\.*
+        - type: directory
+          value: vendor/symfony/dependency-injection/Loader/Configurator/.*
+    - name: McpSdk
+      collectors:
+        - type: classLike
+          value: ^Mcp\\.*
+    - name: SymfonyAi
+      collectors:
+        - type: classLike
+          value: ^Symfony\\AI\\.*
   ruleset:
-    Domain: ~
+    Domain:
+      - Psr
     Application:
       - Domain
+      - Psr
+      - PureLibrary
     Infrastructure:
       - Domain
       - Application
+      - LlmAdapter
+      - PhpstanTypeAlias
+      - Psr
+      - PureLibrary
+      - AdapterLibrary
+      - ContainerLibrary
+    LlmAdapter:
+      - Domain
+      - Application
+      - Infrastructure
+      - Psr
+      - PureLibrary
+      - AdapterLibrary
+      - SymfonyAi
     SymfonyProfile:
       - Domain
       - Application
       - Infrastructure
+      - LlmAdapter
+      - Psr
+      - PureLibrary
+      - AdapterLibrary
+      - ContainerLibrary
     Command:
       - Application
       - Domain
       - Infrastructure
+      - LlmAdapter
       - SymfonyProfile
+      - Psr
+      - PureLibrary
+      - AdapterLibrary
+      - McpSdk
     Bundle:
       - Application
       - Domain
       - Infrastructure
+      - LlmAdapter
       - SymfonyProfile
       - Command
+      - PhpstanTypeAlias
+      - Psr
+      - PureLibrary
+      - AdapterLibrary
+      - ContainerLibrary
+      - SymfonyAi
     Standalone:
       - Bundle
       - Application
       - Domain
       - Infrastructure
+      - LlmAdapter
       - SymfonyProfile
       - Command
+      - Psr
+      - PureLibrary
+      - AdapterLibrary
+      - ContainerLibrary
+      - SymfonyAi

@@ -16,22 +16,24 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Infrastructure\Pricing
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\LLM\BridgeModels;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevNewerModelFinder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\ModelsDevPricingProvider;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModel;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\PricedModel;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\RunnableModelsInterface;
 
 final class ModelsDevNewerModelFinderTest extends TestCase
 {
     public function test_it_finds_a_newer_release_of_the_configured_models_family(): void
     {
-        self::assertSame('claude-opus-5-6', $this->finder()->newerModel('anthropic', 'claude-opus-5')?->newer->id);
+        self::assertSame('claude-opus-5-5', $this->finder()->newerModel('anthropic', 'claude-opus-5')?->newer->id);
     }
 
     public function test_it_gives_the_price_of_both_models(): void
     {
         self::assertEquals(
-            new NewerModel(new PricedModel('claude-opus-5', 15.0, 75.0), new PricedModel('claude-opus-5-6', 16.8, 84.0)),
+            new NewerModel(new PricedModel('claude-opus-5', 15.0, 75.0), new PricedModel('claude-opus-5-5', 16.8, 84.0)),
             $this->finder()->newerModel('anthropic', 'claude-opus-5'),
         );
     }
@@ -50,7 +52,7 @@ final class ModelsDevNewerModelFinderTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function modelsWithNothingNewer(): iterable
     {
-        yield 'the newest release of its family' => ['anthropic', 'claude-opus-5-6'];
+        yield 'the newest release of its family' => ['anthropic', 'claude-opus-5-5'];
         yield 'a family with one release, older than another family' => ['anthropic', 'claude-sonnet-5'];
         yield 'a model the catalog lists without a family' => ['anthropic', 'claude-familyless'];
         yield 'a model the catalog does not list' => ['anthropic', 'claude-unknown'];
@@ -58,8 +60,13 @@ final class ModelsDevNewerModelFinderTest extends TestCase
         yield 'a newer release whose catalog key carries control characters or console tags' => ['anthropic', 'claude-haiku-4'];
     }
 
-    private function finder(): ModelsDevNewerModelFinder
+    public function test_it_suggests_no_newer_claude_model_the_anthropic_bridge_does_not_run(): void
     {
-        return new ModelsDevNewerModelFinder(new ModelsDevPricingProvider(new NullLogger(), __DIR__.'/Fixture/newer-models.json'));
+        self::assertNull($this->finder('models-ahead-of-the-bridge.json', new BridgeModels())->newerModel('anthropic', 'claude-opus-5-5'));
+    }
+
+    private function finder(string $catalog = 'newer-models.json', ?RunnableModelsInterface $runnableModels = null): ModelsDevNewerModelFinder
+    {
+        return new ModelsDevNewerModelFinder(new ModelsDevPricingProvider(new NullLogger(), __DIR__.'/Fixture/'.$catalog), $runnableModels);
     }
 }

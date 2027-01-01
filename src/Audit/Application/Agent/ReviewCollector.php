@@ -19,7 +19,7 @@ namespace VinceAmstoutz\SymfonySecurityAuditor\Audit\Application\Agent;
  *
  * Not readonly: a per-run accumulator (.claude/rules/php-classes.md).
  *
- * @internal not part of the BC promise, see docs/versioning.md
+ * A custom tool records through `add()`, the one method under the BC promise.
  */
 final class ReviewCollector
 {
@@ -36,6 +36,8 @@ final class ReviewCollector
 
     /**
      * @return list<array<string, mixed>>
+     *
+     * @internal not part of the BC promise, see docs/versioning.md
      */
     public function drain(): array
     {

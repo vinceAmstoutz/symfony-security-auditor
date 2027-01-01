@@ -81,7 +81,7 @@ final readonly class AuditConfigurationDefinition
                     ->info("Run the audit on a subscription instead of an API key, through a coding agent's CLI installed on the machine (`claude` for `claudecode`, `codex` for `codex`), in place of the `symfony/ai` platform the application configures. The CLI runs with its own tools off and outside the project, and the attacker and the reviewer answer in JSON. Needs `symfony/ai-claude-code-platform` or `symfony/ai-codex-platform`.")
                     ->children()
                         ->enumNode('platform')
-                            ->values([null, ...array_keys(CliAgentPlatforms::FACTORIES)])
+                            ->values([null, ...CliAgentPlatforms::names()])
                             ->defaultNull()
                             ->info('The CLI to run on: `claudecode` (a Claude subscription) or `codex` (a ChatGPT subscription). Null, the default, keeps the `symfony/ai` platform.')
                         ->end()

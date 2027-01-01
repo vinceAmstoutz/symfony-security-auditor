@@ -32,6 +32,7 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Advisory\AuditedPr
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Ollama\PulledModelNotice;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Pricing\NewerModelNoticeInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\ConsoleProgressReporter;
+use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\FindingDetailsHidingProgressReporter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\PlainProgressReporter;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Progress\ProgressReporterHolder;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Infrastructure\Prompt\Reviewer\ReviewerFeedbackHolder;
@@ -347,11 +348,19 @@ final readonly class AuditCommand
         }
 
         $this->auditPresenter->longRunNotice($symfonyStyle);
-        $this->progressReporterHolder->setDelegate(
-            $symfonyStyle->isDecorated()
-                ? new ConsoleProgressReporter($symfonyStyle)
-                : new PlainProgressReporter($symfonyStyle),
-        );
+        $progressReporter = $symfonyStyle->isDecorated()
+            ? new ConsoleProgressReporter($symfonyStyle)
+            : new PlainProgressReporter($symfonyStyle);
+        $this->progressReporterHolder->setDelegate($this->savesItsReportOnGithubActions($auditCommandInput) ? new FindingDetailsHidingProgressReporter($progressReporter) : $progressReporter);
+    }
+
+    /**
+     * The log of a workflow run is public on a public repository, so what the
+     * report of such a run says belongs in its file only.
+     */
+    private function savesItsReportOnGithubActions(AuditCommandInput $auditCommandInput): bool
+    {
+        return null !== $auditCommandInput->reportFile() && 'true' === getenv('GITHUB_ACTIONS');
     }
 
     /**

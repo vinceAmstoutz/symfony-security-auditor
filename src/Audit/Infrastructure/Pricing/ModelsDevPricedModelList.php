@@ -27,6 +27,7 @@ final readonly class ModelsDevPricedModelList implements PricedModelListInterfac
 
     public function __construct(
         private ModelsDevPricingProvider $modelsDevPricingProvider,
+        private ?RunnableModelsInterface $runnableModels = null,
     ) {}
 
     #[Override]
@@ -36,7 +37,7 @@ final readonly class ModelsDevPricedModelList implements PricedModelListInterfac
         $pricedModels = [];
         $families = [];
         foreach ($this->modelsDevPricingProvider->platformListing($platform) as $model => $listing) {
-            $pricedModel = \is_array($listing) ? $this->paidModelOffered((string) $model, $listing) : null;
+            $pricedModel = \is_array($listing) && false !== $this->runnableModels?->runs($platform, (string) $model) ? $this->paidModelOffered((string) $model, $listing) : null;
             if ($pricedModel instanceof PricedModel) {
                 $releaseDates[$model] = $this->releaseDate($listing);
                 $pricedModels[$model] = $pricedModel;

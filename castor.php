@@ -259,7 +259,8 @@ function runCodeQualityTools(bool $fixMode = false): void
     run('docker compose exec php vendor/bin/phpstan analyse --memory-limit=500M');
 
     io()->section('Deptrac');
-    run('docker compose exec php vendor/bin/deptrac analyse --no-progress');
+    run('docker compose exec php vendor/bin/deptrac analyse --no-progress --fail-on-uncovered --report-uncovered');
+    run('docker compose exec php vendor/bin/deptrac debug:unassigned');
 
     io()->section('Swiss Knife');
     run('docker compose exec php vendor/bin/swiss-knife check-commented-code src tests tools');
@@ -274,6 +275,9 @@ function runCodeQualityTools(bool $fixMode = false): void
     io()->section('Review suggestion tests');
     run('sh tests/Shell/review_suggestions_test.sh');
 
+    io()->section('Action audit step tests');
+    run('sh tests/Shell/action_audit_step_test.sh');
+
     io()->section('Binary build plan tests');
     run('sh tests/Shell/plan_binary_build_test.sh');
 
@@ -282,6 +286,9 @@ function runCodeQualityTools(bool $fixMode = false): void
 
     io()->section('Superseded run tests');
     run('sh tests/Shell/run_until_superseded_test.sh');
+
+    io()->section('Signed commits check tests');
+    run('sh tests/Shell/signed_commits_check_test.sh');
 
     io()->section('Release script tests');
     run('sh tests/Shell/release_script_test.sh');

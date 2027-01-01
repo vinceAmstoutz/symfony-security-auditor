@@ -10,7 +10,7 @@ paths:
 `LLMClientInterface` (in `Audit\Domain\Port\`) is the **sole seam** between Application and LLM I/O.
 
 - `AttackerAgent` and `ReviewerAgent` must **never** import any `symfony/ai` type. Only `LLMClientInterface` and `LLMResponse` (both in `Audit\Domain\Port\`).
-- `Audit\Infrastructure\LLM` is the only namespace that may import `symfony/ai`: `SymfonyAiLLMClient` implements the Domain ports and builds the platform-facing collaborators that share the imports (listed in [`docs/architecture.md`](../../docs/architecture.md#symfonyaillmclient)). Nothing outside that namespace touches `symfony/ai`.
+- `Audit\Infrastructure\LLM` is the only namespace under `src/Audit/` that may import `symfony/ai`: `SymfonyAiLLMClient` implements the Domain ports and builds the platform-facing collaborators that share the imports (listed in [`docs/architecture.md`](../../docs/architecture.md#symfonyaillmclient)). Outside it, only the two composition roots (the bundle class and `Standalone/`) touch `symfony/ai`. Deptrac fails on any other import.
 - Swapping providers (Anthropic → OpenAI → Ollama) must require **zero code changes**: only `config/packages/ai.yaml`.
 - `LLMResponse::parseJson()` strips markdown fences before decoding. Always use it; never call `json_decode` directly on LLM output.
 - **Transient/parsing errors** (JSON decode failure, generic `Throwable`) in agents must be caught and logged; return empty array / `reviewerValidated = false` rather than propagating: a single bad chunk must not abort the audit.

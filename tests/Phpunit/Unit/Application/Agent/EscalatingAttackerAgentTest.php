@@ -41,8 +41,10 @@ use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilitySeverit
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Model\VulnerabilityType;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\CoverageRecorderInterface;
 use VinceAmstoutz\SymfonySecurityAuditor\Audit\Domain\Pipeline\NullCoverageRecorder;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\CoverageOnlyRecorder;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\InconclusiveAttackerAgent;
 use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\RecordingAttackerAgent;
+use VinceAmstoutz\SymfonySecurityAuditor\Tests\Unit\Application\Agent\Fixture\ReturningAttackerAgent;
 
 final class EscalatingAttackerAgentTest extends TestCase
 {
@@ -581,6 +583,27 @@ final class EscalatingAttackerAgentTest extends TestCase
         );
 
         self::assertSame([$vulnerability], $result);
+    }
+
+    /**
+     * @throws InvalidCodeLocationException
+     * @throws InvalidVulnerabilityClassificationException
+     * @throws InvalidProjectFileException
+     * @throws InvalidVulnerabilityNarrativeException
+     */
+    public function test_it_merges_both_passes_for_a_recorder_that_keeps_no_finding(): void
+    {
+        $cheap = $this->makeVulnerability('src/Controller/A.php', title: 'cheap');
+        $deep = $this->makeVulnerability('src/Controller/B.php', title: 'deep');
+
+        $result = $this->callAnalyze(
+            new EscalatingAttackerAgent(new ReturningAttackerAgent([$cheap]), new ReturningAttackerAgent([$deep]), new NullLogger()),
+            [$this->makeFile('src/Controller/A.php')],
+            SymfonyMapping::of(ProjectFileInventory::fromGroups([]), new AccessControlMap()),
+            new CoverageOnlyRecorder(),
+        );
+
+        self::assertSame([$deep, $cheap], $result);
     }
 
     /**
